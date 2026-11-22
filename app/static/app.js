@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.19.1
+// NotionYar Telegram Mini App v6.20.0
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -1014,6 +1014,8 @@
   let spBulkActivePreset = "last_7_days";
   let spBulkCustomFromIso = "";
   let spBulkCustomToIso = "";
+  let spBulkTargetStatus = "ada";
+  const spBulkPrayerKeys = new Set(["sobh", "zohr", "asr", "maghreb", "eshsa"]);
 
   // Gratitude Builder State
   let currentGratitudeTag = "سلامتی و جسم";
@@ -4750,10 +4752,27 @@
   });
 
   // Update Bulk Range Badge helper
+  function resolveSpBulkRange() {
+    if (!spBulkActivePreset) return [spBulkCustomFromIso, spBulkCustomToIso];
+    const end = new Date(`${currentDateIso}T12:00:00Z`);
+    const start = new Date(end);
+    if (spBulkActivePreset === "last_7_days") start.setUTCDate(start.getUTCDate() - 6);
+    if (spBulkActivePreset === "last_14_days") start.setUTCDate(start.getUTCDate() - 13);
+    if (spBulkActivePreset === "last_30_days") start.setUTCDate(start.getUTCDate() - 29);
+    if (spBulkActivePreset === "this_month") {
+      const [gy, gm, gd] = currentDateIso.split("-").map(Number);
+      const [jy, jm] = gregorianToJalali(gy, gm, gd);
+      const [startYear, startMonth, startDay] = jalaliToGregorian(jy, jm, 1);
+      start.setUTCFullYear(startYear, startMonth - 1, startDay);
+    }
+    return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
+  }
+
   function updateSpBulkRangeBadge() {
     const badge = document.getElementById("spBulkSelectedRangeBadge");
     if (!badge) return;
 
+    let rangeLabel = "بازه انتخاب نشده";
     if (spBulkActivePreset) {
       const presetNames = {
         "last_7_days": "۷ روز اخیر",
@@ -4761,18 +4780,18 @@
         "last_30_days": "۳۰ روز اخیر",
         "this_month": "ماه جاری"
       };
-      badge.textContent = `بازه انتخابی: ${presetNames[spBulkActivePreset] || spBulkActivePreset}`;
+      rangeLabel = presetNames[spBulkActivePreset] || spBulkActivePreset;
     } else if (spBulkCustomFromIso && spBulkCustomToIso) {
       const fParts = spBulkCustomFromIso.split("-").map(Number);
       const [fy, fm, fd] = gregorianToJalali(fParts[0], fParts[1], fParts[2]);
       const tParts = spBulkCustomToIso.split("-").map(Number);
       const [ty, tm, td] = gregorianToJalali(tParts[0], tParts[1], tParts[2]);
-      badge.textContent = `بازه انتخابی: از ${toPersianDigits(fd)} ${PERSIAN_MONTH_NAMES[fm - 1]} تا ${toPersianDigits(td)} ${PERSIAN_MONTH_NAMES[tm - 1]}`;
+      rangeLabel = `از ${toPersianDigits(fd)} ${PERSIAN_MONTH_NAMES[fm - 1]} تا ${toPersianDigits(td)} ${PERSIAN_MONTH_NAMES[tm - 1]}`;
     } else if (spBulkCustomFromIso) {
-      badge.textContent = "بازه انتخابی: تاریخ شروع مشخص شد (لطفاً تا تاریخ را انتخاب کنید)";
-    } else {
-      badge.textContent = "لطفاً یک بازه زمانی انتخاب کنید";
+      rangeLabel = "تاریخ پایان را انتخاب کن";
     }
+    const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده" };
+    badge.innerHTML = `<strong>${rangeLabel}</strong><span>${toPersianDigits(spBulkPrayerKeys.size)} نماز در هر روز · ${statusNames[spBulkTargetStatus]}</span>`;
   }
 
   // Bulk Range Modal Open & Close
@@ -4781,8 +4800,18 @@
     spBulkActivePreset = "last_7_days";
     spBulkCustomFromIso = "";
     spBulkCustomToIso = "";
+    spBulkTargetStatus = "ada";
+    spBulkPrayerKeys.clear();
+    ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((key) => spBulkPrayerKeys.add(key));
     document.querySelectorAll("[data-sp-bulk-preset]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-sp-bulk-preset") === "last_7_days");
+    });
+    document.querySelectorAll("[data-sp-bulk-prayer]").forEach((btn) => {
+      btn.classList.add("active");
+      btn.setAttribute("aria-pressed", "true");
+    });
+    document.querySelectorAll("[data-sp-bulk-target]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.spBulkTarget === "ada");
     });
     const btnFrom = document.getElementById("btnSpBulkFrom");
     const btnTo = document.getElementById("btnSpBulkTo");
@@ -4814,67 +4843,87 @@
     });
   });
 
-  // Confirm Bulk Range Ada execution
+  document.getElementById("spBulkPrayerGrid")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-sp-bulk-prayer]");
+    if (!button) return;
+    const key = button.dataset.spBulkPrayer;
+    if (spBulkPrayerKeys.has(key)) spBulkPrayerKeys.delete(key);
+    else spBulkPrayerKeys.add(key);
+    const active = spBulkPrayerKeys.has(key);
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+    updateSpBulkRangeBadge();
+    haptic("light");
+  });
+
+  document.querySelectorAll("[data-sp-bulk-target]").forEach((button) => {
+    button.addEventListener("click", () => {
+      spBulkTargetStatus = button.dataset.spBulkTarget || "ada";
+      document.querySelectorAll("[data-sp-bulk-target]").forEach((item) => item.classList.toggle("active", item === button));
+      updateSpBulkRangeBadge();
+      haptic("light");
+    });
+  });
+
+  // Apply one status to selected prayers across the chosen range.
   document.getElementById("btnConfirmSpiritualBulkRange")?.addEventListener("click", async () => {
     const btnConfirm = document.getElementById("btnConfirmSpiritualBulkRange");
-
-    let payload = {};
-    if (spBulkActivePreset) {
-      payload = { preset: spBulkActivePreset };
-    } else if (spBulkCustomFromIso && spBulkCustomToIso) {
-      if (spBulkCustomFromIso > spBulkCustomToIso) {
-        showToast("تاریخ شروع باید قبل از تاریخ پایان باشد", "warning");
-        return;
-      }
-      payload = { start_date: spBulkCustomFromIso, end_date: spBulkCustomToIso };
-    } else {
+    const [startDate, endDate] = resolveSpBulkRange();
+    if (!startDate || !endDate) {
       showToast("لطفاً یک بازه زمانی یا تاریخ‌های شروع و پایان را انتخاب کنید", "warning");
       return;
+    }
+    if (startDate > endDate) {
+      showToast("تاریخ شروع باید قبل از تاریخ پایان باشد", "warning");
+      return;
+    }
+    if (!spBulkPrayerKeys.size) {
+      showToast("حداقل یک نماز را انتخاب کن", "warning");
+      return;
+    }
+    const totalDays = Math.floor((new Date(`${endDate}T12:00:00Z`) - new Date(`${startDate}T12:00:00Z`)) / 86400000) + 1;
+    if (totalDays * spBulkPrayerKeys.size > 200) {
+      const maxDays = Math.floor(200 / spBulkPrayerKeys.size);
+      showToast(`برای این تعداد نماز، حداکثر ${toPersianDigits(maxDays)} روز را انتخاب کن`, "warning");
+      return;
+    }
+
+    const items = [];
+    const cursor = new Date(`${startDate}T12:00:00Z`);
+    const last = new Date(`${endDate}T12:00:00Z`);
+    while (cursor <= last) {
+      const dateIso = cursor.toISOString().slice(0, 10);
+      spBulkPrayerKeys.forEach((prayerKey) => items.push({ date_iso: dateIso, prayer_key: prayerKey }));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
 
     if (btnConfirm) {
       btnConfirm.disabled = true;
-      btnConfirm.innerHTML = "<span>⏳ در حال اعمال اداء در نوشن...</span>";
+      btnConfirm.innerHTML = "<span>در حال ثبت تغییرات...</span>";
     }
     haptic("medium");
 
     try {
-      const res = await fetch("/api/spiritual/bulk-range-ada", {
+      const res = await fetch("/api/spiritual/bulk-status", {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ items, target_status: spBulkTargetStatus })
       });
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || "خطا در اعمال بازه زمانی");
+        throw new Error(errData.detail || "خطا در تغییر وضعیت نمازها");
       }
 
       const data = await res.json();
-      const r = data.result || {};
-      const total = r.total_days || 0;
-      const updated = r.updated_count || 0;
-      const created = r.created_count || 0;
-
-      showToast(`⚡ با موفقیت انجام شد: ${toPersianDigits(total)} روز (${toPersianDigits(updated + created)} روز اداء ثبت شد)`, "success");
+      const queued = data.queued === true || res.headers.get("X-Offline-Queued") === "1";
+      const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده" };
       invalidateSpiritualDependentCaches();
-
-      if (r.start_date && r.end_date) {
-        const rangeItems = [];
-        const cursor = new Date(`${r.start_date}T12:00:00Z`);
-        const last = new Date(`${r.end_date}T12:00:00Z`);
-        while (cursor <= last && rangeItems.length < 500) {
-          const dateIso = cursor.toISOString().slice(0, 10);
-          ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((prayerKey) => {
-            rangeItems.push({ date_iso: dateIso, prayer_key: prayerKey });
-          });
-          cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-        applySpiritualReportChanges(rangeItems, "ada");
-        if (currentSpiritualDateIso >= r.start_date && currentSpiritualDateIso <= r.end_date) {
-          ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((key) => applyLocalPrayerStatus(key, "ada"));
-        }
+      applySpiritualReportChanges(items, spBulkTargetStatus, data.days || []);
+      if (currentSpiritualDateIso >= startDate && currentSpiritualDateIso <= endDate) {
+        spBulkPrayerKeys.forEach((key) => applyLocalPrayerStatus(key, spBulkTargetStatus));
       }
+      showToast(`${toPersianDigits(items.length)} نماز روی «${statusNames[spBulkTargetStatus]}» تنظیم ${queued ? "و برای همگام‌سازی ذخیره" : "شد"}`, "success");
 
       if (modalSpRange) modalSpRange.style.display = "none";
       if (!data.queued) await loadSpiritualDay(currentSpiritualDateIso);
@@ -4883,7 +4932,7 @@
     } finally {
       if (btnConfirm) {
         btnConfirm.disabled = false;
-        btnConfirm.innerHTML = "<span>⚡ اعمال و ثبت اداء برای کل بازه</span>";
+        btnConfirm.innerHTML = "<span>اعمال وضعیت در بازه</span>";
       }
     }
   });
@@ -5393,9 +5442,10 @@
             const editAttrs = spiritualReportEditMode
               ? `role="button" tabindex="0" data-sp-report-prayer-date="${dateIso}" data-sp-report-prayer-key="${prayerKey}" aria-pressed="${selected}"`
               : "";
-            return `<span class="spiritual-matrix-status ${status.className}${selected ? " is-selected" : ""}" ${editAttrs}><i></i>${status.label}${spiritualReportEditMode ? '<b class="spiritual-selection-marker">✓</b>' : ""}</span>`;
+            const prayerName = PRAYER_DISPLAY_META[prayerKey]?.name || prayerKey;
+            return `<span class="spiritual-matrix-status ${status.className}${selected ? " is-selected" : ""}" data-prayer-label="${escapeReportText(prayerName)}" ${editAttrs}><i></i><em>${status.label}</em>${spiritualReportEditMode ? '<b class="spiritual-selection-marker">✓</b>' : ""}</span>`;
           }).join("")}
-          <span class="spiritual-matrix-total">${toPersianDigits(completed)} از ${toPersianDigits(prayerKeys.length)}</span>
+          <span class="spiritual-matrix-total" data-total-label="تکمیل">${toPersianDigits(completed)} از ${toPersianDigits(prayerKeys.length)}</span>
         </div>`;
     };
     let totalPages = 1;
@@ -5436,16 +5486,48 @@
     });
   }
 
-  const spiritualPageSizeSelect = document.getElementById("spiritualReportPageSize");
   const allowedSpiritualPageSizes = [7, 14, 30, 60];
   if (!allowedSpiritualPageSizes.includes(spiritualReportPageSize)) spiritualReportPageSize = 7;
-  if (spiritualPageSizeSelect) spiritualPageSizeSelect.value = String(spiritualReportPageSize);
-  spiritualPageSizeSelect?.addEventListener("change", () => {
-    const nextSize = Number(spiritualPageSizeSelect.value);
+  function setSpiritualReportPageSize(nextValue) {
+    const nextSize = Number(nextValue);
     spiritualReportPageSize = allowedSpiritualPageSizes.includes(nextSize) ? nextSize : 7;
     localStorage.setItem("notionyar_spiritual_report_page_size", String(spiritualReportPageSize));
+    const label = document.getElementById("spiritualReportPageSizeLabel");
+    if (label) label.textContent = `${toPersianDigits(spiritualReportPageSize)} مورد`;
+    document.querySelectorAll("[data-sp-page-size]").forEach((item) => {
+      const active = Number(item.dataset.spPageSize) === spiritualReportPageSize;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-selected", String(active));
+    });
     spiritualReportPage = 1;
     renderSpiritualPrayerTimeline();
+  }
+
+  setSpiritualReportPageSize(spiritualReportPageSize);
+  const spiritualPageSizeDropdown = document.getElementById("spiritualPageSizeDropdown");
+  const spiritualPageSizeTrigger = document.getElementById("spiritualReportPageSizeTrigger");
+  const spiritualPageSizeMenu = document.getElementById("spiritualReportPageSizeMenu");
+  spiritualPageSizeTrigger?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const willOpen = Boolean(spiritualPageSizeMenu?.hidden);
+    if (spiritualPageSizeMenu) spiritualPageSizeMenu.hidden = !willOpen;
+    spiritualPageSizeTrigger.setAttribute("aria-expanded", String(willOpen));
+    spiritualPageSizeDropdown?.classList.toggle("open", willOpen);
+  });
+  spiritualPageSizeMenu?.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-sp-page-size]");
+    if (!option) return;
+    setSpiritualReportPageSize(option.dataset.spPageSize);
+    spiritualPageSizeMenu.hidden = true;
+    spiritualPageSizeTrigger?.setAttribute("aria-expanded", "false");
+    spiritualPageSizeDropdown?.classList.remove("open");
+  });
+  document.addEventListener("click", (event) => {
+    if (!spiritualPageSizeDropdown?.contains(event.target) && spiritualPageSizeMenu) {
+      spiritualPageSizeMenu.hidden = true;
+      spiritualPageSizeTrigger?.setAttribute("aria-expanded", "false");
+      spiritualPageSizeDropdown.classList.remove("open");
+    }
   });
 
   document.querySelectorAll("[data-sp-report-group]").forEach((button) => {

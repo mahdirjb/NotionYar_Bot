@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.19.1">
+  <link rel="stylesheet" href="/static/app.css?v=6.20.0">
 </head>
 
 <body class="auth-pending">
@@ -683,16 +683,20 @@
                 <button type="button" class="seg-btn active" data-sp-report-group="day">روزانه</button>
                 <button type="button" class="seg-btn" data-sp-report-group="week">هفتگی</button>
               </div>
-              <label class="page-size-control" for="spiritualReportPageSize">
+              <div class="page-size-control report-page-size-dropdown" id="spiritualPageSizeDropdown">
                 <span>هر صفحه</span>
-                <select id="spiritualReportPageSize" aria-label="تعداد موارد گزارش معنوی در هر صفحه">
-                  <option value="7" selected>۷ مورد</option>
-                  <option value="14">۱۴ مورد</option>
-                  <option value="30">۳۰ مورد</option>
-                  <option value="60">۶۰ مورد</option>
-                </select>
-              </label>
-              <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false">
+                <button type="button" class="report-page-size-trigger" id="spiritualReportPageSizeTrigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="spiritualReportPageSizeLabel">۷ مورد</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="report-page-size-menu" id="spiritualReportPageSizeMenu" role="listbox" hidden>
+                  <button type="button" class="active" data-sp-page-size="7" role="option" aria-selected="true">۷ مورد</button>
+                  <button type="button" data-sp-page-size="14" role="option" aria-selected="false">۱۴ مورد</button>
+                  <button type="button" data-sp-page-size="30" role="option" aria-selected="false">۳۰ مورد</button>
+                  <button type="button" data-sp-page-size="60" role="option" aria-selected="false">۶۰ مورد</button>
+                </div>
+              </div>
+              <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false" title="ویرایش وضعیت نمازها">
                 <i data-lucide="square-pen"></i>
                 <span>ویرایش</span>
               </button>
@@ -1373,19 +1377,35 @@
       </div>
     </div>
 
-    <!-- Modal for Spiritual Bulk Range Ada -->
+    <!-- Modal for setting selected prayers across a date range -->
     <div id="spiritualBulkRangeModal" class="modal-backdrop" style="display: none;">
-      <div class="modal-card">
+      <div class="modal-card spiritual-bulk-range-card">
         <div class="modal-header">
-          <span class="modal-title">🗓️ تکمیل گروهی اداء نمازها</span>
+          <span class="modal-title">🗓️ تنظیم نمازها در چند روز</span>
           <button class="btn-modal-close" id="btnSpiritualBulkRangeClose">&times;</button>
         </div>
         <div class="modal-body">
-          <p style="font-size:12px; color:var(--hint-color); margin-bottom:12px; line-height: 1.5;">
-            با انتخاب بازه زمانی، تمام ۵ نماز روزانه در این روزها به صورت خودکار به وضعیت «اداء» در می‌آیند و روزهای ثبت‌نشده ساخته می‌شوند:
+          <p class="spiritual-bulk-hint">
+            نمازها، وضعیت مقصد و بازه را انتخاب کن. روزهای ثبت‌نشده هنگام همگام‌سازی ساخته می‌شوند.
           </p>
 
-          <div class="section-subtitle" style="margin-bottom: 8px;">انتخاب بازه‌های آماده:</div>
+          <div class="section-subtitle">۱. نمازها</div>
+          <div class="spiritual-bulk-prayer-grid" id="spBulkPrayerGrid" aria-label="انتخاب نمازها">
+            <button type="button" class="active" data-sp-bulk-prayer="sobh" aria-pressed="true">🌅 صبح</button>
+            <button type="button" class="active" data-sp-bulk-prayer="zohr" aria-pressed="true">☀️ ظهر</button>
+            <button type="button" class="active" data-sp-bulk-prayer="asr" aria-pressed="true">🌤️ عصر</button>
+            <button type="button" class="active" data-sp-bulk-prayer="maghreb" aria-pressed="true">🌇 مغرب</button>
+            <button type="button" class="active" data-sp-bulk-prayer="eshsa" aria-pressed="true">🌌 عشاء</button>
+          </div>
+
+          <div class="section-subtitle">۲. وضعیت</div>
+          <div class="segmented-control spiritual-bulk-status-control" aria-label="وضعیت مقصد نمازها">
+            <button type="button" class="seg-btn active" data-sp-bulk-target="ada"><span class="status-dot is-ada"></span>اداء</button>
+            <button type="button" class="seg-btn" data-sp-bulk-target="qaza"><span class="status-dot is-qaza"></span>قضا</button>
+            <button type="button" class="seg-btn" data-sp-bulk-target="none"><span class="status-dot is-none"></span>نخوانده</button>
+          </div>
+
+          <div class="section-subtitle">۳. بازه زمانی</div>
           <div class="range-preset-grid">
             <button type="button" class="btn-range-preset-pill active" data-sp-bulk-preset="last_7_days">۷ روز اخیر</button>
             <button type="button" class="btn-range-preset-pill" data-sp-bulk-preset="last_14_days">۱۴ روز اخیر</button>
@@ -1393,7 +1413,7 @@
             <button type="button" class="btn-range-preset-pill" data-sp-bulk-preset="this_month">ماه جاری</button>
           </div>
 
-          <div class="section-subtitle" style="margin-top: 10px; margin-bottom: 8px;">یا انتخاب بازه شمسی دلخواه:</div>
+          <div class="spiritual-bulk-or"><span>یا بازه دلخواه</span></div>
           <div class="custom-range-picker-row">
             <button type="button" class="btn-range-date-select" id="btnSpBulkFrom">
               <span>📅 از تاریخ</span>
@@ -1403,12 +1423,12 @@
             </button>
           </div>
 
-          <div class="selected-date-badge" id="spBulkSelectedRangeBadge" style="margin-bottom: 14px; text-align: center; font-weight: 600;">
+          <div class="selected-date-badge spiritual-bulk-summary" id="spBulkSelectedRangeBadge">
             بازه انتخابی: ۷ روز اخیر
           </div>
 
-          <button type="button" class="btn-primary" id="btnConfirmSpiritualBulkRange" style="width: 100%; border-radius: 22px;">
-            <span>⚡ اعمال و ثبت اداء برای کل بازه</span>
+          <button type="button" class="btn-primary" id="btnConfirmSpiritualBulkRange">
+            <span>اعمال وضعیت در بازه</span>
           </button>
         </div>
       </div>
@@ -1469,6 +1489,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.19.1"></script>
+  <script src="/static/app.js?v=6.20.0"></script>
 </body>
 </html>

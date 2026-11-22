@@ -1349,8 +1349,8 @@ async def api_bulk_spiritual_status(
     """Updates selected prayers across one or more report days."""
     if payload.target_status not in {"ada", "qaza", "none"}:
         raise HTTPException(status_code=400, detail="وضعیت نماز معتبر نیست.")
-    if not payload.items or len(payload.items) > 150:
-        raise HTTPException(status_code=400, detail="بین ۱ تا ۱۵۰ نماز را انتخاب کنید.")
+    if not payload.items or len(payload.items) > 200:
+        raise HTTPException(status_code=400, detail="بین ۱ تا ۲۰۰ نماز را انتخاب کنید.")
 
     grouped: Dict[str, Dict[str, str]] = {}
     valid_prayers = {"sobh", "zohr", "asr", "maghreb", "eshsa"}
