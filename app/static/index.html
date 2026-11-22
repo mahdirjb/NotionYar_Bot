@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.18.2">
+  <link rel="stylesheet" href="/static/app.css?v=6.19.0">
 </head>
 
 <body class="auth-pending">
@@ -692,6 +692,10 @@
                   <option value="60">۶۰ مورد</option>
                 </select>
               </label>
+              <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false">
+                <i data-lucide="square-pen"></i>
+                <span>ویرایش</span>
+              </button>
             </div>
             <div class="spiritual-prayer-filter" id="spiritualPrayerFilter" aria-label="فیلتر نوع نماز">
               <button type="button" class="active" data-sp-prayer="sobh" aria-pressed="true">صبح</button>
@@ -705,6 +709,18 @@
               <span class="is-qaza"><i></i>قضا</span>
               <span class="is-none"><i></i>نخوانده</span>
               <span class="is-unlogged"><i></i>بدون ثبت روز</span>
+            </div>
+            <div class="spiritual-report-editbar" id="spiritualReportEditbar" hidden>
+              <div class="spiritual-edit-selection">
+                <i data-lucide="list-checks"></i>
+                <strong id="spiritualReportSelectionCount">۰ نماز انتخاب شده</strong>
+              </div>
+              <div class="spiritual-edit-actions" aria-label="تغییر دسته‌ای وضعیت نمازها">
+                <button type="button" data-sp-report-bulk-status="ada" disabled><span class="status-dot is-ada"></span>اداء</button>
+                <button type="button" data-sp-report-bulk-status="qaza" disabled><span class="status-dot is-qaza"></span>قضا</button>
+                <button type="button" data-sp-report-bulk-status="none" disabled><span class="status-dot is-none"></span>نخوانده</button>
+                <button type="button" class="btn-clear-selection" id="btnClearSpiritualReportSelection" disabled><i data-lucide="x"></i><span>پاک‌کردن انتخاب</span></button>
+              </div>
             </div>
             <div id="spiritualPrayerTimeline" class="spiritual-prayer-timeline">
               <div class="loading-state">در حال آماده‌سازی نمای نمازها...</div>
@@ -1453,6 +1469,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.18.2"></script>
+  <script src="/static/app.js?v=6.19.0"></script>
 </body>
 </html>

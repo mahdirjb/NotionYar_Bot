@@ -1294,6 +1294,40 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
         return False
 
 
+def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """Updates several prayers on one Salah page in a single Notion request."""
+    normalized = {
+        key: status
+        for key, status in prayer_statuses.items()
+        if key in PRAYER_META and status in {"ada", "qaza", "none"}
+    }
+    if not normalized:
+        return None
+
+    try:
+        page = notion.pages.retrieve(page_id=page_id)
+        parsed = parse_salah_page(page)
+        current_ada_names = set(parsed.get("ada_names", []))
+        properties: Dict[str, Any] = {}
+
+        for prayer_key, target_status in normalized.items():
+            meta = PRAYER_META[prayer_key]
+            properties[meta["prop"]] = {"checkbox": target_status != "none"}
+            if target_status == "ada":
+                current_ada_names.add(meta["ada_name"])
+            else:
+                current_ada_names.discard(meta["ada_name"])
+
+        properties["Ada?"] = {
+            "multi_select": [{"name": name} for name in sorted(current_ada_names)]
+        }
+        updated = notion.pages.update(page_id=page_id, properties=properties)
+        return parse_salah_page(cast(Dict[str, Any], updated))
+    except Exception as e:
+        print(f"Error bulk updating salah prayer statuses: {e}")
+        return None
+
+
 def bulk_mark_salah_ada(page_id: str) -> bool:
     """Marks all 5 prayers as completed and Ada (on-time)."""
     try:
@@ -1381,8 +1415,9 @@ def bulk_mark_salah_range_ada(start_date_iso: str, end_date_iso: str) -> Dict[st
             else:
                 already_ada_count += 1
         else:
-            get_or_create_salah_day(d_iso, f"Salah - {d_iso}")
-            created_count += 1
+            created = get_or_create_salah_day(d_iso, f"Salah - {d_iso}")
+            if created.get("id") and bulk_mark_salah_ada(created["id"]):
+                created_count += 1
 
     return {
         "start_date": start_d.isoformat(),

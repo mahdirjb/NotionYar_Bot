@@ -73,6 +73,7 @@ from app.services.notion_service import (
     get_persian_cheerleader,
     get_or_create_salah_day,
     update_salah_prayer_status,
+    bulk_update_salah_prayer_statuses,
     bulk_mark_salah_ada,
     bulk_mark_salah_reset,
     bulk_mark_salah_range_ada,
@@ -475,6 +476,16 @@ class SpiritualPrayerToggleRequest(BaseModel):
     page_id: str
     prayer_key: str
     target_status: Optional[str] = None  # "ada", "qaza", "none", or None to cycle
+
+
+class SpiritualBulkStatusItem(BaseModel):
+    date_iso: str
+    prayer_key: str
+
+
+class SpiritualBulkStatusRequest(BaseModel):
+    items: List[SpiritualBulkStatusItem]
+    target_status: str
 
 
 class SpiritualBulkRequest(BaseModel):
@@ -1328,6 +1339,45 @@ async def api_bulk_ada(
     if not success:
         raise HTTPException(status_code=500, detail="خطا در تکمیل خودکار اداء نمازها.")
     return {"success": True}
+
+
+@app.post("/api/spiritual/bulk-status")
+async def api_bulk_spiritual_status(
+    payload: SpiritualBulkStatusRequest,
+    user: Dict[str, Any] = Depends(get_current_user)
+):
+    """Updates selected prayers across one or more report days."""
+    if payload.target_status not in {"ada", "qaza", "none"}:
+        raise HTTPException(status_code=400, detail="وضعیت نماز معتبر نیست.")
+    if not payload.items or len(payload.items) > 150:
+        raise HTTPException(status_code=400, detail="بین ۱ تا ۱۵۰ نماز را انتخاب کنید.")
+
+    grouped: Dict[str, Dict[str, str]] = {}
+    valid_prayers = {"sobh", "zohr", "asr", "maghreb", "eshsa"}
+    for item in payload.items:
+        try:
+            normalized_date = datetime.strptime(item.date_iso, "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="تاریخ یکی از نمازها معتبر نیست.")
+        if item.prayer_key not in valid_prayers:
+            raise HTTPException(status_code=400, detail="نوع یکی از نمازها معتبر نیست.")
+        grouped.setdefault(normalized_date, {})[item.prayer_key] = payload.target_status
+
+    def update_group(date_iso: str, statuses: Dict[str, str]) -> Optional[Dict[str, Any]]:
+        page = get_or_create_salah_day(date_iso, f"Salah - {date_iso}")
+        page_id = str(page.get("id") or "")
+        if not page_id:
+            return None
+        return bulk_update_salah_prayer_statuses(page_id, statuses)
+
+    updated_days: List[Dict[str, Any]] = []
+    for date_iso, statuses in grouped.items():
+        updated = await asyncio.to_thread(update_group, date_iso, statuses)
+        if not updated:
+            raise HTTPException(status_code=500, detail=f"تغییر نمازهای {date_iso} انجام نشد.")
+        updated_days.append(updated)
+
+    return {"success": True, "updated_count": len(payload.items), "days": updated_days}
 
 
 @app.post("/api/spiritual/bulk-reset")
