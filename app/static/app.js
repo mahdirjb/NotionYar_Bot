@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.19.0
+// NotionYar Telegram Mini App v6.19.1
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -31,6 +31,7 @@
   let spiritualReportCacheKey = "period=7d";
   let spiritualReportEditMode = false;
   const spiritualReportSelection = new Set();
+  let spiritualCachePatchQueue = Promise.resolve();
   const spiritualReportPrayers = new Set(["sobh", "zohr", "asr", "maghreb", "eshsa"]);
   let lifeHistorySearchTimer = null;
   const dataCache = {
@@ -582,6 +583,8 @@
         "/api/life-tracker/insights",
         "/api/habits/analytics?period=30d",
         "/api/spiritual/quran/history",
+        "/api/spiritual/report?period=7d",
+        "/api/spiritual/report?period=month",
         "/api/spiritual/report?period=30d",
         "/api/reports/dashboard?period=30d",
         "/api/reports/dashboard?period=90d",
@@ -5111,8 +5114,7 @@
     return ["sobh", "zohr", "asr", "maghreb", "eshsa"].filter((key) => spiritualReportPrayers.has(key));
   }
 
-  function recalculateSpiritualReportPayload() {
-    const report = spiritualReportPayload;
+  function recalculateSpiritualReportPayload(report = spiritualReportPayload) {
     if (!report) return;
     const days = Array.isArray(report.daily_salah) ? report.daily_salah : [];
     const prayerKeys = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
@@ -5181,14 +5183,14 @@
     persistOfflineJson(`/api/spiritual/day?date_iso=${encodeURIComponent(day.date_iso)}`, apiDay);
   }
 
-  function applySpiritualReportChanges(items, targetStatus, updatedDays = []) {
-    if (!spiritualReportPayload) return;
-    const reportDates = new Set(spiritualDateRange(spiritualReportPayload));
+  function patchSpiritualReport(report, items, targetStatus, updatedDays = []) {
+    if (!report) return false;
+    const reportDates = new Set(spiritualDateRange(report));
     const relevantItems = items.filter((item) => reportDates.has(item.date_iso));
     const relevantUpdatedDays = updatedDays.filter((day) => reportDates.has(String(day?.date_iso || "")));
-    if (!relevantItems.length && !relevantUpdatedDays.length) return;
-    const days = Array.isArray(spiritualReportPayload.daily_salah)
-      ? [...spiritualReportPayload.daily_salah]
+    if (!relevantItems.length && !relevantUpdatedDays.length) return false;
+    const days = Array.isArray(report.daily_salah)
+      ? [...report.daily_salah]
       : [];
     const byDate = new Map(days.map((day) => [String(day.date_iso || ""), normalizeLocalReportDay(day.date_iso, day)]));
 
@@ -5209,10 +5211,60 @@
       byDate.set(dateIso, day);
     });
 
-    spiritualReportPayload.daily_salah = [...byDate.values()]
+    report.daily_salah = [...byDate.values()]
       .filter((day) => day.date_iso)
       .sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)));
-    recalculateSpiritualReportPayload();
+    recalculateSpiritualReportPayload(report);
+    return true;
+  }
+
+  async function patchCachedSpiritualReports(items, targetStatus, updatedDays = []) {
+    try {
+      const db = await openOfflineCacheDb();
+      const cachedReports = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(OFFLINE_CACHE_STORE, "readonly");
+        const request = transaction.objectStore(OFFLINE_CACHE_STORE).getAll();
+        request.onsuccess = () => resolve((request.result || []).filter((entry) => {
+          try {
+            return new URL(entry.url).pathname === "/api/spiritual/report";
+          } catch (_) {
+            return false;
+          }
+        }));
+        request.onerror = () => reject(request.error);
+      });
+
+      const patchedEntries = cachedReports.flatMap((entry) => {
+        try {
+          const payload = JSON.parse(entry.body || "{}");
+          if (!patchSpiritualReport(payload.report, items, targetStatus, updatedDays)) return [];
+          return [{ ...entry, body: JSON.stringify(payload), updatedAt: Date.now() }];
+        } catch (_) {
+          return [];
+        }
+      });
+
+      if (patchedEntries.length) {
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction(OFFLINE_CACHE_STORE, "readwrite");
+          const store = transaction.objectStore(OFFLINE_CACHE_STORE);
+          patchedEntries.forEach((entry) => store.put(entry));
+          transaction.oncomplete = resolve;
+          transaction.onerror = () => reject(transaction.error);
+        });
+      }
+      db.close();
+    } catch (error) {
+      console.warn("Could not update cached spiritual reports", error);
+    }
+  }
+
+  function applySpiritualReportChanges(items, targetStatus, updatedDays = []) {
+    spiritualCachePatchQueue = spiritualCachePatchQueue.then(
+      () => patchCachedSpiritualReports(items, targetStatus, updatedDays),
+      () => patchCachedSpiritualReports(items, targetStatus, updatedDays),
+    );
+    if (!patchSpiritualReport(spiritualReportPayload, items, targetStatus, updatedDays)) return;
     renderSpiritualPrayerTimeline();
     renderSpiritualReportAnalytics();
     spiritualReportPayload.daily_salah.forEach(cacheSpiritualDayFromReport);
