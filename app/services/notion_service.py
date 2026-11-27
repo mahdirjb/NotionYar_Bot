@@ -1061,12 +1061,13 @@ def update_habit_book_detail(page_id: str, detail_text: str) -> bool:
 PRAYER_KEYS: List[str] = ["sobh", "zohr", "asr", "maghreb", "eshsa"]
 
 PRAYER_META: Dict[str, Dict[str, str]] = {
-    "sobh": {"name": "صبح", "prop": "Sobh", "ada_name": "صبح", "emoji": "🌅"},
-    "zohr": {"name": "ظهر", "prop": "Zohr", "ada_name": "ظهر", "emoji": "☀️"},
-    "asr": {"name": "عصر", "prop": "Asr", "ada_name": "عصر", "emoji": "🌤️"},
-    "maghreb": {"name": "مغرب", "prop": "Maghreb", "ada_name": "مغرب", "emoji": "🌇"},
-    "eshsa": {"name": "عشاء", "prop": "Eshsa", "ada_name": "عشاء", "emoji": "🌌"},
+    "sobh": {"name": "صبح", "prop": "Sobh", "ada_name": "صبح", "unlogged_name": "ثبت نشده - صبح", "emoji": "🌅"},
+    "zohr": {"name": "ظهر", "prop": "Zohr", "ada_name": "ظهر", "unlogged_name": "ثبت نشده - ظهر", "emoji": "☀️"},
+    "asr": {"name": "عصر", "prop": "Asr", "ada_name": "عصر", "unlogged_name": "ثبت نشده - عصر", "emoji": "🌤️"},
+    "maghreb": {"name": "مغرب", "prop": "Maghreb", "ada_name": "مغرب", "unlogged_name": "ثبت نشده - مغرب", "emoji": "🌇"},
+    "eshsa": {"name": "عشاء", "prop": "Eshsa", "ada_name": "عشاء", "unlogged_name": "ثبت نشده - عشاء", "emoji": "🌌"},
 }
+SALAH_LOCK_MARKER = "قفل روز"
 
 _cached_salah_ds_id: Optional[str] = None
 _cached_quran_ds_id: Optional[str] = None
@@ -1149,7 +1150,9 @@ def parse_salah_page(page: Dict[str, Any]) -> Dict[str, Any]:
     for k in PRAYER_KEYS:
         chk = chks[k]
         ada_str = PRAYER_META[k]["ada_name"]
+        unlogged_str = PRAYER_META[k]["unlogged_name"]
         in_ada = ada_str in ada_names
+        is_unlogged = unlogged_str in ada_names
 
         if chk and in_ada:
             p_status = "ada"
@@ -1159,6 +1162,8 @@ def parse_salah_page(page: Dict[str, Any]) -> Dict[str, Any]:
             p_status = "qaza"
             completed_count += 1
             qaza_count += 1
+        elif is_unlogged:
+            p_status = "unlogged"
         else:
             p_status = "none"
 
@@ -1186,6 +1191,7 @@ def parse_salah_page(page: Dict[str, Any]) -> Dict[str, Any]:
         "completed_count": completed_count,
         "ada_count": ada_count,
         "qaza_count": qaza_count,
+        "locked": SALAH_LOCK_MARKER in ada_names,
     }
 
 
@@ -1242,6 +1248,7 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
     - target_status = 'ada': checkbox=True, added to Ada?
     - target_status = 'qaza': checkbox=True, removed from Ada?
     - target_status = 'none': checkbox=False, removed from Ada?
+    - target_status = 'unlogged': checkbox=False, explicitly not registered
     - If target_status is None: cycles (ada -> qaza -> none -> ada)
     """
     if prayer_key not in PRAYER_META:
@@ -1250,6 +1257,8 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
+        if parsed.get("locked"):
+            return False
         curr = parsed["prayers"].get(prayer_key)
         if not curr:
             return False
@@ -1266,7 +1275,10 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
         meta = PRAYER_META[prayer_key]
         prop_name = meta["prop"]
         ada_name = meta["ada_name"]
+        unlogged_name = meta["unlogged_name"]
         current_ada_names = list(parsed["ada_names"])
+        if unlogged_name in current_ada_names:
+            current_ada_names.remove(unlogged_name)
 
         if target_status == "ada":
             new_chk = True
@@ -1276,6 +1288,11 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
             new_chk = True
             if ada_name in current_ada_names:
                 current_ada_names.remove(ada_name)
+        elif target_status == "unlogged":
+            new_chk = False
+            if ada_name in current_ada_names:
+                current_ada_names.remove(ada_name)
+            current_ada_names.append(unlogged_name)
         else:
             new_chk = False
             if ada_name in current_ada_names:
@@ -1299,7 +1316,7 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
     normalized = {
         key: status
         for key, status in prayer_statuses.items()
-        if key in PRAYER_META and status in {"ada", "qaza", "none"}
+        if key in PRAYER_META and status in {"ada", "qaza", "none", "unlogged"}
     }
     if not normalized:
         return None
@@ -1307,16 +1324,21 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
+        if parsed.get("locked"):
+            return None
         current_ada_names = set(parsed.get("ada_names", []))
         properties: Dict[str, Any] = {}
 
         for prayer_key, target_status in normalized.items():
             meta = PRAYER_META[prayer_key]
-            properties[meta["prop"]] = {"checkbox": target_status != "none"}
+            properties[meta["prop"]] = {"checkbox": target_status in {"ada", "qaza"}}
+            current_ada_names.discard(meta["unlogged_name"])
             if target_status == "ada":
                 current_ada_names.add(meta["ada_name"])
             else:
                 current_ada_names.discard(meta["ada_name"])
+            if target_status == "unlogged":
+                current_ada_names.add(meta["unlogged_name"])
 
         properties["Ada?"] = {
             "multi_select": [{"name": name} for name in sorted(current_ada_names)]
@@ -1330,48 +1352,32 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
 
 def bulk_mark_salah_ada(page_id: str) -> bool:
     """Marks all 5 prayers as completed and Ada (on-time)."""
-    try:
-        notion.pages.update(
-            page_id=page_id,
-            properties={
-                "Sobh": {"checkbox": True},
-                "Zohr": {"checkbox": True},
-                "Asr": {"checkbox": True},
-                "Maghreb": {"checkbox": True},
-                "Eshsa": {"checkbox": True},
-                "Ada?": {"multi_select": [
-                    {"name": "صبح"},
-                    {"name": "ظهر"},
-                    {"name": "عصر"},
-                    {"name": "مغرب"},
-                    {"name": "عشاء"}
-                ]}
-            }
-        )
-        return True
-    except Exception as e:
-        print(f"Error bulk marking salah ada: {e}")
-        return False
+    return bulk_update_salah_prayer_statuses(page_id, {key: "ada" for key in PRAYER_KEYS}) is not None
 
 
 def bulk_mark_salah_reset(page_id: str) -> bool:
     """Resets all 5 prayers to uncompleted."""
+    return bulk_update_salah_prayer_statuses(page_id, {key: "none" for key in PRAYER_KEYS}) is not None
+
+
+def set_salah_day_locked(page_id: str, locked: bool) -> Optional[Dict[str, Any]]:
+    """Locks or unlocks a Salah day using the existing multi-select property."""
     try:
-        notion.pages.update(
+        page = notion.pages.retrieve(page_id=page_id)
+        parsed = parse_salah_page(page)
+        names = set(parsed.get("ada_names", []))
+        if locked:
+            names.add(SALAH_LOCK_MARKER)
+        else:
+            names.discard(SALAH_LOCK_MARKER)
+        updated = notion.pages.update(
             page_id=page_id,
-            properties={
-                "Sobh": {"checkbox": False},
-                "Zohr": {"checkbox": False},
-                "Asr": {"checkbox": False},
-                "Maghreb": {"checkbox": False},
-                "Eshsa": {"checkbox": False},
-                "Ada?": {"multi_select": []}
-            }
+            properties={"Ada?": {"multi_select": [{"name": name} for name in sorted(names)]}},
         )
-        return True
+        return parse_salah_page(cast(Dict[str, Any], updated))
     except Exception as e:
-        print(f"Error resetting salah day: {e}")
-        return False
+        print(f"Error changing Salah day lock: {e}")
+        return None
 
 
 def bulk_mark_salah_range_ada(start_date_iso: str, end_date_iso: str) -> Dict[str, Any]:
@@ -1433,6 +1439,9 @@ def bulk_mark_salah_range_ada(start_date_iso: str, end_date_iso: str) -> Dict[st
 def update_salah_notes(page_id: str, notes_text: str) -> bool:
     """Updates the Notes property in Salah table."""
     try:
+        page = notion.pages.retrieve(page_id=page_id)
+        if parse_salah_page(cast(Dict[str, Any], page)).get("locked"):
+            return False
         notion.pages.update(
             page_id=page_id,
             properties={
@@ -1617,7 +1626,7 @@ def get_spiritual_report(start_date_iso: str, end_date_iso: str) -> Dict[str, An
     for k in PRAYER_KEYS:
         p_ada = sum(1 for d in salah_list if d["prayers"][k]["is_ada"])
         p_qaza = sum(1 for d in salah_list if d["prayers"][k]["is_qaza"])
-        p_missed = sum(1 for d in salah_list if d["prayers"][k]["status"] == "none")
+        p_missed = sum(1 for d in salah_list if d["prayers"][k]["status"] in {"none", "unlogged"})
         prayer_stats[k] = {
             "name": PRAYER_META[k]["name"],
             "emoji": PRAYER_META[k]["emoji"],

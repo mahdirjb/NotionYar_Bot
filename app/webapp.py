@@ -77,6 +77,7 @@ from app.services.notion_service import (
     bulk_mark_salah_ada,
     bulk_mark_salah_reset,
     bulk_mark_salah_range_ada,
+    set_salah_day_locked,
     update_salah_notes,
     add_quran_reading_entry,
     query_quran_entries,
@@ -490,6 +491,11 @@ class SpiritualBulkStatusRequest(BaseModel):
 
 class SpiritualBulkRequest(BaseModel):
     page_id: str
+
+
+class SpiritualDayLockRequest(BaseModel):
+    page_id: str
+    locked: bool
 
 
 class SpiritualBulkRangeRequest(BaseModel):
@@ -1301,6 +1307,7 @@ async def get_spiritual_day(
         "completed_count": page_data.get("completed_count", 0),
         "ada_count": page_data.get("ada_count", 0),
         "qaza_count": page_data.get("qaza_count", 0),
+        "locked": bool(page_data.get("locked", False)),
         "prayers": page_data.get("prayers", {}),
         "notes": page_data.get("notes", "")
     }
@@ -1311,7 +1318,7 @@ async def api_toggle_prayer(
     payload: SpiritualPrayerToggleRequest,
     user: Dict[str, Any] = Depends(get_current_user)
 ):
-    """Updates or cycles the status of a prayer (ada, qaza, none)."""
+    """Updates or cycles the status of a prayer."""
     if not payload.page_id or payload.page_id == "None":
         raise HTTPException(status_code=400, detail="شناسه صفحه معتبر نیست.")
 
@@ -1347,7 +1354,7 @@ async def api_bulk_spiritual_status(
     user: Dict[str, Any] = Depends(get_current_user)
 ):
     """Updates selected prayers across one or more report days."""
-    if payload.target_status not in {"ada", "qaza", "none"}:
+    if payload.target_status not in {"ada", "qaza", "none", "unlogged"}:
         raise HTTPException(status_code=400, detail="وضعیت نماز معتبر نیست.")
     if not payload.items or len(payload.items) > 200:
         raise HTTPException(status_code=400, detail="بین ۱ تا ۲۰۰ نماز را انتخاب کنید.")
@@ -1365,19 +1372,44 @@ async def api_bulk_spiritual_status(
 
     def update_group(date_iso: str, statuses: Dict[str, str]) -> Optional[Dict[str, Any]]:
         page = get_or_create_salah_day(date_iso, f"Salah - {date_iso}")
+        if page.get("locked"):
+            return {"date_iso": date_iso, "skipped_locked": True}
         page_id = str(page.get("id") or "")
         if not page_id:
             return None
         return bulk_update_salah_prayer_statuses(page_id, statuses)
 
     updated_days: List[Dict[str, Any]] = []
+    skipped_locked_dates: List[str] = []
     for date_iso, statuses in grouped.items():
         updated = await asyncio.to_thread(update_group, date_iso, statuses)
         if not updated:
             raise HTTPException(status_code=500, detail=f"تغییر نمازهای {date_iso} انجام نشد.")
+        if updated.get("skipped_locked"):
+            skipped_locked_dates.append(date_iso)
+            continue
         updated_days.append(updated)
 
-    return {"success": True, "updated_count": len(payload.items), "days": updated_days}
+    applied_count = sum(len(statuses) for date_iso, statuses in grouped.items() if date_iso not in skipped_locked_dates)
+    return {
+        "success": True,
+        "updated_count": applied_count,
+        "days": updated_days,
+        "skipped_locked_dates": skipped_locked_dates,
+    }
+
+
+@app.post("/api/spiritual/day-lock")
+async def api_spiritual_day_lock(
+    payload: SpiritualDayLockRequest,
+    user: Dict[str, Any] = Depends(get_current_user)
+):
+    if not payload.page_id or payload.page_id == "None":
+        raise HTTPException(status_code=400, detail="شناسه صفحه معتبر نیست.")
+    updated = await asyncio.to_thread(set_salah_day_locked, payload.page_id, payload.locked)
+    if not updated:
+        raise HTTPException(status_code=500, detail="تغییر قفل روز انجام نشد.")
+    return {"success": True, "locked": bool(updated.get("locked")), "day": updated}
 
 
 @app.post("/api/spiritual/bulk-reset")

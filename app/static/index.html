@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.20.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.21.1">
 </head>
 
 <body class="auth-pending">
@@ -122,9 +122,9 @@
               <div class="form-group">
                 <label>تاریخ ثبت</label>
                 <div class="date-quick-picker">
-                  <button type="button" class="btn-pill active" data-life-offset="0">امروز</button>
-                  <button type="button" class="btn-pill" data-life-offset="1">دیروز</button>
-                  <button type="button" class="btn-pill" data-life-offset="2">پریروز</button>
+                  <button type="button" class="btn-pill" data-life-shift="-1">روز قبل</button>
+                  <button type="button" class="btn-pill active" data-life-today>امروز</button>
+                  <button type="button" class="btn-pill" data-life-shift="1">روز بعد</button>
                   <button type="button" class="btn-pill btn-custom-date" id="btnOpenLifePicker">📅 تقویم شمسی</button>
                 </div>
                 <div class="selected-date-badge" id="lifeSelectedDateBadge">📅 تاریخ انتخاب‌شده: امروز</div>
@@ -345,9 +345,9 @@
 
             <!-- Date Selector in Habits: امروز / دیروز / پریروز / تقویم -->
             <div class="habit-date-selector-row">
-              <button class="btn-pill active" data-habit-offset="0">امروز</button>
-              <button class="btn-pill" data-habit-offset="1">دیروز</button>
-              <button class="btn-pill" data-habit-offset="2">پریروز</button>
+              <button class="btn-pill" data-habit-shift="-1">روز قبل</button>
+              <button class="btn-pill active" data-habit-today>امروز</button>
+              <button class="btn-pill" data-habit-shift="1">روز بعد</button>
               <button class="btn-pill btn-custom-date" id="btnOpenHabitPicker">📅 تقویم شمسی</button>
             </div>
 
@@ -578,14 +578,16 @@
             <!-- Quick Bulk Action Buttons -->
             <div class="spiritual-actions-row">
               <button type="button" class="btn-sp-magic-bulk" id="btnSpiritualBulkAda">
-                <span>⚡ تکمیل امروز</span>
+                <span>⚡ تکمیل روز</span>
               </button>
               <button type="button" class="btn-sp-range-bulk" id="btnOpenSpiritualBulkRangeModal">
                 <span>🗓️ ثبت چند روز</span>
               </button>
               <button type="button" class="btn-sp-reset" id="btnSpiritualResetDay">
-                <span>⚪ ریست امروز</span>
+                <span>⚪ ریست روز</span>
               </button>
+              <button type="button" class="btn-sp-lock" id="btnSpiritualDayLock"><i data-lucide="lock"></i><span>قفل روز</span></button>
+              <button type="button" class="btn-sp-template" id="btnOpenPrayerTemplate"><i data-lucide="layout-template"></i><span>قالب خودکار</span></button>
             </div>
           </div>
 
@@ -696,6 +698,7 @@
                   <button type="button" data-sp-page-size="60" role="option" aria-selected="false">۶۰ مورد</button>
                 </div>
               </div>
+              <label class="spiritual-report-sort"><span>مرتب‌سازی</span><select id="spiritualReportSort"><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="completion">بیشترین تکمیل</option></select></label>
               <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false" title="ویرایش وضعیت نمازها">
                 <i data-lucide="square-pen"></i>
                 <span>ویرایش</span>
@@ -712,7 +715,7 @@
               <span class="is-ada"><i></i>اداء</span>
               <span class="is-qaza"><i></i>قضا</span>
               <span class="is-none"><i></i>نخوانده</span>
-              <span class="is-unlogged"><i></i>بدون ثبت روز</span>
+              <span class="is-unlogged"><i></i>ثبت‌نشده</span>
             </div>
             <div class="spiritual-report-editbar" id="spiritualReportEditbar" hidden>
               <div class="spiritual-edit-selection">
@@ -723,9 +726,11 @@
                 <button type="button" data-sp-report-bulk-status="ada" disabled><span class="status-dot is-ada"></span>اداء</button>
                 <button type="button" data-sp-report-bulk-status="qaza" disabled><span class="status-dot is-qaza"></span>قضا</button>
                 <button type="button" data-sp-report-bulk-status="none" disabled><span class="status-dot is-none"></span>نخوانده</button>
+                <button type="button" data-sp-report-bulk-status="unlogged" disabled><span class="status-dot is-unlogged"></span>ثبت‌نشده</button>
                 <button type="button" class="btn-clear-selection" id="btnClearSpiritualReportSelection" disabled><i data-lucide="x"></i><span>پاک‌کردن انتخاب</span></button>
               </div>
             </div>
+            <div class="history-pagination pagination-top" id="spiritualReportPaginationTop" hidden></div>
             <div id="spiritualPrayerTimeline" class="spiritual-prayer-timeline">
               <div class="loading-state">در حال آماده‌سازی نمای نمازها...</div>
             </div>
@@ -754,8 +759,10 @@
             <p id="reportsPeriodCaption">داده‌های ۷ روز اخیر به تفکیک هر بخش</p>
           </div>
           <div class="reports-actions">
+            <label class="reports-sort-control"><span>مرتب‌سازی</span><select id="reportsSort"><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="activity">بیشترین فعالیت</option></select></label>
             <button type="button" class="btn-icon" id="btnExportReports" title="دریافت فایل CSV" aria-label="دریافت فایل CSV"></button>
             <button type="button" class="btn-icon" id="btnRefreshReports" title="بروزرسانی گزارش" aria-label="بروزرسانی گزارش"></button>
+            <button type="button" class="btn-icon" id="btnFullscreenReports" title="نمای تمام‌صفحه" aria-label="نمای تمام‌صفحه"><i data-lucide="maximize-2"></i></button>
           </div>
         </div>
 
@@ -1403,6 +1410,7 @@
             <button type="button" class="seg-btn active" data-sp-bulk-target="ada"><span class="status-dot is-ada"></span>اداء</button>
             <button type="button" class="seg-btn" data-sp-bulk-target="qaza"><span class="status-dot is-qaza"></span>قضا</button>
             <button type="button" class="seg-btn" data-sp-bulk-target="none"><span class="status-dot is-none"></span>نخوانده</button>
+            <button type="button" class="seg-btn" data-sp-bulk-target="unlogged"><span class="status-dot is-unlogged"></span>ثبت‌نشده</button>
           </div>
 
           <div class="section-subtitle">۳. بازه زمانی</div>
@@ -1430,6 +1438,21 @@
           <button type="button" class="btn-primary" id="btnConfirmSpiritualBulkRange">
             <span>اعمال وضعیت در بازه</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="prayerTemplateModal" class="modal-backdrop" style="display: none;">
+      <div class="modal-card prayer-template-card">
+        <div class="modal-header">
+          <span class="modal-title">قالب ثبت خودکار نمازها</span>
+          <button class="btn-modal-close" id="btnPrayerTemplateClose">&times;</button>
+        </div>
+        <div class="modal-body">
+          <label class="template-enable-row"><input type="checkbox" id="prayerTemplateEnabled"><span>اعمال خودکار قالب برای روز امروز</span></label>
+          <div id="prayerTemplateRows" class="prayer-template-rows"></div>
+          <p class="settings-help">قالب فقط یک‌بار برای هر روز اجرا می‌شود و روزهای قفل‌شده را تغییر نمی‌دهد.</p>
+          <button type="button" class="btn-primary" id="btnSavePrayerTemplate">ذخیره قالب</button>
         </div>
       </div>
     </div>
@@ -1489,6 +1512,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.20.0"></script>
+  <script src="/static/app.js?v=6.21.1"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.20.0
+// NotionYar Telegram Mini App v6.21.1
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -27,6 +27,7 @@
   let spiritualReportPayload = null;
   let spiritualReportPage = 1;
   let spiritualReportPageSize = Number(localStorage.getItem("notionyar_spiritual_report_page_size")) || 7;
+  let spiritualReportSort = localStorage.getItem("notionyar_spiritual_report_sort") || "newest";
   let spiritualReportPeriod = "7d";
   let spiritualReportCacheKey = "period=7d";
   let spiritualReportEditMode = false;
@@ -1680,11 +1681,11 @@
 
       if (activeDatePickerTarget === "life") {
         selectedLifeDate = isoDate;
-        document.querySelectorAll("[data-life-offset]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.remove("active"));
         updateDateBadge("life", null, isoDate);
       } else if (activeDatePickerTarget === "habits") {
         currentHabitDateIso = isoDate;
-        document.querySelectorAll("[data-habit-offset]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.remove("active"));
         loadHabitsForDate(currentHabitDateIso);
       } else if (activeDatePickerTarget === "spiritual") {
         currentSpiritualDateIso = isoDate;
@@ -1944,15 +1945,25 @@
     btn.innerHTML = `<span>ثبت ${selectedLifeType}</span> <span class="btn-arrow">←</span>`;
   }
 
-  document.querySelectorAll("[data-life-offset]").forEach((btn) => {
+  function shiftIsoDate(isoDate, delta) {
+    const date = new Date(`${isoDate}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + delta);
+    return date.toISOString().slice(0, 10);
+  }
+
+  document.querySelectorAll("[data-life-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-life-offset]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const offset = parseInt(btn.getAttribute("data-life-offset"), 10);
-      selectedLifeDate = getDateFromOffset(offset);
-      updateDateBadge("life", offset);
+      selectedLifeDate = shiftIsoDate(selectedLifeDate, Number(btn.dataset.lifeShift || 0));
+      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.remove("active"));
+      updateDateBadge("life", null, selectedLifeDate);
       haptic("light");
     });
+  });
+  document.querySelector("[data-life-today]")?.addEventListener("click", (event) => {
+    selectedLifeDate = getDateFromOffset(0);
+    document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
+    updateDateBadge("life", 0);
+    haptic("light");
   });
 
   const formLifeTracker = document.getElementById("formLifeTracker");
@@ -2919,16 +2930,19 @@
 
   }
 
-  // Habit quick offset buttons (امروز / دیروز / پریروز)
-  document.querySelectorAll("[data-habit-offset]").forEach((btn) => {
+  document.querySelectorAll("[data-habit-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-habit-offset]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const offset = parseInt(btn.getAttribute("data-habit-offset"), 10);
-      currentHabitDateIso = getDateFromOffset(offset);
+      currentHabitDateIso = shiftIsoDate(currentHabitDateIso, Number(btn.dataset.habitShift || 0));
+      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.remove("active"));
       loadHabitsForDate(currentHabitDateIso);
       haptic("light");
     });
+  });
+  document.querySelector("[data-habit-today]")?.addEventListener("click", (event) => {
+    currentHabitDateIso = getDateFromOffset(0);
+    document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
+    loadHabitsForDate(currentHabitDateIso);
+    haptic("light");
   });
 
   async function loadHabitsForDate(dateIso) {
@@ -4547,6 +4561,29 @@
     maghreb: { name: "مغرب", emoji: "🌇" },
     eshsa: { name: "عشاء", emoji: "🌌" }
   };
+  const PRAYER_KEYS = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
+  const PRAYER_TEMPLATE_KEY = "notionyar_prayer_auto_template_v1";
+
+  function getPrayerTemplate() {
+    try {
+      return { enabled: false, statuses: {}, ...JSON.parse(localStorage.getItem(PRAYER_TEMPLATE_KEY) || "{}") };
+    } catch (_) {
+      return { enabled: false, statuses: {} };
+    }
+  }
+
+  function setSpiritualLockedUi(locked) {
+    document.getElementById("spiritual-sub-salah")?.classList.toggle("is-day-locked", Boolean(locked));
+    const lockButton = document.getElementById("btnSpiritualDayLock");
+    if (lockButton) {
+      lockButton.classList.toggle("active", Boolean(locked));
+      const label = lockButton.querySelector("span");
+      if (label) label.textContent = locked ? "باز کردن قفل" : "قفل روز";
+    }
+    document.querySelectorAll("#btnSpiritualBulkAda, #btnSpiritualResetDay, #btnOpenSpiritualBulkRangeModal, #btnSaveSpiritualNotes").forEach((button) => {
+      button.disabled = Boolean(locked);
+    });
+  }
 
   function updateSpiritualDateBadge(offset = null, customIso = null) {
     let text = "";
@@ -4582,6 +4619,7 @@
         dataCache.spiritual.set(dateIso, data);
       }
       spiritualDayData = data;
+      setSpiritualLockedUi(data.locked);
 
       // Update Date Badge
       updateSpiritualDateBadge(null, dateIso);
@@ -4612,6 +4650,7 @@
 
       // Render 5 prayers cards
       renderPrayersList(data);
+      maybeApplyPrayerTemplate(dateIso, data);
     } catch (err) {
       console.error(err);
       renderRetryState(container, "خطا در بارگذاری نمازها", () => loadSpiritualDay(dateIso));
@@ -4639,6 +4678,7 @@
       let statusLabel = "هنوز خوانده نشده ⚪";
       if (status === "ada") statusLabel = "اداء به‌موقع 🟢";
       if (status === "qaza") statusLabel = "قضاء خارج وقت 🟡";
+      if (status === "unlogged") statusLabel = "ثبت‌نشده ◌";
 
       card.innerHTML = `
         <div class="prayer-info">
@@ -4652,6 +4692,7 @@
           <button type="button" class="btn-prayer-state state-ada ${status === 'ada' ? 'active' : ''}" data-target-status="ada" title="اداء در وقت">🟢 اداء</button>
           <button type="button" class="btn-prayer-state state-qaza ${status === 'qaza' ? 'active' : ''}" data-target-status="qaza" title="قضاء خارج وقت">🟡 قضاء</button>
           <button type="button" class="btn-prayer-state state-none ${status === 'none' ? 'active' : ''}" data-target-status="none" title="نخوانده">⚪ نخوانده</button>
+          <button type="button" class="btn-prayer-state state-unlogged ${status === 'unlogged' ? 'active' : ''}" data-target-status="unlogged" title="ثبت‌نشده">◌ ثبت‌نشده</button>
         </div>
       `;
 
@@ -4659,7 +4700,7 @@
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           const targetStatus = btn.getAttribute("data-target-status");
-          changePrayerStatus(key, targetStatus);
+          if (!data.locked) changePrayerStatus(key, targetStatus);
         });
       });
 
@@ -4704,6 +4745,10 @@
       showToast("شناسه روز مشخص نیست", "error");
       return;
     }
+    if (spiritualDayData.locked) {
+      showToast("این روز قفل است؛ ابتدا قفل را باز کن", "warning");
+      return;
+    }
 
     haptic("light");
 
@@ -4721,7 +4766,7 @@
       if (!res.ok) throw new Error("خطا در به‌روزرسانی نماز");
 
       const pName = PRAYER_DISPLAY_META[prayerKey]?.name || prayerKey;
-      const statusTitle = targetStatus === "ada" ? "اداء" : (targetStatus === "qaza" ? "قضاء" : "نخوانده");
+      const statusTitle = { ada: "اداء", qaza: "قضاء", none: "نخوانده", unlogged: "ثبت‌نشده" }[targetStatus] || targetStatus;
       const queued = res.headers.get("X-Offline-Queued") === "1";
       invalidateSpiritualDependentCaches();
       applyLocalPrayerStatus(prayerKey, targetStatus);
@@ -4768,6 +4813,94 @@
     return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
   }
 
+  async function maybeApplyPrayerTemplate(dateIso, data) {
+    const template = getPrayerTemplate();
+    const appliedKey = `notionyar_prayer_template_applied_${dateIso}`;
+    if (!template.enabled || dateIso !== currentDateIso || data.locked || localStorage.getItem(appliedKey)) return;
+    const statuses = PRAYER_KEYS.map((key) => data.prayers?.[key]?.status || "none");
+    if (statuses.some((status) => status !== "none")) return;
+    const items = PRAYER_KEYS.map((prayerKey) => ({ date_iso: dateIso, prayer_key: prayerKey }));
+    const grouped = new Map();
+    PRAYER_KEYS.forEach((key) => {
+      const status = template.statuses?.[key] || "none";
+      if (!grouped.has(status)) grouped.set(status, []);
+      grouped.get(status).push({ date_iso: dateIso, prayer_key: key });
+    });
+    localStorage.setItem(appliedKey, "pending");
+    try {
+      for (const [target_status, statusItems] of grouped) {
+        const response = await fetch("/api/spiritual/bulk-status", {
+          method: "POST", headers: getHeaders(), body: JSON.stringify({ items: statusItems, target_status })
+        });
+        if (!response.ok) throw new Error("قالب خودکار اعمال نشد");
+        statusItems.forEach((item) => applyLocalPrayerStatus(item.prayer_key, target_status));
+      }
+      localStorage.setItem(appliedKey, "done");
+      showToast("قالب خودکار نمازهای امروز اعمال شد", "success");
+    } catch (error) {
+      localStorage.removeItem(appliedKey);
+      console.warn(error);
+    }
+  }
+
+  document.getElementById("btnSpiritualDayLock")?.addEventListener("click", async () => {
+    if (!spiritualDayData?.page_id) return;
+    const nextLocked = !spiritualDayData.locked;
+    try {
+      const response = await fetch("/api/spiritual/day-lock", {
+        method: "POST", headers: getHeaders(),
+        body: JSON.stringify({ page_id: spiritualDayData.page_id, locked: nextLocked })
+      });
+      if (!response.ok) throw new Error("تغییر قفل روز انجام نشد");
+      spiritualDayData.locked = nextLocked;
+      dataCache.spiritual.set(currentSpiritualDateIso, spiritualDayData);
+      setSpiritualLockedUi(nextLocked);
+      renderPrayersList(spiritualDayData);
+      showToast(nextLocked ? "روز قفل شد" : "قفل روز باز شد", "success");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
+
+  function renderPrayerTemplateModal() {
+    const template = getPrayerTemplate();
+    const enabled = document.getElementById("prayerTemplateEnabled");
+    if (enabled) enabled.checked = Boolean(template.enabled);
+    const rows = document.getElementById("prayerTemplateRows");
+    if (!rows) return;
+    rows.innerHTML = PRAYER_KEYS.map((key) => {
+      const meta = PRAYER_DISPLAY_META[key];
+      const value = template.statuses?.[key] || "none";
+      return `<label><span>${meta.emoji} ${meta.name}</span><select data-prayer-template-status="${key}">
+        <option value="ada" ${value === "ada" ? "selected" : ""}>اداء</option>
+        <option value="qaza" ${value === "qaza" ? "selected" : ""}>قضا</option>
+        <option value="none" ${value === "none" ? "selected" : ""}>نخوانده</option>
+        <option value="unlogged" ${value === "unlogged" ? "selected" : ""}>ثبت‌نشده</option>
+      </select></label>`;
+    }).join("");
+  }
+
+  document.getElementById("btnOpenPrayerTemplate")?.addEventListener("click", () => {
+    renderPrayerTemplateModal();
+    document.getElementById("prayerTemplateModal").style.display = "flex";
+  });
+  document.getElementById("btnPrayerTemplateClose")?.addEventListener("click", () => {
+    document.getElementById("prayerTemplateModal").style.display = "none";
+  });
+  document.getElementById("btnSavePrayerTemplate")?.addEventListener("click", () => {
+    const statuses = {};
+    document.querySelectorAll("[data-prayer-template-status]").forEach((select) => {
+      statuses[select.dataset.prayerTemplateStatus] = select.value;
+    });
+    localStorage.setItem(PRAYER_TEMPLATE_KEY, JSON.stringify({
+      enabled: document.getElementById("prayerTemplateEnabled")?.checked === true,
+      statuses,
+    }));
+    document.getElementById("prayerTemplateModal").style.display = "none";
+    showToast("قالب ثبت خودکار ذخیره شد", "success");
+    maybeApplyPrayerTemplate(currentSpiritualDateIso, spiritualDayData || {});
+  });
+
   function updateSpBulkRangeBadge() {
     const badge = document.getElementById("spBulkSelectedRangeBadge");
     if (!badge) return;
@@ -4790,7 +4923,7 @@
     } else if (spBulkCustomFromIso) {
       rangeLabel = "تاریخ پایان را انتخاب کن";
     }
-    const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده" };
+    const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده", unlogged: "ثبت‌نشده" };
     badge.innerHTML = `<strong>${rangeLabel}</strong><span>${toPersianDigits(spBulkPrayerKeys.size)} نماز در هر روز · ${statusNames[spBulkTargetStatus]}</span>`;
   }
 
@@ -4897,13 +5030,12 @@
       cursor.setUTCDate(cursor.getUTCDate() + 1);
     }
 
-    if (btnConfirm) {
-      btnConfirm.disabled = true;
-      btnConfirm.innerHTML = "<span>در حال ثبت تغییرات...</span>";
-    }
     haptic("medium");
+    if (modalSpRange) modalSpRange.style.display = "none";
+    showToast(`${toPersianDigits(items.length)} تغییر در پس‌زمینه شروع شد؛ می‌توانی به بخش‌های دیگر بروی`, "info");
 
-    try {
+    (async () => {
+      try {
       const res = await fetch("/api/spiritual/bulk-status", {
         method: "POST",
         headers: getHeaders(),
@@ -4917,24 +5049,23 @@
 
       const data = await res.json();
       const queued = data.queued === true || res.headers.get("X-Offline-Queued") === "1";
-      const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده" };
+      const statusNames = { ada: "اداء", qaza: "قضا", none: "نخوانده", unlogged: "ثبت‌نشده" };
+      const skippedDates = new Set(data.skipped_locked_dates || []);
+      (spiritualReportPayload?.daily_salah || []).filter((day) => day.locked).forEach((day) => skippedDates.add(day.date_iso));
+      const appliedItems = items.filter((item) => !skippedDates.has(item.date_iso));
       invalidateSpiritualDependentCaches();
-      applySpiritualReportChanges(items, spBulkTargetStatus, data.days || []);
-      if (currentSpiritualDateIso >= startDate && currentSpiritualDateIso <= endDate) {
+      applySpiritualReportChanges(appliedItems, spBulkTargetStatus, data.days || []);
+      if (!skippedDates.has(currentSpiritualDateIso) && currentSpiritualDateIso >= startDate && currentSpiritualDateIso <= endDate) {
         spBulkPrayerKeys.forEach((key) => applyLocalPrayerStatus(key, spBulkTargetStatus));
       }
-      showToast(`${toPersianDigits(items.length)} نماز روی «${statusNames[spBulkTargetStatus]}» تنظیم ${queued ? "و برای همگام‌سازی ذخیره" : "شد"}`, "success");
+      const skippedLabel = skippedDates.size ? `؛ ${toPersianDigits(skippedDates.size)} روز قفل‌شده دست‌نخورده ماند` : "";
+      showToast(`${toPersianDigits(appliedItems.length)} نماز روی «${statusNames[spBulkTargetStatus]}» تنظیم ${queued ? "و برای همگام‌سازی ذخیره" : "شد"}${skippedLabel}`, "success");
 
-      if (modalSpRange) modalSpRange.style.display = "none";
       if (!data.queued) await loadSpiritualDay(currentSpiritualDateIso);
-    } catch (err) {
-      showToast(err.message, "error");
-    } finally {
-      if (btnConfirm) {
-        btnConfirm.disabled = false;
-        btnConfirm.innerHTML = "<span>اعمال وضعیت در بازه</span>";
+      } catch (err) {
+        showToast(err.message, "error");
       }
-    }
+    })();
   });
 
   // Reset Day button
@@ -5156,6 +5287,7 @@
     if (!hasDay) return { label: "بدون ثبت", className: "is-unlogged" };
     if (status === "ada") return { label: "اداء", className: "is-ada" };
     if (status === "qaza") return { label: "قضا", className: "is-qaza" };
+    if (status === "unlogged") return { label: "ثبت‌نشده", className: "is-unlogged" };
     return { label: "نخوانده", className: "is-none" };
   }
 
@@ -5166,7 +5298,7 @@
   function recalculateSpiritualReportPayload(report = spiritualReportPayload) {
     if (!report) return;
     const days = Array.isArray(report.daily_salah) ? report.daily_salah : [];
-    const prayerKeys = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
+    const prayerKeys = PRAYER_KEYS;
     days.forEach((day) => {
       const statuses = prayerKeys.map((key) => day.prayers?.[key]?.status || "none");
       day.ada_count = statuses.filter((status) => status === "ada").length;
@@ -5206,7 +5338,7 @@
         key,
         name: PRAYER_DISPLAY_META[key]?.name || key,
         status,
-        checked: status !== "none",
+        checked: status === "ada" || status === "qaza",
         is_ada: status === "ada",
         is_qaza: status === "qaza",
       };
@@ -5253,7 +5385,7 @@
       day.prayers[prayerKey] = {
         ...prayer,
         status: targetStatus,
-        checked: targetStatus !== "none",
+        checked: targetStatus === "ada" || targetStatus === "qaza",
         is_ada: targetStatus === "ada",
         is_qaza: targetStatus === "qaza",
       };
@@ -5410,13 +5542,22 @@
     const prayerKeys = selectedSpiritualPrayerKeys();
     if (!prayerKeys.length) {
       document.getElementById("spiritualReportPagination")?.setAttribute("hidden", "");
+      document.getElementById("spiritualReportPaginationTop")?.setAttribute("hidden", "");
       container.innerHTML = '<div class="report-empty">حداقل یک نماز را برای نمایش انتخاب کن.</div>';
       return;
     }
     const rawDays = new Map((report.daily_salah || []).map((day) => [String(day.date_iso || ""), day]));
-    const rows = spiritualDateRange(report).map((dateIso) => ({ dateIso, day: rawDays.get(dateIso) || null }));
+    const rows = spiritualDateRange(report).map((dateIso) => ({ dateIso, day: rawDays.get(dateIso) || null })).sort((a, b) => {
+      if (spiritualReportSort === "oldest") return a.dateIso.localeCompare(b.dateIso);
+      if (spiritualReportSort === "completion") {
+        const completed = (row) => prayerKeys.filter((key) => ["ada", "qaza"].includes(row.day?.prayers?.[key]?.status)).length;
+        return completed(b) - completed(a) || b.dateIso.localeCompare(a.dateIso);
+      }
+      return b.dateIso.localeCompare(a.dateIso);
+    });
     if (!rows.length) {
       document.getElementById("spiritualReportPagination")?.setAttribute("hidden", "");
+      document.getElementById("spiritualReportPaginationTop")?.setAttribute("hidden", "");
       container.innerHTML = '<div class="report-empty">برای این بازه روزی پیدا نشد.</div>';
       return;
     }
@@ -5430,20 +5571,21 @@
       </div>`;
     const rowMarkup = ({ dateIso, day }) => {
       const prayers = day?.prayers || {};
+      const locked = Boolean(day?.locked);
       const statuses = prayerKeys.map((key) => spiritualStatusMeta(prayers[key]?.status || "none", Boolean(day)));
       const completed = statuses.filter((status) => status.className === "is-ada" || status.className === "is-qaza").length;
       return `
-        <div class="spiritual-matrix-row" style="grid-template-columns:${columns}">
-          <span class="spiritual-matrix-date"><strong>${escapeReportText(formatIsoToJalaliDisplay(dateIso))}</strong><small>${escapeReportText(formatIsoToPersianWeekday(dateIso))}</small>${spiritualReportEditMode ? `<button type="button" class="spiritual-select-day" data-sp-report-select-day="${dateIso}">انتخاب روز</button>` : ""}</span>
+        <div class="spiritual-matrix-row${locked ? " is-locked" : ""}" style="grid-template-columns:${columns}">
+          <span class="spiritual-matrix-date"><strong>${escapeReportText(formatIsoToJalaliDisplay(dateIso))}${locked ? " 🔒" : ""}</strong><small>${escapeReportText(formatIsoToPersianWeekday(dateIso))}</small>${spiritualReportEditMode && !locked ? `<button type="button" class="spiritual-select-day" data-sp-report-select-day="${dateIso}">انتخاب روز</button>` : ""}</span>
           ${statuses.map((status, index) => {
             const prayerKey = prayerKeys[index];
             const selectionKey = `${dateIso}|${prayerKey}`;
             const selected = spiritualReportSelection.has(selectionKey);
-            const editAttrs = spiritualReportEditMode
+            const editAttrs = spiritualReportEditMode && !locked
               ? `role="button" tabindex="0" data-sp-report-prayer-date="${dateIso}" data-sp-report-prayer-key="${prayerKey}" aria-pressed="${selected}"`
               : "";
             const prayerName = PRAYER_DISPLAY_META[prayerKey]?.name || prayerKey;
-            return `<span class="spiritual-matrix-status ${status.className}${selected ? " is-selected" : ""}" data-prayer-label="${escapeReportText(prayerName)}" ${editAttrs}><i></i><em>${status.label}</em>${spiritualReportEditMode ? '<b class="spiritual-selection-marker">✓</b>' : ""}</span>`;
+            return `<span class="spiritual-matrix-status ${status.className}${selected ? " is-selected" : ""}" data-prayer-label="${escapeReportText(prayerName)}" ${editAttrs}><i></i><em>${status.label}</em>${spiritualReportEditMode && !locked ? '<b class="spiritual-selection-marker">✓</b>' : ""}</span>`;
           }).join("")}
           <span class="spiritual-matrix-total" data-total-label="تکمیل">${toPersianDigits(completed)} از ${toPersianDigits(prayerKeys.length)}</span>
         </div>`;
@@ -5479,11 +5621,13 @@
       container.innerHTML = `<div class="spiritual-matrix-scroll">${header}${pageRows.map(rowMarkup).join("")}</div>`;
     }
     if (caption) caption.textContent = `${toPersianDigits(rows.length)} روز، ${toPersianDigits(prayerKeys.length)} نوع نماز · ${toPersianDigits(totalItems)} ${unitLabel}`;
-    renderPagedNavigation({
+    const paginationOptions = {
       container: document.getElementById("spiritualReportPagination"), page: spiritualReportPage, totalPages,
       totalItems, pageSize: spiritualReportPageSize, unitLabel,
       onPage: (nextPage) => { spiritualReportPage = nextPage; renderSpiritualPrayerTimeline(); }, scrollTarget: "spiritualPrayerTimeline",
-    });
+    };
+    renderPagedNavigation(paginationOptions);
+    renderPagedNavigation({ ...paginationOptions, container: document.getElementById("spiritualReportPaginationTop") });
   }
 
   const allowedSpiritualPageSizes = [7, 14, 30, 60];
@@ -5504,6 +5648,16 @@
   }
 
   setSpiritualReportPageSize(spiritualReportPageSize);
+  const spiritualSortSelect = document.getElementById("spiritualReportSort");
+  if (spiritualSortSelect) {
+    spiritualSortSelect.value = spiritualReportSort;
+    spiritualSortSelect.addEventListener("change", () => {
+      spiritualReportSort = spiritualSortSelect.value;
+      localStorage.setItem("notionyar_spiritual_report_sort", spiritualReportSort);
+      spiritualReportPage = 1;
+      renderSpiritualPrayerTimeline();
+    });
+  }
   const spiritualPageSizeDropdown = document.getElementById("spiritualPageSizeDropdown");
   const spiritualPageSizeTrigger = document.getElementById("spiritualReportPageSizeTrigger");
   const spiritualPageSizeMenu = document.getElementById("spiritualReportPageSizeMenu");
@@ -5621,12 +5775,16 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "تغییر گروهی نمازها انجام نشد");
         const queued = data.queued === true || res.headers.get("X-Offline-Queued") === "1";
+        const skippedDates = new Set(data.skipped_locked_dates || []);
+        (spiritualReportPayload?.daily_salah || []).filter((day) => day.locked).forEach((day) => skippedDates.add(day.date_iso));
+        const appliedItems = items.filter((item) => !skippedDates.has(item.date_iso));
         invalidateSpiritualDependentCaches();
         spiritualReportSelection.clear();
-        applySpiritualReportChanges(items, targetStatus, data.days || []);
+        applySpiritualReportChanges(appliedItems, targetStatus, data.days || []);
         updateSpiritualReportEditbar();
-        const statusTitle = targetStatus === "ada" ? "اداء" : targetStatus === "qaza" ? "قضا" : "نخوانده";
-        showToast(`${toPersianDigits(items.length)} نماز روی «${statusTitle}» تنظیم ${queued ? "و برای همگام‌سازی ذخیره" : "شد"}`, "success");
+        const statusTitle = { ada: "اداء", qaza: "قضا", none: "نخوانده", unlogged: "ثبت‌نشده" }[targetStatus] || targetStatus;
+        const skippedLabel = skippedDates.size ? `؛ ${toPersianDigits(skippedDates.size)} روز قفل‌شده رد شد` : "";
+        showToast(`${toPersianDigits(appliedItems.length)} نماز روی «${statusTitle}» تنظیم ${queued ? "و برای همگام‌سازی ذخیره" : "شد"}${skippedLabel}`, "success");
       } catch (error) {
         showToast(error.message || "خطا در تغییر نمازها", "error");
         updateSpiritualReportEditbar();
@@ -5684,6 +5842,7 @@
       console.error(err);
       spiritualReportPayload = null;
       document.getElementById("spiritualReportPagination")?.setAttribute("hidden", "");
+      document.getElementById("spiritualReportPaginationTop")?.setAttribute("hidden", "");
       renderRetryState(summaryGrid, "خطا در بارگذاری گزارش معنوی", () => loadSpiritualReport(period));
       barsContainer.innerHTML = '<div class="report-empty">برای نمایش تفکیک نمازها دوباره تلاش کنید.</div>';
       timeline.innerHTML = '<div class="report-empty">نمای روزانه نمازها پس از دریافت دوباره گزارش نمایش داده می‌شود.</div>';
@@ -5714,6 +5873,7 @@
     ada: { label: "اداء", className: "is-success", icon: "🟢" },
     qaza: { label: "قضا", className: "is-warning", icon: "🟡" },
     none: { label: "نخوانده", className: "is-alert", icon: "⚪" },
+    unlogged: { label: "ثبت‌نشده", className: "is-muted", icon: "◌" },
   };
 
   function initAdvancedReportDropdown(prefix, onChange) {
@@ -5865,7 +6025,7 @@
           return `<div class="advanced-prayer-rule${rule.enabled ? " active" : ""}" data-prayer-rule="${key}">
             <button type="button" class="advanced-prayer-toggle" data-prayer-toggle="${key}" aria-pressed="${rule.enabled}">${meta.label}</button>
             <div class="advanced-prayer-statuses">
-              ${[["ada", "اداء"], ["qaza", "قضا"], ["none", "نخوانده"]].map(([value, label]) => `
+              ${[["ada", "اداء"], ["qaza", "قضا"], ["none", "نخوانده"], ["unlogged", "ثبت‌نشده"]].map(([value, label]) => `
                 <button type="button" data-prayer-status="${value}" class="${rule.status === value ? "active" : ""}" ${rule.enabled ? "" : "disabled"}>${label}</button>`).join("")}
             </div>
           </div>`;
@@ -6161,6 +6321,7 @@
     const matrix = habits.matrix || {};
     const streaks = habits.streaks || {};
     const spiritual = data.spiritual || {};
+    const reportSort = document.getElementById("reportsSort")?.value || "newest";
 
     const caption = document.getElementById("reportsPeriodCaption");
     if (caption) {
@@ -6200,7 +6361,14 @@
       `;
     }
 
-    const timeline = data.daily_timeline || [];
+    const timeline = [...(data.daily_timeline || [])].sort((a, b) => {
+      if (reportSort === "oldest") return String(a.date_iso).localeCompare(String(b.date_iso));
+      if (reportSort === "activity") {
+        const score = (item) => Number(item.life_count || 0) + Number(item.prayer_ada || 0) + Number(item.habit_pct || 0) / 20;
+        return score(b) - score(a);
+      }
+      return String(b.date_iso).localeCompare(String(a.date_iso));
+    });
     const chart = document.getElementById("reportsDailyChart");
     if (chart) {
       const maxLife = Math.max(1, ...timeline.map((day) => Number(day.life_count || 0)));
@@ -6229,10 +6397,10 @@
         <div class="report-mini-stat"><strong>${toPersianDigits(overall.best || 0)}</strong><span>بهترین زنجیره</span></div>
         <div class="report-mini-stat"><strong>${toPersianDigits(matrix.total_completed || 0)}</strong><span>انجام موفق</span></div>`;
     }
-    const habitRows = (matrix.habit_rankings || []).slice(0, 7).map((item) => ({
+    const habitRows = (matrix.habit_rankings || []).map((item) => ({
       label: `${item.info?.emoji || ""} ${item.info?.fa || item.key}`,
       pct: Math.round(item.pct || 0),
-    }));
+    })).sort((a, b) => b.pct - a.pct).slice(0, 7);
     renderReportRows(
       document.getElementById("reportsHabitRanking"),
       habitRows,
@@ -6240,11 +6408,11 @@
       "var(--success-color)"
     );
 
-    const lifeRows = (data.life?.breakdown || []).slice(0, 8).map((item) => ({
+    const lifeRows = (data.life?.breakdown || []).map((item) => ({
       label: `${item.emoji || ""} ${item.name}`,
       pct: item.pct || 0,
       count: item.count || 0,
-    }));
+    })).sort((a, b) => b.count - a.count).slice(0, 8);
     renderReportRows(
       document.getElementById("reportsLifeBreakdown"),
       lifeRows,
@@ -6322,6 +6490,21 @@
     networkRefreshUntil = Date.now() + 10000;
     dataCache.reports.delete(currentReportPeriod);
     loadReportsDashboard(currentReportPeriod);
+  });
+
+  document.getElementById("reportsSort")?.addEventListener("change", () => {
+    if (currentReportData) renderReportsDashboard(currentReportData);
+  });
+
+  document.getElementById("btnFullscreenReports")?.addEventListener("click", () => {
+    const panel = document.getElementById("tab-reports");
+    const active = panel?.classList.toggle("reports-fullscreen");
+    document.body.classList.toggle("has-reports-fullscreen", Boolean(active));
+    const button = document.getElementById("btnFullscreenReports");
+    button?.setAttribute("title", active ? "خروج از تمام‌صفحه" : "نمای تمام‌صفحه");
+    button?.setAttribute("aria-label", active ? "خروج از تمام‌صفحه" : "نمای تمام‌صفحه");
+    if (button) button.innerHTML = `<i data-lucide="${active ? "minimize-2" : "maximize-2"}"></i>`;
+    if (window.lucide) lucide.createIcons();
   });
 
   document.getElementById("btnExportReports")?.addEventListener("click", () => {
