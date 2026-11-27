@@ -2453,10 +2453,17 @@ select:-webkit-autofill:focus {
 
 /* Spiritual Action Buttons */
 .spiritual-actions-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 14px;
-  flex-wrap: wrap;
+}
+
+.spiritual-secondary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .btn-sp-magic-bulk,
@@ -3945,6 +3952,15 @@ body.reports-view .workspace-intro {
   border-radius: var(--radius-sm);
   font: inherit;
   font-weight: 700;
+}
+
+.spiritual-secondary-actions .btn-sp-lock,
+.spiritual-secondary-actions .btn-sp-template {
+  width: 100%;
+  justify-content: center;
+  border-radius: var(--control-radius);
+  background: var(--subtle-surface);
+  box-shadow: none;
 }
 
 .btn-sp-lock.active {
@@ -7536,7 +7552,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 
 @media (max-width: 600px) {
   .reports-toolbar { align-items: flex-start; }
-  .reports-actions { display: grid; grid-template-columns: 1fr auto auto auto; width: 100%; }
+  .reports-actions { display: flex; justify-content: flex-start; width: 100%; }
   .reports-sort-control { grid-column: 1; }
   .reports-sort-control > span { display: none; }
   .reports-sort-control select { width: 100%; min-width: 0; }
@@ -7595,4 +7611,165 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   }
   .pagination-top { position: sticky; top: 0; z-index: 4; background: var(--bg-color); }
   #tab-reports.reports-fullscreen { padding: 10px 8px 28px; }
+}
+
+/* V6.22: compact report workspaces and explicit card/table views. */
+#spiritual-sub-report [data-sp-analysis-panel][hidden],
+#spiritual-sub-report .analysis-panel-hidden { display: none !important; }
+.spiritual-analysis-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px 0;
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--surface-radius);
+  background: var(--subtle-surface);
+}
+.spiritual-analysis-nav .seg-btn {
+  min-width: 0;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.spiritual-analysis-nav .lucide,
+.spiritual-display-control .lucide { width: 17px; height: 17px; }
+.spiritual-report-options {
+  margin-top: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--surface-radius);
+  background: var(--subtle-surface);
+}
+.spiritual-report-options > summary {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  color: var(--text-color);
+  font-size: calc(11px * var(--report-font-scale));
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.spiritual-report-options > summary::-webkit-details-marker { display: none; }
+.spiritual-report-options > summary .lucide { width: 17px; height: 17px; color: var(--section-accent); }
+.spiritual-report-options > summary .lucide:last-child { margin-inline-start: auto; transition: transform 160ms ease; }
+.spiritual-report-options[open] > summary .lucide:last-child { transform: rotate(180deg); }
+.spiritual-report-options[open] > summary { border-bottom: 1px solid var(--card-border); }
+.spiritual-report-options .spiritual-report-viewbar,
+.spiritual-report-options .spiritual-prayer-filter,
+.spiritual-report-options .spiritual-timeline-legend { margin-inline: 10px; }
+.spiritual-display-control { width: auto; min-width: 160px; margin: 0; }
+.spiritual-report-sort { min-width: 155px; margin: 0; }
+.spiritual-report-sort .custom-dropdown-trigger { min-height: 38px; }
+.spiritual-report-sort .custom-dropdown-menu { z-index: 80; }
+.spiritual-report-grid[data-sp-analysis-panel],
+#spiritualPrayerBarsContainer[data-sp-analysis-panel] { margin-top: 12px; }
+.reports-percent-icon { color: #e8598b; stroke-width: 2.8; }
+.reports-section-nav .seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.history-pagination.pagination-top {
+  position: relative;
+  z-index: 2;
+  margin: 10px 0;
+  background: var(--subtle-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  padding: 7px;
+}
+#lifeHistoryPageSizeDropdown { z-index: 12; }
+
+@media (max-width: 600px) {
+  .spiritual-analysis-nav { overflow: hidden; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spiritual-analysis-nav .seg-btn { min-height: 48px; padding-inline: 5px; white-space: normal; line-height: 1.35; }
+  .spiritual-report-options:not([open]) { background: transparent; }
+  .spiritual-report-viewbar {
+    grid-template-columns: minmax(0, 1fr) 42px;
+    padding: 10px 0;
+  }
+  .spiritual-display-control { grid-column: 1 / -1; grid-row: 3; width: 100%; min-width: 0; }
+  .spiritual-report-viewbar .page-size-control { grid-column: 1; grid-row: 4; }
+  .spiritual-report-sort { grid-column: 1 / -1; grid-row: 5; width: 100%; min-width: 0; }
+  .spiritual-report-sort .custom-dropdown-trigger { width: 100%; }
+  .spiritual-report-sort .custom-dropdown-menu { position: absolute; inset-inline: 0; width: 100%; }
+  .spiritual-report-edit-toggle { grid-column: 2; grid-row: 1; }
+  .spiritual-prayer-filter { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .spiritual-prayer-filter button { min-height: 38px; padding: 6px 2px; font-size: calc(9px * var(--report-font-scale)); }
+  .spiritual-timeline-legend { justify-content: center; }
+  .spiritual-actions-row { grid-template-columns: 1fr; }
+  .spiritual-secondary-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prayer-toggles-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .btn-prayer-state {
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: calc(11px * var(--ui-font-scale));
+    border-radius: var(--control-radius);
+  }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+  }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-head { display: grid; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-row {
+    min-width: max-content;
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--card-border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-row > span {
+    min-width: 78px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 8px;
+    border: 0;
+    border-inline-end: 1px solid var(--card-border);
+    border-radius: 0;
+    white-space: nowrap;
+  }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-date {
+    min-width: 138px;
+    display: flex !important;
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 2px;
+  }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status::before { display: none; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status i { grid-column: auto; grid-row: auto; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status em { grid-column: auto; }
+  .spiritual-prayer-timeline.view-cards .spiritual-matrix-row:not(.spiritual-matrix-head) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px;
+  }
+  .spiritual-prayer-timeline.view-cards .spiritual-matrix-date,
+  .spiritual-prayer-timeline.view-cards .spiritual-matrix-total { grid-column: 1 / -1; }
+  .spiritual-prayer-timeline.view-cards .spiritual-matrix-status {
+    min-height: 54px;
+    display: grid;
+    grid-template-columns: 9px 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-items: start;
+    gap: 2px 7px;
+    padding: 7px 9px;
+  }
+  .history-view-row { align-items: stretch; flex-direction: column; }
+  .history-view-meta { width: 100%; justify-content: space-between; }
+  #lifeHistoryPageSizeDropdown { flex: 1; justify-content: flex-end; }
+  #lifeHistoryPageSizeDropdown .report-page-size-menu { bottom: auto; top: calc(100% + 5px); }
+  .reports-actions { gap: 6px; }
 }

@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.21.1
+// NotionYar Telegram Mini App v6.22.2
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -28,6 +28,8 @@
   let spiritualReportPage = 1;
   let spiritualReportPageSize = Number(localStorage.getItem("notionyar_spiritual_report_page_size")) || 7;
   let spiritualReportSort = localStorage.getItem("notionyar_spiritual_report_sort") || "newest";
+  let spiritualReportDisplay = localStorage.getItem("notionyar_spiritual_report_display") || "cards";
+  let spiritualAnalysisSection = "timeline";
   let spiritualReportPeriod = "7d";
   let spiritualReportCacheKey = "period=7d";
   let spiritualReportEditMode = false;
@@ -1689,7 +1691,7 @@
         loadHabitsForDate(currentHabitDateIso);
       } else if (activeDatePickerTarget === "spiritual") {
         currentSpiritualDateIso = isoDate;
-        document.querySelectorAll("[data-spiritual-offset]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.remove("active"));
         updateSpiritualDateBadge(null, isoDate);
         loadSpiritualDay(currentSpiritualDateIso);
       } else if (activeDatePickerTarget === "quran") {
@@ -2431,16 +2433,43 @@
       URL.revokeObjectURL(link.href);
     });
 
-    const pageSizeSelect = document.getElementById("lifeHistoryPageSize");
     const allowedPageSizes = [10, 20, 50, 100];
     if (!allowedPageSizes.includes(lifeHistoryPageSize)) lifeHistoryPageSize = 20;
-    if (pageSizeSelect) pageSizeSelect.value = String(lifeHistoryPageSize);
-    pageSizeSelect?.addEventListener("change", () => {
-      const nextSize = Number(pageSizeSelect.value);
+    const pageSizeDropdown = document.getElementById("lifeHistoryPageSizeDropdown");
+    const pageSizeTrigger = document.getElementById("lifeHistoryPageSizeTrigger");
+    const pageSizeMenu = document.getElementById("lifeHistoryPageSizeMenu");
+    const setLifePageSize = (value) => {
+      const nextSize = Number(value);
       lifeHistoryPageSize = allowedPageSizes.includes(nextSize) ? nextSize : 20;
       localStorage.setItem("notionyar_life_history_page_size", String(lifeHistoryPageSize));
+      const label = document.getElementById("lifeHistoryPageSizeLabel");
+      if (label) label.textContent = `${toPersianDigits(lifeHistoryPageSize)} مورد`;
+      pageSizeMenu?.querySelectorAll("[data-life-page-size]").forEach((item) => item.classList.toggle("active", Number(item.dataset.lifePageSize) === lifeHistoryPageSize));
       lifeHistoryPage = 1;
       renderFilteredLifeHistory();
+    };
+    setLifePageSize(lifeHistoryPageSize);
+    pageSizeTrigger?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = Boolean(pageSizeMenu?.hidden);
+      if (pageSizeMenu) pageSizeMenu.hidden = !open;
+      pageSizeDropdown?.classList.toggle("open", open);
+      pageSizeTrigger.setAttribute("aria-expanded", String(open));
+    });
+    pageSizeMenu?.addEventListener("click", (event) => {
+      const option = event.target.closest("[data-life-page-size]");
+      if (!option) return;
+      setLifePageSize(option.dataset.lifePageSize);
+      pageSizeMenu.hidden = true;
+      pageSizeDropdown?.classList.remove("open");
+      pageSizeTrigger?.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("click", (event) => {
+      if (!pageSizeDropdown?.contains(event.target) && pageSizeMenu) {
+        pageSizeMenu.hidden = true;
+        pageSizeDropdown.classList.remove("open");
+        pageSizeTrigger?.setAttribute("aria-expanded", "false");
+      }
     });
   }
 
@@ -2835,7 +2864,7 @@
     list.innerHTML = "";
     if (filtered.length === 0) {
       if (resultCount) resultCount.textContent = "۰ نتیجه";
-      renderPagedNavigation({ container: document.getElementById("lifeHistoryPagination"), page: 1, totalPages: 1, totalItems: 0, pageSize: lifeHistoryPageSize, unitLabel: "مورد", onPage: () => {}, scrollTarget: "lifeHistorySummary" });
+      ["lifeHistoryPaginationTop", "lifeHistoryPagination"].forEach((id) => renderPagedNavigation({ container: document.getElementById(id), page: 1, totalPages: 1, totalItems: 0, pageSize: lifeHistoryPageSize, unitLabel: "مورد", onPage: () => {}, scrollTarget: "lifeHistorySummary" }));
       list.innerHTML = '<div class="loading-state">موردی متناسب با فیلتر یافت نشد</div>';
       return;
     }
@@ -2845,11 +2874,13 @@
       lifeHistoryPage = Math.min(Math.max(1, lifeHistoryPage), totalPages);
       const pageItems = filtered.slice((lifeHistoryPage - 1) * lifeHistoryPageSize, lifeHistoryPage * lifeHistoryPageSize);
       if (resultCount) resultCount.textContent = `${toPersianDigits(filtered.length)} رکورد`;
-      renderPagedNavigation({
+      const pagination = {
         container: document.getElementById("lifeHistoryPagination"), page: lifeHistoryPage, totalPages,
         totalItems: filtered.length, pageSize: lifeHistoryPageSize, unitLabel: "رکورد",
         onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistorySummary",
-      });
+      };
+      renderPagedNavigation(pagination);
+      renderPagedNavigation({ ...pagination, container: document.getElementById("lifeHistoryPaginationTop") });
       pageItems.forEach((item) => list.appendChild(createLifeHistoryRow(item)));
       return;
     }
@@ -2861,11 +2892,13 @@
       const pageGroups = groups.slice((lifeHistoryPage - 1) * lifeHistoryPageSize, lifeHistoryPage * lifeHistoryPageSize);
       const unitLabel = lifeHistoryView === "week" ? "هفته" : lifeHistoryView === "date" ? "روز" : "گروه";
       if (resultCount) resultCount.textContent = `${toPersianDigits(filtered.length)} رکورد · ${toPersianDigits(groups.length)} ${unitLabel}`;
-      renderPagedNavigation({
+      const pagination = {
         container: document.getElementById("lifeHistoryPagination"), page: lifeHistoryPage, totalPages,
         totalItems: groups.length, pageSize: lifeHistoryPageSize, unitLabel,
         onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistorySummary",
-      });
+      };
+      renderPagedNavigation(pagination);
+      renderPagedNavigation({ ...pagination, container: document.getElementById("lifeHistoryPaginationTop") });
       pageGroups.forEach(([key, items]) => {
         const section = document.createElement("section");
         section.className = "history-group";
@@ -4588,8 +4621,6 @@
   function updateSpiritualDateBadge(offset = null, customIso = null) {
     let text = "";
     if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
-    else if (offset === 1) text = `دیروز (${formatIsoToJalaliDisplay(getDateFromOffset(1))})`;
-    else if (offset === 2) text = `پریروز (${formatIsoToJalaliDisplay(getDateFromOffset(2))})`;
     else if (customIso) text = formatIsoToJalaliDisplay(customIso);
 
     const badge = document.getElementById("spiritualSelectedDateBadge");
@@ -5108,17 +5139,22 @@
     }
   });
 
-  // Date pills for Spiritual
-  document.querySelectorAll("[data-spiritual-offset]").forEach((btn) => {
+  // Relative day navigation for Spiritual
+  document.querySelectorAll("[data-spiritual-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-spiritual-offset]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const offset = parseInt(btn.getAttribute("data-spiritual-offset"), 10);
-      currentSpiritualDateIso = getDateFromOffset(offset);
-      updateSpiritualDateBadge(offset);
+      currentSpiritualDateIso = shiftIsoDate(currentSpiritualDateIso, Number(btn.dataset.spiritualShift || 0));
+      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.remove("active"));
+      updateSpiritualDateBadge(null, currentSpiritualDateIso);
       loadSpiritualDay(currentSpiritualDateIso);
       haptic("light");
     });
+  });
+  document.querySelector("[data-spiritual-today]")?.addEventListener("click", (event) => {
+    currentSpiritualDateIso = getDateFromOffset(0);
+    document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
+    updateSpiritualDateBadge(0);
+    loadSpiritualDay(currentSpiritualDateIso);
+    haptic("light");
   });
 
   // Quran Reading Section
@@ -5535,6 +5571,8 @@
     if (!container) return;
     container.classList.toggle("is-editing", spiritualReportEditMode);
     const report = spiritualReportPayload;
+    container.classList.toggle("view-cards", spiritualReportDisplay === "cards");
+    container.classList.toggle("view-table", spiritualReportDisplay === "table");
     if (!report) {
       container.innerHTML = '<div class="loading-state">در حال آماده‌سازی نمای نمازها...</div>';
       return;
@@ -5562,12 +5600,13 @@
       return;
     }
     const caption = document.getElementById("spiritualTimelineCaption");
-    const columns = `minmax(138px, 1.35fr) repeat(${prayerKeys.length}, minmax(78px, .8fr)) minmax(84px, .7fr)`;
+    const showTotal = spiritualReportDisplay === "cards";
+    const columns = `minmax(138px, 1.35fr) repeat(${prayerKeys.length}, minmax(78px, .8fr))${showTotal ? " minmax(84px, .7fr)" : ""}`;
     const header = `
       <div class="spiritual-matrix-row spiritual-matrix-head" style="grid-template-columns:${columns}">
         <span>تاریخ</span>
         ${prayerKeys.map((key) => `<span>${escapeReportText(PRAYER_DISPLAY_META[key]?.name || key)}</span>`).join("")}
-        <span>جمع</span>
+        ${showTotal ? "<span>جمع</span>" : ""}
       </div>`;
     const rowMarkup = ({ dateIso, day }) => {
       const prayers = day?.prayers || {};
@@ -5587,7 +5626,7 @@
             const prayerName = PRAYER_DISPLAY_META[prayerKey]?.name || prayerKey;
             return `<span class="spiritual-matrix-status ${status.className}${selected ? " is-selected" : ""}" data-prayer-label="${escapeReportText(prayerName)}" ${editAttrs}><i></i><em>${status.label}</em>${spiritualReportEditMode && !locked ? '<b class="spiritual-selection-marker">✓</b>' : ""}</span>`;
           }).join("")}
-          <span class="spiritual-matrix-total" data-total-label="تکمیل">${toPersianDigits(completed)} از ${toPersianDigits(prayerKeys.length)}</span>
+          ${showTotal ? `<span class="spiritual-matrix-total" data-total-label="تکمیل">${toPersianDigits(completed)} از ${toPersianDigits(prayerKeys.length)}</span>` : ""}
         </div>`;
     };
     let totalPages = 1;
@@ -5648,16 +5687,40 @@
   }
 
   setSpiritualReportPageSize(spiritualReportPageSize);
-  const spiritualSortSelect = document.getElementById("spiritualReportSort");
-  if (spiritualSortSelect) {
-    spiritualSortSelect.value = spiritualReportSort;
-    spiritualSortSelect.addEventListener("change", () => {
-      spiritualReportSort = spiritualSortSelect.value;
-      localStorage.setItem("notionyar_spiritual_report_sort", spiritualReportSort);
-      spiritualReportPage = 1;
-      renderSpiritualPrayerTimeline();
-    });
-  }
+  const spiritualSortInput = document.getElementById("spiritualReportSort");
+  const spiritualSortDropdown = document.getElementById("spiritualReportSortDropdown");
+  const spiritualSortTrigger = document.getElementById("spiritualReportSortTrigger");
+  const spiritualSortMenu = document.getElementById("spiritualReportSortMenu");
+  const spiritualSortSelected = document.getElementById("spiritualReportSortSelected");
+  const setSpiritualSort = (value) => {
+    spiritualReportSort = ["newest", "oldest", "completion"].includes(value) ? value : "newest";
+    if (spiritualSortInput) {
+      spiritualSortInput.value = spiritualReportSort;
+      spiritualSortInput.setAttribute("value", spiritualReportSort);
+    }
+    const activeOption = spiritualSortMenu?.querySelector(`[data-value="${spiritualReportSort}"]`);
+    if (spiritualSortSelected) spiritualSortSelected.textContent = activeOption?.textContent.trim() || "جدیدترین";
+    spiritualSortMenu?.querySelectorAll("[data-value]").forEach((item) => item.classList.toggle("active", item === activeOption));
+    localStorage.setItem("notionyar_spiritual_report_sort", spiritualReportSort);
+    spiritualReportPage = 1;
+    renderSpiritualPrayerTimeline();
+  };
+  setSpiritualSort(spiritualReportSort);
+  spiritualSortTrigger?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = !spiritualSortDropdown?.classList.contains("open");
+    spiritualSortDropdown?.classList.toggle("open", open);
+    spiritualSortTrigger.setAttribute("aria-expanded", String(open));
+  });
+  spiritualSortMenu?.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-value]");
+    if (!option) return;
+    setSpiritualSort(option.dataset.value);
+    closeHistoryDropdown(spiritualSortDropdown);
+  });
+  document.addEventListener("click", (event) => {
+    if (!spiritualSortDropdown?.contains(event.target)) closeHistoryDropdown(spiritualSortDropdown);
+  });
   const spiritualPageSizeDropdown = document.getElementById("spiritualPageSizeDropdown");
   const spiritualPageSizeTrigger = document.getElementById("spiritualReportPageSizeTrigger");
   const spiritualPageSizeMenu = document.getElementById("spiritualReportPageSizeMenu");
@@ -5693,6 +5756,33 @@
       haptic("light");
     });
   });
+
+  document.querySelectorAll("[data-sp-report-display]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.spReportDisplay === spiritualReportDisplay);
+    button.addEventListener("click", () => {
+      spiritualReportDisplay = button.dataset.spReportDisplay || "cards";
+      localStorage.setItem("notionyar_spiritual_report_display", spiritualReportDisplay);
+      document.querySelectorAll("[data-sp-report-display]").forEach((item) => item.classList.toggle("active", item === button));
+      renderSpiritualPrayerTimeline();
+      haptic("light");
+    });
+  });
+
+  function setSpiritualAnalysisSection(section) {
+    spiritualAnalysisSection = ["timeline", "summary", "rates"].includes(section) ? section : "timeline";
+    document.querySelectorAll("[data-sp-analysis-section]").forEach((button) => button.classList.toggle("active", button.dataset.spAnalysisSection === spiritualAnalysisSection));
+    document.querySelectorAll("[data-sp-analysis-panel]").forEach((panel) => {
+      if (panel.dataset.spAnalysisPanel !== "timeline") panel.hidden = false;
+      panel.classList.toggle("analysis-panel-hidden", panel.dataset.spAnalysisPanel !== spiritualAnalysisSection);
+    });
+  }
+  document.querySelectorAll("[data-sp-analysis-section]").forEach((button) => button.addEventListener("click", () => {
+    setSpiritualAnalysisSection(button.dataset.spAnalysisSection);
+    haptic("light");
+  }));
+  setSpiritualAnalysisSection(spiritualAnalysisSection);
+  const spiritualReportOptions = document.querySelector(".spiritual-report-options");
+  if (spiritualReportOptions && window.matchMedia("(max-width: 600px)").matches) spiritualReportOptions.open = false;
 
   document.getElementById("spiritualPrayerFilter")?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-sp-prayer]");
@@ -6321,7 +6411,6 @@
     const matrix = habits.matrix || {};
     const streaks = habits.streaks || {};
     const spiritual = data.spiritual || {};
-    const reportSort = document.getElementById("reportsSort")?.value || "newest";
 
     const caption = document.getElementById("reportsPeriodCaption");
     if (caption) {
@@ -6361,14 +6450,7 @@
       `;
     }
 
-    const timeline = [...(data.daily_timeline || [])].sort((a, b) => {
-      if (reportSort === "oldest") return String(a.date_iso).localeCompare(String(b.date_iso));
-      if (reportSort === "activity") {
-        const score = (item) => Number(item.life_count || 0) + Number(item.prayer_ada || 0) + Number(item.habit_pct || 0) / 20;
-        return score(b) - score(a);
-      }
-      return String(b.date_iso).localeCompare(String(a.date_iso));
-    });
+    const timeline = [...(data.daily_timeline || [])].sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)));
     const chart = document.getElementById("reportsDailyChart");
     if (chart) {
       const maxLife = Math.max(1, ...timeline.map((day) => Number(day.life_count || 0)));
@@ -6490,10 +6572,6 @@
     networkRefreshUntil = Date.now() + 10000;
     dataCache.reports.delete(currentReportPeriod);
     loadReportsDashboard(currentReportPeriod);
-  });
-
-  document.getElementById("reportsSort")?.addEventListener("change", () => {
-    if (currentReportData) renderReportsDashboard(currentReportData);
   });
 
   document.getElementById("btnFullscreenReports")?.addEventListener("click", () => {

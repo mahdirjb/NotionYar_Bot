@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.21.1">
+  <link rel="stylesheet" href="/static/app.css?v=6.22.2">
 </head>
 
 <body class="auth-pending">
@@ -303,18 +303,20 @@
               </div>
               <div class="history-view-meta">
                 <span id="lifeHistoryResultCount" class="history-result-count">۰ نتیجه</span>
-                <label class="page-size-control" for="lifeHistoryPageSize">
+                <div class="page-size-control report-page-size-dropdown" id="lifeHistoryPageSizeDropdown">
                   <span>هر صفحه</span>
-                  <select id="lifeHistoryPageSize" aria-label="تعداد موارد روزمرگی در هر صفحه">
-                    <option value="10">۱۰ مورد</option>
-                    <option value="20" selected>۲۰ مورد</option>
-                    <option value="50">۵۰ مورد</option>
-                    <option value="100">۱۰۰ مورد</option>
-                  </select>
-                </label>
+                  <button type="button" class="report-page-size-trigger" id="lifeHistoryPageSizeTrigger" aria-haspopup="listbox" aria-expanded="false"><span id="lifeHistoryPageSizeLabel">۲۰ مورد</span><i data-lucide="chevron-down"></i></button>
+                  <div class="report-page-size-menu" id="lifeHistoryPageSizeMenu" role="listbox" hidden>
+                    <button type="button" data-life-page-size="10">۱۰ مورد</button>
+                    <button type="button" class="active" data-life-page-size="20">۲۰ مورد</button>
+                    <button type="button" data-life-page-size="50">۵۰ مورد</button>
+                    <button type="button" data-life-page-size="100">۱۰۰ مورد</button>
+                  </div>
+                </div>
               </div>
             </div>
 
+            <div class="history-pagination pagination-top" id="lifeHistoryPaginationTop" hidden></div>
             <div class="timeline-list" id="lifeHistoryList">
               <div class="loading-state">در حال بارگذاری تاریخچه...</div>
             </div>
@@ -550,9 +552,9 @@
 
             <!-- Persian Date Selector in Spiritual -->
             <div class="spiritual-date-selector-row">
-              <button type="button" class="btn-pill active" data-spiritual-offset="0">امروز</button>
-              <button type="button" class="btn-pill" data-spiritual-offset="1">دیروز</button>
-              <button type="button" class="btn-pill" data-spiritual-offset="2">پریروز</button>
+              <button type="button" class="btn-pill" data-spiritual-shift="-1">روز قبل</button>
+              <button type="button" class="btn-pill active" data-spiritual-today>امروز</button>
+              <button type="button" class="btn-pill" data-spiritual-shift="1">روز بعد</button>
               <button type="button" class="btn-pill btn-custom-date" id="btnOpenSpiritualPicker">📅 تقویم شمسی</button>
             </div>
             <div class="selected-date-badge" id="spiritualSelectedDateBadge" style="margin-bottom: 14px;">📅 تاریخ: امروز</div>
@@ -586,6 +588,8 @@
               <button type="button" class="btn-sp-reset" id="btnSpiritualResetDay">
                 <span>⚪ ریست روز</span>
               </button>
+            </div>
+            <div class="spiritual-secondary-actions">
               <button type="button" class="btn-sp-lock" id="btnSpiritualDayLock"><i data-lucide="lock"></i><span>قفل روز</span></button>
               <button type="button" class="btn-sp-template" id="btnOpenPrayerTemplate"><i data-lucide="layout-template"></i><span>قالب خودکار</span></button>
             </div>
@@ -665,17 +669,26 @@
               <span>تحلیل و آمار معنوی</span>
             </div>
 
-            <div class="report-period-selector">
+            <nav class="spiritual-analysis-nav" aria-label="بخش‌های تحلیل معنوی">
+              <button type="button" class="seg-btn active" data-sp-analysis-section="timeline"><i data-lucide="rows-3"></i><span>نمازها در بازه</span></button>
+              <button type="button" class="seg-btn" data-sp-analysis-section="summary"><i data-lucide="layout-dashboard"></i><span>خلاصه آماری</span></button>
+              <button type="button" class="seg-btn" data-sp-analysis-section="rates"><i data-lucide="chart-no-axes-column-increasing"></i><span>نرخ هر نماز</span></button>
+            </nav>
+
+            <div class="report-period-selector" data-sp-analysis-panel="timeline">
               <button type="button" class="btn-pill active" data-sp-report-period="7d">۷ روز اخیر</button>
               <button type="button" class="btn-pill" data-sp-report-period="month">ماه جاری</button>
               <button type="button" class="btn-pill" data-sp-report-period="30d">۳۰ روز اخیر</button>
               <button type="button" class="btn-pill" data-sp-report-period="custom">📅 بازه دلخواه</button>
             </div>
-            <div class="analytics-custom-range" id="spiritualReportCustomRange" hidden>
+            <div class="analytics-custom-range" id="spiritualReportCustomRange" data-sp-analysis-panel="timeline" hidden>
               <button type="button" class="btn-range-date-select" id="btnSpReportFrom">📅 از تاریخ</button>
               <button type="button" class="btn-range-date-select" id="btnSpReportTo">📅 تا تاریخ</button>
             </div>
 
+            <div class="history-pagination pagination-top" id="spiritualReportPaginationTop" data-sp-analysis-panel="timeline" hidden></div>
+            <details class="spiritual-report-options" data-sp-analysis-panel="timeline" open>
+              <summary><i data-lucide="sliders-horizontal"></i><span>تنظیمات نمایش و فیلتر</span><i data-lucide="chevron-down"></i></summary>
             <div class="spiritual-report-viewbar" aria-label="نوع نمایش گزارش نماز">
               <div>
                 <strong>نمای نمازها در بازه</strong>
@@ -684,6 +697,10 @@
               <div class="segmented-control spiritual-group-control">
                 <button type="button" class="seg-btn active" data-sp-report-group="day">روزانه</button>
                 <button type="button" class="seg-btn" data-sp-report-group="week">هفتگی</button>
+              </div>
+              <div class="segmented-control spiritual-display-control" aria-label="نمای کارت یا جدول">
+                <button type="button" class="seg-btn active" data-sp-report-display="cards"><i data-lucide="layout-grid"></i><span>کارت</span></button>
+                <button type="button" class="seg-btn" data-sp-report-display="table"><i data-lucide="table-2"></i><span>جدول</span></button>
               </div>
               <div class="page-size-control report-page-size-dropdown" id="spiritualPageSizeDropdown">
                 <span>هر صفحه</span>
@@ -698,7 +715,15 @@
                   <button type="button" data-sp-page-size="60" role="option" aria-selected="false">۶۰ مورد</button>
                 </div>
               </div>
-              <label class="spiritual-report-sort"><span>مرتب‌سازی</span><select id="spiritualReportSort"><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="completion">بیشترین تکمیل</option></select></label>
+              <div class="custom-dropdown spiritual-report-sort" id="spiritualReportSortDropdown">
+                <input type="hidden" id="spiritualReportSort" value="newest">
+                <button type="button" class="custom-dropdown-trigger" id="spiritualReportSortTrigger" aria-haspopup="listbox" aria-expanded="false"><span class="custom-dropdown-selected" id="spiritualReportSortSelected">جدیدترین</span><span class="custom-dropdown-arrow">▾</span></button>
+                <div class="custom-dropdown-menu" id="spiritualReportSortMenu" role="listbox">
+                  <div class="custom-dropdown-item active" data-value="newest" role="option"><span class="item-title">جدیدترین</span></div>
+                  <div class="custom-dropdown-item" data-value="oldest" role="option"><span class="item-title">قدیمی‌ترین</span></div>
+                  <div class="custom-dropdown-item" data-value="completion" role="option"><span class="item-title">بیشترین تکمیل</span></div>
+                </div>
+              </div>
               <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false" title="ویرایش وضعیت نمازها">
                 <i data-lucide="square-pen"></i>
                 <span>ویرایش</span>
@@ -717,6 +742,7 @@
               <span class="is-none"><i></i>نخوانده</span>
               <span class="is-unlogged"><i></i>ثبت‌نشده</span>
             </div>
+            </details>
             <div class="spiritual-report-editbar" id="spiritualReportEditbar" hidden>
               <div class="spiritual-edit-selection">
                 <i data-lucide="list-checks"></i>
@@ -730,20 +756,19 @@
                 <button type="button" class="btn-clear-selection" id="btnClearSpiritualReportSelection" disabled><i data-lucide="x"></i><span>پاک‌کردن انتخاب</span></button>
               </div>
             </div>
-            <div class="history-pagination pagination-top" id="spiritualReportPaginationTop" hidden></div>
-            <div id="spiritualPrayerTimeline" class="spiritual-prayer-timeline">
+            <div id="spiritualPrayerTimeline" class="spiritual-prayer-timeline view-cards" data-sp-analysis-panel="timeline">
               <div class="loading-state">در حال آماده‌سازی نمای نمازها...</div>
             </div>
-            <div class="history-pagination" id="spiritualReportPagination" hidden></div>
+            <div class="history-pagination" id="spiritualReportPagination" data-sp-analysis-panel="timeline" hidden></div>
 
             <!-- Report Summary Hero Cards -->
-            <div class="spiritual-report-grid" id="spiritualReportSummaryGrid" style="margin-top: 14px;">
+            <div class="spiritual-report-grid" id="spiritualReportSummaryGrid" data-sp-analysis-panel="summary" hidden>
               <div class="loading-state">در حال محاسبه آمار معنوی...</div>
             </div>
 
             <!-- Prayer Breakdown Bars -->
-            <div class="analytics-section-title" style="margin-top: 18px;">🕌 نرخ ادای به‌موقع هر نماز</div>
-            <div id="spiritualPrayerBarsContainer" style="margin-top: 10px;">
+            <div class="analytics-section-title" data-sp-analysis-panel="rates" hidden>🕌 نرخ ادای به‌موقع هر نماز</div>
+            <div id="spiritualPrayerBarsContainer" data-sp-analysis-panel="rates" hidden>
               <div class="loading-state">در حال بارگذاری تفکیک نمازها...</div>
             </div>
           </div>
@@ -759,7 +784,6 @@
             <p id="reportsPeriodCaption">داده‌های ۷ روز اخیر به تفکیک هر بخش</p>
           </div>
           <div class="reports-actions">
-            <label class="reports-sort-control"><span>مرتب‌سازی</span><select id="reportsSort"><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="activity">بیشترین فعالیت</option></select></label>
             <button type="button" class="btn-icon" id="btnExportReports" title="دریافت فایل CSV" aria-label="دریافت فایل CSV"></button>
             <button type="button" class="btn-icon" id="btnRefreshReports" title="بروزرسانی گزارش" aria-label="بروزرسانی گزارش"></button>
             <button type="button" class="btn-icon" id="btnFullscreenReports" title="نمای تمام‌صفحه" aria-label="نمای تمام‌صفحه"><i data-lucide="maximize-2"></i></button>
@@ -768,7 +792,7 @@
 
         <nav class="reports-section-nav" aria-label="بخش‌های گزارش">
           <button type="button" class="seg-btn active" data-report-section-target="overview">📊 نمای کلی</button>
-          <button type="button" class="seg-btn" data-report-section-target="metrics">٪ آمار کلیدی</button>
+          <button type="button" class="seg-btn" data-report-section-target="metrics"><i data-lucide="percent" class="reports-percent-icon"></i><span>آمار کلیدی</span></button>
           <button type="button" class="seg-btn" data-report-section-target="habits">🎯 عادت‌ها</button>
           <button type="button" class="seg-btn" data-report-section-target="life">🌱 روزمرگی</button>
           <button type="button" class="seg-btn" data-report-section-target="spiritual">🕌 معنوی</button>
@@ -1512,6 +1536,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.21.1"></script>
+  <script src="/static/app.js?v=6.22.2"></script>
 </body>
 </html>
