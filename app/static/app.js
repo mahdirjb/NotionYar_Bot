@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.23.5
+// NotionYar Telegram Mini App v6.24.2
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -1577,6 +1577,11 @@
     const btnConfirm = document.getElementById("btnConfirmShamsiDate");
     const btnClose = document.getElementById("btnDateModalClose");
 
+    function closeDateModal() {
+      if (modal?.open && typeof modal.close === "function") modal.close();
+      else if (modal) modal.style.display = "none";
+    }
+
     const customDateDropdowns = {
       day: { select: daySelect, trigger: document.getElementById("shamsiDayTrigger"), label: document.getElementById("shamsiDaySelected"), menu: document.getElementById("shamsiDayMenu") },
       month: { select: monthSelect, trigger: document.getElementById("shamsiMonthTrigger"), label: document.getElementById("shamsiMonthSelected"), menu: document.getElementById("shamsiMonthMenu") },
@@ -1629,7 +1634,8 @@
           if (other !== dropdown) closeCustomDateDropdown(other);
         });
         if (open) {
-          if (control.menu.parentElement !== document.body) document.body.appendChild(control.menu);
+          const portalHost = modal?.open ? modal : document.body;
+          if (control.menu.parentElement !== portalHost) portalHost.appendChild(control.menu);
           control.menu.classList.add("portal-open");
           dropdown.classList.add("dropup");
           placePortalMenu(control.menu, control.trigger, {
@@ -1683,13 +1689,13 @@
 
     btnClose?.addEventListener("click", () => {
       document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
-      modal.style.display = "none";
+      closeDateModal();
     });
 
     modal?.addEventListener("click", (e) => {
       if (e.target === modal) {
         document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
-        modal.style.display = "none";
+        closeDateModal();
       }
     });
 
@@ -1772,7 +1778,7 @@
       }
 
       document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
-      modal.style.display = "none";
+      closeDateModal();
       haptic("medium");
       showToast("تاریخ شمسی انتخاب شد", "success");
     });
@@ -1842,7 +1848,9 @@
     const preview = document.getElementById("shamsiDatePreview");
     preview.textContent = `${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`;
 
-    modal.style.display = "flex";
+    modal.style.removeProperty("display");
+    if (typeof modal.showModal === "function") modal.showModal();
+    else modal.style.display = "flex";
     haptic("light");
   }
 
@@ -6675,6 +6683,51 @@
       const name = noteOptionLabel(item);
       return `<option value="${escapeReportText(name)}">${escapeReportText(localizeNoteLabel(name))}</option>`;
     }).join("");
+    syncNotesCustomSelect(select);
+  }
+
+  function syncNotesCustomSelect(select) {
+    if (!select) return;
+    let control = select.closest(".notes-custom-select");
+    if (!control) {
+      control = document.createElement("div");
+      control.className = "notes-custom-select";
+      select.parentNode.insertBefore(control, select);
+      control.appendChild(select);
+      select.classList.add("notes-native-select");
+      select.hidden = true;
+      select.tabIndex = -1;
+      select.setAttribute("aria-hidden", "true");
+      control.insertAdjacentHTML("beforeend", '<button type="button" class="notes-select-trigger" aria-haspopup="listbox" aria-expanded="false"><span></span><i data-lucide="chevron-down"></i></button><div class="notes-select-menu" role="listbox"></div>');
+      const fieldLabel = select.closest("label")?.childNodes?.[0]?.textContent?.trim() || select.getAttribute("aria-label") || "انتخاب گزینه";
+      control.querySelector(".notes-select-trigger")?.setAttribute("aria-label", fieldLabel);
+      control.querySelector(".notes-select-trigger")?.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const shouldOpen = !control.classList.contains("open");
+        document.querySelectorAll(".notes-custom-select.open").forEach((item) => item.classList.remove("open"));
+        control.classList.toggle("open", shouldOpen);
+        control.querySelector(".notes-select-trigger")?.setAttribute("aria-expanded", String(shouldOpen));
+      });
+      control.querySelector(".notes-select-menu")?.addEventListener("click", (event) => {
+        const option = event.target.closest("[data-select-value]");
+        if (!option) return;
+        select.value = option.dataset.selectValue || "";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        control.classList.remove("open");
+        syncNotesCustomSelect(select);
+      });
+      select.addEventListener("change", () => syncNotesCustomSelect(select));
+    }
+    const triggerText = control.querySelector(".notes-select-trigger span");
+    const selected = select.options[select.selectedIndex];
+    if (triggerText) triggerText.textContent = selected?.textContent || "انتخاب کنید";
+    const menu = control.querySelector(".notes-select-menu");
+    if (menu) menu.innerHTML = Array.from(select.options).map((option) => `<button type="button" role="option" data-select-value="${escapeReportText(option.value)}" aria-selected="${option.value === select.value}">${escapeReportText(option.textContent || "")}</button>`).join("");
+    refreshIconography();
+  }
+
+  function initNotesCustomSelects() {
+    ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter", "notesSort", "notesPageSize", "notesTagLimit", "noteStatus", "noteTopicParent"].forEach((id) => syncNotesCustomSelect(document.getElementById(id)));
   }
 
   function renderNoteInlineChoices(containerId, options, inputName) {
@@ -6690,13 +6743,21 @@
     const container = document.getElementById("noteTagChoices");
     if (!container || !notesSchemaData) return;
     const query = filter.trim().toLocaleLowerCase("fa");
-    const selected = new Set(activeNoteDetail?.tag_ids || []);
+    const liveSelection = Array.from(container.querySelectorAll('input[name="note-tag"]:checked')).map((input) => input.value);
+    const selected = new Set(liveSelection.length ? liveSelection : (activeNoteDetail?.tag_ids || []));
     const tags = (notesSchemaData.tags || []).filter((tag) => !query || String(tag.name || "").toLocaleLowerCase("fa").includes(query));
     container.innerHTML = tags.map((tag) => `
       <label class="note-tag-choice">
         <input type="checkbox" name="note-tag" value="${escapeReportText(tag.id)}" ${selected.has(tag.id) ? "checked" : ""}>
         <span>${escapeReportText(localizeNoteLabel(tag.name))}</span>
       </label>`).join("") || '<div class="report-empty">تگی مطابق جست‌وجو پیدا نشد.</div>';
+    updateNoteTagSelectionSummary();
+  }
+
+  function updateNoteTagSelectionSummary() {
+    const count = document.querySelectorAll('input[name="note-tag"]:checked').length;
+    const summary = document.getElementById("noteTagSelectionSummary");
+    if (summary) summary.textContent = count ? `${toPersianDigits(count)} مورد انتخاب شده` : "بدون تگ";
   }
 
   function renderTagTreeNode(node, depth = 0) {
@@ -6706,6 +6767,7 @@
         <span class="tag-expand" data-tag-expand>${children.length ? '<i data-lucide="chevron-down"></i>' : '<i data-lucide="tag"></i>'}</span>
         <span class="tag-name">${escapeReportText(localizeNoteLabel(node.name))}</span>
         ${node.note_count !== null && node.note_count !== undefined ? `<span class="tag-count">${toPersianDigits(node.note_count)} یادداشت</span>` : ""}
+        <span class="tag-edit" data-tag-edit="${escapeReportText(node.id)}" title="ویرایش موضوع"><i data-lucide="pencil"></i></span>
       </button>
       ${children.length ? `<div class="notes-tag-children">${children.map((child) => renderTagTreeNode(child, depth + 1)).join("")}</div>` : ""}
     </div>`;
@@ -6750,6 +6812,7 @@
     renderNoteInlineChoices("noteAuthorChoices", notesSchemaData.authors, "note-author");
     renderNotesTagTree();
     renderNoteTagChoices();
+    initNotesCustomSelects();
     return notesSchemaData;
   }
 
@@ -6791,6 +6854,18 @@
     }
   }
 
+  function notesCardFields() {
+    const saved = localStorage.getItem("notionyar_notes_card_fields");
+    return new Set(saved ? saved.split(",").filter(Boolean) : ["status", "types", "tags", "date", "flags"]);
+  }
+
+  function isPersianNoteText(value) {
+    const text = String(value || "");
+    const rtl = (text.match(/[\u0600-\u06ff]/g) || []).length;
+    const latin = (text.match(/[A-Za-z]/g) || []).length;
+    return rtl >= latin;
+  }
+
   function renderNotesList() {
     const list = document.getElementById("notesList");
     if (!list) return;
@@ -6806,17 +6881,23 @@
       return;
     }
     const tagLimit = Number(localStorage.getItem("notionyar_notes_tag_limit") || document.getElementById("notesTagLimit")?.value || 3);
+    const cardFields = notesCardFields();
     list.innerHTML = notesItems.map((note) => {
-      const icons = [note.favorite ? "star" : "", note.pin ? "pin" : "", note.private ? "lock" : ""].filter(Boolean);
-      const meta = [note.status, ...(note.types || []).slice(0, 2)].filter(Boolean).map(localizeNoteLabel);
+      const icons = [note.favorite ? "heart" : "", note.pin ? "map-pin" : "", note.private ? "shield-check" : "", note.archived ? "archive-restore" : ""].filter(Boolean);
+      const meta = [
+        ...(cardFields.has("status") && note.status ? [note.status] : []),
+        ...(cardFields.has("types") ? (note.types || []).slice(0, 2) : []),
+        ...(cardFields.has("authors") ? (note.authors || []).slice(0, 2) : []),
+      ].filter(Boolean).map(localizeNoteLabel);
       const visibleTags = tagLimit >= 99 ? (note.tags || []) : (note.tags || []).slice(0, Math.max(0, tagLimit));
-      return `<button type="button" class="note-list-item" data-note-id="${escapeReportText(note.id)}">
+      const direction = isPersianNoteText(note.title) ? "rtl" : "ltr";
+      return `<button type="button" dir="${direction}" class="note-list-item note-list-${direction}" data-note-id="${escapeReportText(note.id)}">
         <span class="note-item-main">
-          <span class="note-item-title-row">${icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("")}<strong class="note-item-title">${escapeReportText(note.title)}</strong></span>
+          <span class="note-item-title-row">${cardFields.has("flags") ? icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("") : ""}<strong class="note-item-title">${escapeReportText(note.title)}</strong></span>
           <span class="note-item-meta">${meta.map((value, index) => `<span class="note-meta-badge ${index === 0 ? "note-status-badge" : ""}">${escapeReportText(value)}</span>`).join("")}</span>
-          ${tagLimit > 0 ? `<span class="note-item-tags">${visibleTags.map((tag) => `<span class="note-tag-badge"><i data-lucide="tag"></i>${escapeReportText(localizeNoteLabel(tag.name))}</span>`).join("")}${(note.tags || []).length > visibleTags.length ? `<span class="note-tag-badge note-tag-more">+${toPersianDigits(note.tags.length - visibleTags.length)}</span>` : ""}</span>` : ""}
+          ${cardFields.has("tags") && tagLimit > 0 ? `<span class="note-item-tags">${visibleTags.map((tag) => `<span class="note-tag-badge">${escapeReportText(localizeNoteLabel(tag.name))}</span>`).join("")}${(note.tags || []).length > visibleTags.length ? `<span class="note-tag-badge note-tag-more">+${toPersianDigits(note.tags.length - visibleTags.length)}</span>` : ""}</span>` : ""}
         </span>
-        <time class="note-item-time" datetime="${escapeReportText(note.last_edited_time || "")}">${formatNoteTime(note.last_edited_time)}</time>
+        ${cardFields.has("date") ? `<time class="note-item-time" datetime="${escapeReportText(note.last_edited_time || "")}">${formatNoteTime(note.last_edited_time)}</time>` : ""}
       </button>`;
     }).join("");
     renderNotesPagination();
@@ -6824,11 +6905,13 @@
   }
 
   function renderNotesPagination() {
-    const container = document.getElementById("notesPagination");
-    if (!container) return;
     const page = notesCursorStack.length + 1;
-    container.hidden = !notesCursorStack.length && !notesNextCursor;
-    container.innerHTML = `<button type="button" class="btn-step" data-notes-page="prev" ${notesCursorStack.length ? "" : "disabled"}><i data-lucide="chevron-right"></i><span>قبلی</span></button><span>صفحه ${toPersianDigits(page)}</span><button type="button" class="btn-step" data-notes-page="next" ${notesNextCursor ? "" : "disabled"}><span>بعدی</span><i data-lucide="chevron-left"></i></button>`;
+    ["notesPaginationTop", "notesPagination"].forEach((id) => {
+      const container = document.getElementById(id);
+      if (!container) return;
+      container.hidden = !notesCursorStack.length && !notesNextCursor;
+      container.innerHTML = `<button type="button" class="btn-step" data-notes-page="prev" ${notesCursorStack.length ? "" : "disabled"}><i data-lucide="chevron-right"></i><span>قبلی</span></button><span>صفحه ${toPersianDigits(page)}</span><button type="button" class="btn-step" data-notes-page="next" ${notesNextCursor ? "" : "disabled"}><span>بعدی</span><i data-lucide="chevron-left"></i></button>`;
+    });
   }
 
   function updateNotesFilterSummary() {
@@ -6875,6 +6958,7 @@
     const selected = new Set(values || []);
     document.querySelectorAll(`input[name="${name}"]`).forEach((input) => { input.checked = selected.has(input.value); });
     updateNoteChoiceSummary(name);
+    if (name === "note-tag") updateNoteTagSelectionSummary();
   }
 
   function blockTypeLabel(type) {
@@ -6890,7 +6974,38 @@
     }
   }
 
-  function renderReadOnlyNoteBlock(block, indent) {
+  function highlightNoteCode(value, language) {
+    const raw = String(value || "");
+    const keywords = {
+      python: "and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|not|or|pass|raise|return|True|try|while|with|yield",
+      javascript: "async|await|break|case|catch|class|const|continue|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|let|new|null|return|static|super|switch|this|throw|true|try|typeof|var|while|yield",
+      typescript: "abstract|any|as|async|await|boolean|break|case|catch|class|const|continue|declare|default|do|else|enum|export|extends|false|finally|for|from|function|if|implements|import|in|interface|keyof|let|namespace|never|new|null|number|private|protected|public|readonly|return|static|string|super|switch|this|throw|true|try|type|typeof|undefined|unknown|var|void|while",
+      "c#": "abstract|as|async|await|base|bool|break|byte|case|catch|char|class|const|continue|decimal|default|delegate|do|double|else|enum|event|explicit|extern|false|finally|fixed|float|for|foreach|from|get|if|implicit|in|int|interface|internal|is|lock|long|namespace|new|null|object|operator|out|override|params|private|protected|public|readonly|record|ref|return|sbyte|sealed|set|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|typeof|uint|ulong|unchecked|unsafe|ushort|using|virtual|void|volatile|while",
+      sql: "ADD|ALTER|AND|AS|ASC|BETWEEN|BY|CASE|CREATE|DATABASE|DELETE|DESC|DISTINCT|DROP|ELSE|END|EXISTS|FROM|FULL|GROUP|HAVING|IN|INDEX|INNER|INSERT|INTO|IS|JOIN|LEFT|LIKE|LIMIT|NOT|NULL|ON|OR|ORDER|OUTER|PRIMARY|PROCEDURE|RIGHT|ROWNUM|SELECT|SET|TABLE|THEN|TOP|TRUNCATE|UNION|UNIQUE|UPDATE|VALUES|VIEW|WHEN|WHERE",
+    };
+    const normalized = String(language || "").toLowerCase();
+    const family = normalized.includes("python") ? "python" : normalized.includes("typescript") ? "typescript" : normalized.includes("javascript") || normalized === "js" ? "javascript" : normalized.includes("c#") || normalized.includes("csharp") ? "c#" : normalized.includes("sql") ? "sql" : "";
+    const keywordSet = new Set((keywords[family] || "").split("|").filter(Boolean).map((item) => family === "sql" ? item.toUpperCase() : item));
+    return raw.split(/(`[^`\n]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|#[^\n]*|\b[A-Za-z_$][\w$]*\b)/g).map((token) => {
+      const escaped = escapeReportText(token);
+      if (/^(\/\/|#)/.test(token)) return `<span class="syntax-comment">${escaped}</span>`;
+      if (/^[`"']/.test(token)) return `<span class="syntax-string">${escaped}</span>`;
+      const lookup = family === "sql" ? token.toUpperCase() : token;
+      if (keywordSet.has(lookup)) return `<span class="syntax-keyword">${escaped}</span>`;
+      return escaped;
+    }).join("");
+  }
+
+  function noteBlockAlignment(block) {
+    return localStorage.getItem(`notionyar_note_align_${block.id}`) || (isPersianNoteText(block.text) ? "right" : "left");
+  }
+
+  function renderNoteBlockTools(block) {
+    const alignment = noteBlockAlignment(block);
+    return `<span class="note-block-tools" data-note-tools><button type="button" data-note-align="right" data-block-id="${escapeReportText(block.id)}" class="${alignment === "right" ? "active" : ""}" title="راست‌چین"><i data-lucide="align-right"></i></button><button type="button" data-note-align="left" data-block-id="${escapeReportText(block.id)}" class="${alignment === "left" ? "active" : ""}" title="چپ‌چین"><i data-lucide="align-left"></i></button></span>`;
+  }
+
+  function renderReadOnlyNoteBlock(block, indent, childrenHtml = "") {
     const type = String(block.type || "unsupported");
     const label = escapeReportText(blockTypeLabel(type));
     const text = escapeReportText(block.text || block.title || block.caption || "");
@@ -6905,25 +7020,48 @@
       const content = `<i data-lucide="${icon}"></i><span><small>${type === "link_to_page" ? "صفحه مرتبط" : label}</small><strong>${text || "بدون عنوان"}</strong></span>${url ? '<i data-lucide="external-link"></i>' : ""}`;
       return url ? `<a class="note-linked-block" ${style} href="${escapeReportText(url)}" target="_blank" rel="noopener">${content}</a>` : `<div class="note-linked-block" ${style}>${content}</div>`;
     }
-    if (type === "table") return `<div class="note-table-heading" ${style}><i data-lucide="table-2"></i><span>جدول</span></div>`;
-    if (type === "table_row") return `<div class="note-table-row" ${style}>${(block.cells || []).map((cell) => `<span>${escapeReportText(cell)}</span>`).join("")}</div>`;
+    if (type === "table") {
+      const rows = block._children || [];
+      const body = rows.map((row, rowIndex) => `<tr>${(row.cells || []).map((cell, cellIndex) => {
+        const header = (block.has_column_header && rowIndex === 0) || (block.has_row_header && cellIndex === 0);
+        return `<${header ? "th" : "td"}>${escapeReportText(cell)}</${header ? "th" : "td"}>`;
+      }).join("")}</tr>`).join("");
+      return `<div class="note-table-wrap" ${style}><table><tbody>${body}</tbody></table></div>`;
+    }
+    if (type === "table_row") return "";
     if (type === "equation") return `<div class="note-equation" ${style} dir="ltr">${escapeReportText(block.expression || block.text || "")}</div>`;
     if (type === "divider") return `<hr class="note-divider" ${style}>`;
-    if (["column", "column_list", "synced_block"].includes(type)) return "";
+    if (type === "column_list") return `<div class="note-column-list" ${style}>${childrenHtml}</div>`;
+    if (type === "column") return `<div class="note-column">${childrenHtml}</div>`;
+    if (type === "synced_block") return `<div class="note-nested-blocks">${childrenHtml}</div>`;
     return `<div class="note-block-unsupported" ${style}><i data-lucide="box"></i><span><strong>${label}</strong>${text ? ` — ${text}` : ""}</span></div>`;
   }
 
   function renderNoteBlocks(blocks) {
     const container = document.getElementById("noteBlocksEditor");
     if (!container) return;
-    container.innerHTML = (blocks || []).map((block) => {
+    const all = (blocks || []).map((block) => ({ ...block, _children: [] }));
+    const byId = new Map(all.map((block) => [block.id, block]));
+    const roots = [];
+    all.forEach((block) => {
+      const parent = byId.get(block.parent_id);
+      if (parent) parent._children.push(block); else roots.push(block);
+    });
+    const renderBlock = (block) => {
       const indent = Math.min(48, Number(block.depth || 0) * 12);
-      if (!block.editable) return renderReadOnlyNoteBlock(block, indent);
+      const childrenHtml = (block._children || []).map(renderBlock).join("");
+      if (!block.editable) return renderReadOnlyNoteBlock(block, indent, childrenHtml);
       const empty = !String(block.text || "").trim();
-      if (empty && ["callout", "heading_1", "heading_2", "heading_3", "code", "quote"].includes(block.type)) return "";
+      if (empty && !childrenHtml && ["callout", "heading_1", "heading_2", "heading_3", "code", "quote"].includes(block.type)) return "";
       const todo = block.type === "to_do" ? `<input class="note-todo-check" type="checkbox" data-note-block-check="${escapeReportText(block.id)}" ${block.checked ? "checked" : ""}>` : "";
-      return `<label class="note-block-editor note-block-${escapeReportText(block.type)} ${empty ? "note-block-empty" : ""}" style="--note-depth:${indent}px"><span>${escapeReportText(blockTypeLabel(block.type))}</span>${todo}<textarea rows="1" aria-label="${escapeReportText(blockTypeLabel(block.type))}" data-note-block-id="${escapeReportText(block.id)}" data-note-block-type="${escapeReportText(block.type)}">${escapeReportText(block.text || "")}</textarea></label>`;
-    }).join("");
+      const alignment = noteBlockAlignment(block);
+      const direction = alignment === "left" ? "ltr" : "rtl";
+      const textarea = `<textarea dir="${direction}" style="text-align:${alignment}" rows="1" aria-label="${escapeReportText(blockTypeLabel(block.type))}" data-note-block-id="${escapeReportText(block.id)}" data-note-block-type="${escapeReportText(block.type)}" data-note-original="${escapeReportText(block.text || "")}">${escapeReportText(block.text || "")}</textarea>`;
+      if (block.type === "toggle" || block.is_toggleable) return `<details class="note-toggle-block note-toggle-${escapeReportText(block.type)}" style="--note-depth:${indent}px"><summary><i data-lucide="chevron-down"></i>${renderNoteBlockTools(block)}${textarea}</summary><div class="note-toggle-children">${childrenHtml || '<div class="note-toggle-empty">محتوایی ثبت نشده است</div>'}</div></details>`;
+      const codePreview = block.type === "code" ? `<pre class="note-code-preview" data-code-preview="${escapeReportText(block.id)}"><code>${highlightNoteCode(block.text, block.language)}</code><small>${escapeReportText(block.language || "کد")}</small></pre>` : "";
+      return `<div class="note-block-wrap">${renderNoteBlockTools(block)}<label dir="${direction}" class="note-block-editor note-block-${escapeReportText(block.type)} ${empty ? "note-block-empty" : ""}" style="--note-depth:${indent}px"><span>${escapeReportText(blockTypeLabel(block.type))}</span>${todo}${codePreview}${textarea}</label>${childrenHtml ? `<div class="note-nested-blocks">${childrenHtml}</div>` : ""}</div>`;
+    };
+    container.innerHTML = roots.map(renderBlock).join("");
     requestAnimationFrame(() => container.querySelectorAll("textarea").forEach(autoSizeNoteTextarea));
     refreshIconography();
   }
@@ -6946,6 +7084,7 @@
     if (propertiesPanel) propertiesPanel.open = false;
     document.querySelectorAll(".note-choice-dropdown").forEach((item) => { item.open = false; });
     document.getElementById("noteEditorId").value = noteId;
+    document.getElementById("btnDeleteNote").hidden = !noteId;
     document.getElementById("noteBlocksEditor").innerHTML = noteId ? '<div class="loading-state">در حال باز کردن محتوا...</div>' : "";
     document.getElementById("noteNewBodyField").hidden = Boolean(noteId);
     if (heading) heading.textContent = noteId ? "ویرایش یادداشت" : "نوشتن یادداشت";
@@ -6955,6 +7094,7 @@
       activeNoteDetail = { tag_ids: notesSelectedTagId ? [notesSelectedTagId] : [], blocks: [] };
       const status = document.getElementById("noteStatus");
       if (status && Array.from(status.options).some((option) => option.value === "Inbox")) status.value = "Inbox";
+      syncNotesCustomSelect(status);
       updateNoteDateControl(currentDateIso || getDateFromOffset(0));
       renderNoteTagChoices();
       setCheckedValues("note-tag", activeNoteDetail.tag_ids);
@@ -6974,6 +7114,7 @@
       activeNoteDetail = detail;
       document.getElementById("noteTitle").value = detail.title || "";
       document.getElementById("noteStatus").value = detail.status || "";
+      syncNotesCustomSelect(document.getElementById("noteStatus"));
       updateNoteDateControl(detail.date);
       document.getElementById("noteExternalUrl").value = detail.external_url || "";
       document.getElementById("noteMore").value = detail.more || "";
@@ -6986,7 +7127,7 @@
         const files = (detail.files || []).map((file) => ({ name: file.name || "فایل", url: file.external?.url || file.file?.url || "" }));
         const sessions = detail.programming_sessions || [];
         const rows = [
-          detail.jalali_date ? `<span>تاریخ شمسی محاسبه‌شده: <strong>${escapeReportText(toPersianDigits(detail.jalali_date))}</strong></span>` : "",
+          detail.jalali_date ? `<span>تاریخ شمسی: <strong>${escapeReportText(toPersianDigits(detail.jalali_date))}</strong></span>` : "",
           detail.created_time ? `<span>ایجاد: ${formatNoteTime(detail.created_time)}</span>` : "",
           detail.last_edited_time ? `<span>آخرین ویرایش: ${formatNoteTime(detail.last_edited_time)}</span>` : "",
           sessions.length ? `<span>Programming Session: ${sessions.map((item) => item.url ? `<a href="${escapeReportText(item.url)}" target="_blank" rel="noopener">${escapeReportText(item.title)}</a>` : escapeReportText(item.title)).join("، ")}</span>` : "",
@@ -7035,7 +7176,11 @@
       more: document.getElementById("noteMore")?.value.trim() || "",
     };
     if (id) {
-      payload.blocks = Array.from(document.querySelectorAll("[data-note-block-id]")).map((textarea) => ({ id: textarea.dataset.noteBlockId, text: textarea.value, checked: Boolean(document.querySelector(`[data-note-block-check="${textarea.dataset.noteBlockId}"]`)?.checked) }));
+      payload.blocks = Array.from(document.querySelectorAll("[data-note-block-id]")).filter((textarea) => {
+        const originalBlock = activeNoteDetail?.blocks?.find((block) => block.id === textarea.dataset.noteBlockId);
+        const checked = document.querySelector(`[data-note-block-check="${textarea.dataset.noteBlockId}"]`);
+        return textarea.value !== (textarea.dataset.noteOriginal || "") || (checked && Boolean(checked.checked) !== Boolean(originalBlock?.checked));
+      }).map((textarea) => ({ id: textarea.dataset.noteBlockId, text: textarea.value, checked: Boolean(document.querySelector(`[data-note-block-check="${textarea.dataset.noteBlockId}"]`)?.checked) }));
       payload.append_blocks = Array.from(document.querySelectorAll("[data-note-new-block]")).map((textarea) => textarea.value.trim()).filter(Boolean);
     } else {
       payload.body = document.getElementById("noteNewBody")?.value || "";
@@ -7109,9 +7254,80 @@
     }
   }
 
+  function openNoteTopicEditor(tagId) {
+    const tag = (notesSchemaData?.tags || []).find((item) => item.id === tagId);
+    if (!tag) return;
+    document.getElementById("noteTopicId").value = tag.id;
+    document.getElementById("noteTopicName").value = tag.name || "";
+    document.getElementById("noteTopicDescription").value = tag.description || "";
+    document.getElementById("noteTopicFavorite").checked = Boolean(tag.favorite);
+    document.getElementById("noteTopicPrivate").checked = Boolean(tag.private);
+    document.getElementById("noteTopicArchived").checked = Boolean(tag.archived);
+    const parent = document.getElementById("noteTopicParent");
+    parent.innerHTML = '<option value="">بدون موضوع والد</option>' + (notesSchemaData.tags || []).filter((item) => item.id !== tag.id).map((item) => `<option value="${escapeReportText(item.id)}">${escapeReportText(localizeNoteLabel(item.name))}</option>`).join("");
+    parent.value = tag.parent_id || "";
+    syncNotesCustomSelect(parent);
+    const dialog = document.getElementById("noteTopicDialog");
+    if (dialog?.showModal) dialog.showModal(); else dialog?.setAttribute("open", "");
+  }
+
+  async function saveNoteTopic() {
+    const id = document.getElementById("noteTopicId")?.value || "";
+    const name = document.getElementById("noteTopicName")?.value.trim() || "";
+    if (!id || !name) return showToast("عنوان موضوع را وارد کن", "warning");
+    const button = document.getElementById("btnSaveTopic");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(`/api/notes/tags/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { ...getHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          description: document.getElementById("noteTopicDescription")?.value.trim() || "",
+          parent_id: document.getElementById("noteTopicParent")?.value || null,
+          favorite: Boolean(document.getElementById("noteTopicFavorite")?.checked),
+          private: Boolean(document.getElementById("noteTopicPrivate")?.checked),
+          archived: Boolean(document.getElementById("noteTopicArchived")?.checked),
+        }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || "ویرایش موضوع ممکن نشد");
+      notesSchemaData = null;
+      await loadNotesSchema(true);
+      document.getElementById("noteTopicDialog")?.close();
+      showToast("موضوع ذخیره شد", "success");
+    } catch (error) {
+      showToast(error.message || "ویرایش موضوع ممکن نشد", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function archiveActiveNote() {
+    const id = document.getElementById("noteEditorId")?.value || "";
+    if (!id || !window.confirm("این یادداشت به بایگانی منتقل شود؟")) return;
+    const button = document.getElementById("btnDeleteNote");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE", headers: getHeaders() });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || "بایگانی یادداشت ممکن نشد");
+      notesItems = notesItems.filter((note) => note.id !== id);
+      dataCache.noteDetails.delete(id);
+      renderNotesList();
+      document.getElementById("noteEditorDialog")?.close();
+      showToast("یادداشت به بایگانی منتقل شد", "success");
+    } catch (error) {
+      showToast(error.message || "بایگانی یادداشت ممکن نشد", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
   document.getElementById("btnCloseNoteEditor")?.addEventListener("click", () => document.getElementById("noteEditorDialog")?.close());
   document.getElementById("btnSaveNote")?.addEventListener("click", saveActiveNote);
+  document.getElementById("btnDeleteNote")?.addEventListener("click", archiveActiveNote);
+  document.getElementById("btnCloseTopicEditor")?.addEventListener("click", () => document.getElementById("noteTopicDialog")?.close());
+  document.getElementById("btnSaveTopic")?.addEventListener("click", saveNoteTopic);
   document.getElementById("btnRefreshNotes")?.addEventListener("click", () => {
     notesSchemaData = null;
     dataCache.notes.clear();
@@ -7127,6 +7343,7 @@
     loadNotes({ reset: true });
   });
   document.getElementById("noteTagSearch")?.addEventListener("input", (event) => renderNoteTagChoices(event.target.value));
+  document.getElementById("noteTagChoices")?.addEventListener("change", updateNoteTagSelectionSummary);
   document.getElementById("noteTypeChoices")?.addEventListener("change", () => updateNoteChoiceSummary("note-type"));
   document.getElementById("noteAuthorChoices")?.addEventListener("change", () => updateNoteChoiceSummary("note-author"));
   document.getElementById("btnAppendNoteBlock")?.addEventListener("click", () => {
@@ -7141,7 +7358,34 @@
     textarea?.focus();
   });
   document.getElementById("noteBlocksEditor")?.addEventListener("input", (event) => {
-    if (event.target.matches("textarea")) autoSizeNoteTextarea(event.target);
+    if (event.target.matches("textarea")) {
+      autoSizeNoteTextarea(event.target);
+      const id = event.target.dataset.noteBlockId;
+      const preview = id ? document.querySelector(`[data-code-preview="${id}"] code`) : null;
+      if (preview) preview.innerHTML = highlightNoteCode(event.target.value, activeNoteDetail?.blocks?.find((block) => block.id === id)?.language);
+    }
+  });
+  document.getElementById("noteBlocksEditor")?.addEventListener("click", (event) => {
+    const preview = event.target.closest("[data-code-preview]");
+    if (preview) {
+      preview.closest(".note-block-code")?.classList.add("editing");
+      preview.parentElement?.querySelector("textarea")?.focus();
+      return;
+    }
+    const align = event.target.closest("[data-note-align]");
+    if (!align) return;
+    const id = align.dataset.blockId;
+    const value = align.dataset.noteAlign;
+    localStorage.setItem(`notionyar_note_align_${id}`, value);
+    const textarea = document.querySelector(`[data-note-block-id="${id}"]`);
+    if (textarea) {
+      textarea.dir = value === "left" ? "ltr" : "rtl";
+      textarea.style.textAlign = value;
+    }
+    align.parentElement.querySelectorAll("button").forEach((button) => button.classList.toggle("active", button === align));
+  });
+  document.getElementById("noteBlocksEditor")?.addEventListener("focusout", (event) => {
+    if (event.target.matches(".note-block-code textarea")) event.target.closest(".note-block-code")?.classList.remove("editing");
   });
 
   document.getElementById("notesSearch")?.addEventListener("input", () => {
@@ -7159,6 +7403,15 @@
       renderNotesList();
     });
   }
+  const cardFieldInputs = Array.from(document.querySelectorAll(".notes-card-options input"));
+  const savedCardFields = notesCardFields();
+  cardFieldInputs.forEach((input) => {
+    input.checked = savedCardFields.has(input.value);
+    input.addEventListener("change", () => {
+      localStorage.setItem("notionyar_notes_card_fields", cardFieldInputs.filter((item) => item.checked).map((item) => item.value).join(","));
+      renderNotesList();
+    });
+  });
   document.getElementById("btnClearNotesFilters")?.addEventListener("click", () => {
     ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
     document.getElementById("notesSort").value = "edited_desc";
@@ -7181,6 +7434,13 @@
   });
 
   document.getElementById("notesTagSidebar")?.addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-tag-edit]");
+    if (edit) {
+      event.preventDefault();
+      event.stopPropagation();
+      openNoteTopicEditor(edit.dataset.tagEdit);
+      return;
+    }
     const expand = event.target.closest("[data-tag-expand]");
     if (expand) {
       event.preventDefault();
@@ -7200,7 +7460,7 @@
     const item = event.target.closest("[data-note-id]");
     if (item) openNoteEditor(item.dataset.noteId);
   });
-  document.getElementById("notesPagination")?.addEventListener("click", (event) => {
+  function handleNotesPagination(event) {
     const button = event.target.closest("[data-notes-page]");
     if (!button || button.disabled) return;
     if (button.dataset.notesPage === "next" && notesNextCursor) {
@@ -7210,7 +7470,21 @@
       notesCursor = notesCursorStack.pop() || null;
     }
     loadNotes();
+  }
+  document.getElementById("notesPagination")?.addEventListener("click", handleNotesPagination);
+  document.getElementById("notesPaginationTop")?.addEventListener("click", handleNotesPagination);
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll(".notes-custom-select.open").forEach((control) => {
+      if (!control.contains(event.target)) {
+        control.classList.remove("open");
+        control.querySelector(".notes-select-trigger")?.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.querySelectorAll(".note-choice-dropdown[open]").forEach((details) => {
+      if (!details.contains(event.target)) details.open = false;
+    });
   });
+  initNotesCustomSelects();
 
   // ==========================================
   // START APPLICATION

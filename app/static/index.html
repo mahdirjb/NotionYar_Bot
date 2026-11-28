@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.23.5">
+  <link rel="stylesheet" href="/static/app.css?v=6.24.2">
 </head>
 
 <body class="auth-pending">
@@ -826,6 +826,17 @@
               </select></label>
               <label class="notes-checkbox-filter"><input type="checkbox" id="notesArchivedFilter"><span>نمایش آرشیوشده‌ها</span></label>
             </div>
+            <details class="notes-card-settings">
+              <summary><i data-lucide="layout-list"></i><span>اطلاعات روی کارت یادداشت</span><i data-lucide="chevron-down"></i></summary>
+              <div class="notes-card-options">
+                <label><input type="checkbox" value="status" checked><span>وضعیت</span></label>
+                <label><input type="checkbox" value="types" checked><span>نوع</span></label>
+                <label><input type="checkbox" value="authors"><span>نویسنده</span></label>
+                <label><input type="checkbox" value="tags" checked><span>تگ‌ها</span></label>
+                <label><input type="checkbox" value="date" checked><span>تاریخ</span></label>
+                <label><input type="checkbox" value="flags" checked><span>نشان‌ها</span></label>
+              </div>
+            </details>
             <button type="button" class="btn-step" id="btnClearNotesFilters"><i data-lucide="filter-x"></i><span>پاک‌کردن فیلترها</span></button>
           </div>
         </details>
@@ -845,6 +856,7 @@
               <div><strong id="notesResultTitle">همه یادداشت‌ها</strong><small id="notesResultCount">در حال دریافت...</small></div>
               <div class="notes-active-tag" id="notesActiveTag" hidden></div>
             </div>
+            <div class="history-pagination notes-pagination notes-pagination-top" id="notesPaginationTop" hidden></div>
             <div class="notes-list" id="notesList"><div class="loading-state">در حال دریافت یادداشت‌ها...</div></div>
             <div class="history-pagination notes-pagination" id="notesPagination" hidden></div>
           </div>
@@ -1354,6 +1366,7 @@
             <strong id="noteEditorHeading">نوشتن یادداشت</strong>
           </div>
           <div class="note-editor-header-actions">
+            <button type="button" class="btn-icon note-delete-button" id="btnDeleteNote" aria-label="انتقال به بایگانی" title="انتقال به بایگانی" hidden><i data-lucide="trash-2"></i></button>
             <button type="button" class="btn-primary" id="btnSaveNote" aria-label="ذخیره یادداشت" title="ذخیره یادداشت"><i data-lucide="save"></i><span>ذخیره</span></button>
             <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن"><i data-lucide="x"></i></button>
           </div>
@@ -1370,16 +1383,15 @@
                 <details class="note-choice-field note-choice-dropdown" data-label="نوع یادداشت"><summary><span>نوع یادداشت</span><i data-lucide="chevron-down"></i></summary><div class="note-inline-choices" id="noteTypeChoices"></div></details>
                 <details class="note-choice-field note-choice-dropdown" data-label="نویسنده یا منبع"><summary><span>نویسنده یا منبع</span><i data-lucide="chevron-down"></i></summary><div class="note-inline-choices" id="noteAuthorChoices"></div></details>
               </div>
-              <fieldset class="note-tag-picker">
-                <legend>موضوعات و تگ‌ها</legend>
-                <input type="search" id="noteTagSearch" placeholder="جست‌وجوی تگ...">
-                <div id="noteTagChoices" class="note-tag-choices"></div>
-              </fieldset>
+              <details class="note-tag-picker">
+                <summary><span><i data-lucide="tags"></i>موضوعات و تگ‌ها</span><small id="noteTagSelectionSummary">بدون تگ</small><i data-lucide="chevron-down"></i></summary>
+                <div class="note-tag-picker-body"><input type="search" id="noteTagSearch" placeholder="جست‌وجوی تگ..."><div id="noteTagChoices" class="note-tag-choices"></div></div>
+              </details>
               <div class="note-flag-row">
-                <label><input type="checkbox" id="noteFavorite"><i data-lucide="star"></i><span>برگزیده</span></label>
-                <label><input type="checkbox" id="notePin"><i data-lucide="pin"></i><span>پین</span></label>
-                <label><input type="checkbox" id="notePrivate"><i data-lucide="lock"></i><span>خصوصی</span></label>
-                <label><input type="checkbox" id="noteArchived"><i data-lucide="archive"></i><span>آرشیو</span></label>
+                <label class="note-flag-favorite"><input type="checkbox" id="noteFavorite"><i data-lucide="heart"></i><span>برگزیده</span></label>
+                <label class="note-flag-pin"><input type="checkbox" id="notePin"><i data-lucide="map-pin"></i><span>پین</span></label>
+                <label class="note-flag-private"><input type="checkbox" id="notePrivate"><i data-lucide="shield-check"></i><span>خصوصی</span></label>
+                <label class="note-flag-archive"><input type="checkbox" id="noteArchived"><i data-lucide="archive-restore"></i><span>آرشیو</span></label>
               </div>
               <details class="note-extra-properties">
                 <summary>اطلاعات تکمیلی</summary>
@@ -1390,11 +1402,23 @@
             </div>
           </details>
           <section class="note-content-editor">
-            <div class="note-content-heading"><div><strong>محتوای یادداشت</strong><small>متن مثل یک صفحه پیوسته نمایش داده می‌شود و ساختار نوشن در پس‌زمینه حفظ می‌شود.</small></div><button type="button" class="btn-step" id="btnAppendNoteBlock"><i data-lucide="plus"></i><span>پاراگراف</span></button></div>
+            <div class="note-content-heading"><div><strong>محتوای یادداشت</strong></div><button type="button" class="btn-step" id="btnAppendNoteBlock"><i data-lucide="plus"></i><span>پاراگراف</span></button></div>
             <div id="noteBlocksEditor" class="note-blocks-editor"></div>
             <label class="note-new-body" id="noteNewBodyField"><span>متن یادداشت</span><textarea id="noteNewBody" rows="8" placeholder="متن یادداشت را بنویس..."></textarea></label>
           </section>
         </div>
+      </form>
+    </dialog>
+
+    <dialog class="note-topic-dialog" id="noteTopicDialog">
+      <form method="dialog" class="note-topic-form" id="noteTopicForm">
+        <header><strong>ویرایش موضوع</strong><button type="button" class="btn-icon" id="btnCloseTopicEditor" aria-label="بستن"><i data-lucide="x"></i></button></header>
+        <input type="hidden" id="noteTopicId">
+        <label>عنوان<input type="text" id="noteTopicName" required></label>
+        <label>توضیحات<textarea id="noteTopicDescription" rows="4"></textarea></label>
+        <label>موضوع والد<select id="noteTopicParent"></select></label>
+        <div class="note-topic-flags"><label><input type="checkbox" id="noteTopicFavorite"> برگزیده</label><label><input type="checkbox" id="noteTopicPrivate"> خصوصی</label><label><input type="checkbox" id="noteTopicArchived"> آرشیو</label></div>
+        <button type="button" class="btn-primary" id="btnSaveTopic"><i data-lucide="save"></i><span>ذخیره موضوع</span></button>
       </form>
     </dialog>
 
@@ -1410,7 +1434,7 @@
     </div>
 
     <!-- Modal for Persian Date Picker -->
-    <div id="persianDateModal" class="modal-backdrop" style="display: none;">
+    <dialog id="persianDateModal" class="modal-backdrop">
       <div class="modal-card">
         <div class="modal-header">
           <span class="modal-title">📅 انتخاب تاریخ شمسی</span>
@@ -1595,7 +1619,7 @@
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <div id="prayerTemplateModal" class="modal-backdrop" style="display: none;">
       <div class="modal-card prayer-template-card">
@@ -1667,6 +1691,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.23.5"></script>
+  <script src="/static/app.js?v=6.24.2"></script>
 </body>
 </html>

@@ -89,10 +89,12 @@ from app.services.habit_analytics_service import calculate_habit_streaks, calcul
 from app.services.reminder_settings_service import delete_reminder, list_reminders, save_reminder
 from app.services.scheduler_service import refresh_reminder_jobs
 from app.services.notes_service import (
+    archive_note,
     create_note,
     get_note_detail,
     get_notes_schema,
     query_notes,
+    update_note_tag,
     update_note,
 )
 
@@ -573,6 +575,15 @@ class NoteUpdateRequest(BaseModel):
     append_blocks: List[str] = Field(default_factory=list)
 
 
+class NoteTagUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    parent_id: Optional[str] = None
+    favorite: Optional[bool] = None
+    private: Optional[bool] = None
+    archived: Optional[bool] = None
+
+
 
 # ==========================================
 # 🚀 COMMON & PROFILE ENDPOINTS
@@ -785,6 +796,32 @@ async def note_update(
     except Exception as error:
         logger.exception("Could not update note %s", page_id)
         raise HTTPException(status_code=502, detail="ذخیره تغییرات یادداشت ممکن نشد.") from error
+
+
+@app.delete("/api/notes/{page_id}")
+async def note_archive(page_id: str, user: Dict[str, Any] = Depends(get_current_user)):
+    try:
+        await asyncio.to_thread(archive_note, page_id)
+        return {"success": True}
+    except Exception as error:
+        logger.exception("Could not archive note %s", page_id)
+        raise HTTPException(status_code=502, detail="انتقال یادداشت به بایگانی ممکن نشد.") from error
+
+
+@app.patch("/api/notes/tags/{tag_id}")
+async def note_tag_update(
+    tag_id: str,
+    payload: NoteTagUpdateRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    try:
+        tag = await asyncio.to_thread(update_note_tag, tag_id, payload.model_dump(exclude_unset=True))
+        return {"success": True, "tag": tag}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("Could not update note tag %s", tag_id)
+        raise HTTPException(status_code=502, detail="ویرایش موضوع ممکن نشد.") from error
 
 
 # ==========================================

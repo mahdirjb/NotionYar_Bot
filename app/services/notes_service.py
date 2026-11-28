@@ -21,6 +21,7 @@ EDITABLE_BLOCK_TYPES = {
     "quote",
     "callout",
     "code",
+    "toggle",
 }
 
 
@@ -225,7 +226,21 @@ def query_notes(
                 ]
             })
     if tag_id:
-        filters.append({"property": "Tag", "relation": {"contains": tag_id}})
+        tag_data = _tag_data()
+        descendants = {tag_id}
+        changed = True
+        while changed:
+            changed = False
+            for item in tag_data["items"]:
+                if item.get("parent_id") in descendants and item["id"] not in descendants:
+                    descendants.add(item["id"])
+                    changed = True
+        filters.append({
+            "or": [
+                {"property": "Tag", "relation": {"contains": descendant_id}}
+                for descendant_id in descendants
+            ]
+        })
     if favorite is not None:
         filters.append({"property": "Favorite", "checkbox": {"equals": favorite}})
     filters.append({"property": "Archived", "checkbox": {"equals": archived}})
@@ -273,19 +288,29 @@ def _serialize_block(block: Dict[str, Any]) -> Dict[str, Any]:
         "language": body.get("language") if block_type == "code" else None,
         "editable": block_type in EDITABLE_BLOCK_TYPES,
         "has_children": bool(block.get("has_children")),
+        "is_toggleable": bool(body.get("is_toggleable")),
         "url": body.get("url") or source.get("url"),
         "title": body.get("title") or "",
         "expression": body.get("expression") or "",
         "cells": [_plain_text(cell) for cell in body.get("cells", [])] if block_type == "table_row" else [],
         "icon": icon.get("emoji") or icon_source.get("url") or "",
     }
+    if block_type == "table":
+        result["table_width"] = int(body.get("table_width") or 0)
+        result["has_column_header"] = bool(body.get("has_column_header"))
+        result["has_row_header"] = bool(body.get("has_row_header"))
     if block_type == "link_to_page":
         result["linked_page_id"] = body.get(body.get("type"))
         result["linked_page_type"] = body.get("type")
     return result
 
 
-def _collect_note_blocks(block_id: str, depth: int = 0, remaining: int = 300) -> List[Dict[str, Any]]:
+def _collect_note_blocks(
+    block_id: str,
+    depth: int = 0,
+    remaining: int = 300,
+    parent_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     if remaining <= 0 or depth > 5:
         return []
     raw_blocks = _query_all_pages(notion.blocks.children.list, {"block_id": block_id})
@@ -295,9 +320,15 @@ def _collect_note_blocks(block_id: str, depth: int = 0, remaining: int = 300) ->
             break
         block = _serialize_block(raw)
         block["depth"] = depth
+        block["parent_id"] = parent_id
         collected.append(block)
         if raw.get("has_children"):
-            children = _collect_note_blocks(str(raw.get("id")), depth + 1, remaining - len(collected))
+            children = _collect_note_blocks(
+                str(raw.get("id")),
+                depth + 1,
+                remaining - len(collected),
+                str(raw.get("id")),
+            )
             collected.extend(children)
     return collected[:remaining]
 
@@ -415,3 +446,28 @@ def update_note(page_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
             ],
         )
     return get_note_detail(page_id)
+
+
+def archive_note(page_id: str) -> None:
+    notion.pages.update(page_id=page_id, archived=True)
+
+
+def update_note_tag(tag_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    properties: Dict[str, Any] = {}
+    if "name" in payload:
+        name = str(payload.get("name") or "").strip()
+        if not name:
+            raise ValueError("عنوان موضوع نمی‌تواند خالی باشد")
+        properties["Name"] = {"title": _rich_text(name)}
+    if "description" in payload:
+        properties["Description"] = {"rich_text": _rich_text(str(payload.get("description") or ""))}
+    if "parent_id" in payload:
+        parent_id = str(payload.get("parent_id") or "").strip()
+        properties["Parent item"] = {"relation": [{"id": parent_id}] if parent_id else []}
+    for key, property_name in (("favorite", "Favorite"), ("private", "Private"), ("archived", "Archived")):
+        if key in payload:
+            properties[property_name] = {"checkbox": bool(payload.get(key))}
+    if properties:
+        notion.pages.update(page_id=tag_id, properties=properties)
+    _tag_cache.update(value=None, expires=0.0)
+    return _tag_data(force=True)["by_id"].get(tag_id, {})
