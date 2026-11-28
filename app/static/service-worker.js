@@ -1,4 +1,4 @@
-const SHELL_CACHE = "notionyar-shell-v6.30.0";
+const SHELL_CACHE = "notionyar-shell-v6.31.0";
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
 const DB_VERSION = 1;
@@ -7,22 +7,27 @@ const QUEUE_STORE = "mutation-queue";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
-  "/static/app.css?v=6.30.0",
-  "/static/markdown-editor.css?v=1.1.0",
+  "/static/app.css?v=6.31.0",
+  "/static/markdown-editor.css?v=1.2.0",
   "/static/vendor/lucide.min.js?v=1.72.0",
-  "/static/markdown-editor.js?v=1.1.0",
-  "/static/app.js?v=6.30.0",
+  "/static/markdown-editor.js?v=1.2.0",
+  "/static/app.js?v=6.31.0",
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",
   "/static/fonts/iransans.ttf",
   "/static/fonts/iransans-bold.ttf",
   "/static/fonts/bzar.ttf",
+  "/static/fonts/bzar-bold.ttf",
   "/static/fonts/bnazanin.ttf",
+  "/static/fonts/bnazanin-bold.ttf",
   "/static/fonts/naskh.ttf",
   "/static/fonts/tahoma.ttf",
+  "/static/fonts/tahoma-bold.ttf",
   "/static/fonts/georgia.ttf",
+  "/static/fonts/georgia-bold.ttf",
   "/static/fonts/merriweather.ttf",
+  "/static/fonts/merriweather-bold.ttf",
   "/static/icon.svg?v=5.0.2",
 ];
 
@@ -274,21 +279,13 @@ async function handleApiGet(request, event) {
 
 async function handleNavigation(request, event) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = await cache.match(request, { ignoreSearch: true }) || await cache.match("/");
-  if (cached) {
-    event.waitUntil((async () => {
-      try {
-        const response = await fetch(request);
-        if (response.ok) await cache.put("/", response.clone());
-      } catch (_) {}
-    })());
-    return cached;
-  }
   try {
     const response = await fetch(request);
     if (response.ok) await cache.put("/", response.clone());
     return response;
   } catch (_) {
+    const cached = await cache.match(request, { ignoreSearch: true }) || await cache.match("/");
+    if (cached) return cached;
     return new Response("برنامه هنوز برای استفاده آفلاین آماده نشده است.", {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8" },

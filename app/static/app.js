@@ -7945,10 +7945,15 @@
   document.getElementById("btnToggleNotesSearch")?.addEventListener("click", () => {
     const opening = !notesSearchRow?.classList.contains("search-open");
     notesSearchRow?.classList.toggle("search-open", opening);
+    document.getElementById("btnToggleNotesSearch")?.setAttribute("aria-expanded", String(opening));
     if (opening) requestAnimationFrame(() => document.getElementById("notesSearch")?.focus());
   });
   document.getElementById("notesSearch")?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.currentTarget.value) notesSearchRow?.classList.remove("search-open");
+    if (event.key === "Escape" && !event.currentTarget.value) {
+      notesSearchRow?.classList.remove("search-open");
+      document.getElementById("btnToggleNotesSearch")?.setAttribute("aria-expanded", "false");
+      document.getElementById("btnToggleNotesSearch")?.focus();
+    }
   });
   document.getElementById("notesTagFilterChoices")?.addEventListener("change", (event) => {
     if (!event.target.matches('input[type="checkbox"]')) return;

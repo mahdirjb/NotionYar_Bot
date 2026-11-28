@@ -8780,8 +8780,6 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 
 @media (max-width: 600px) {
   .notes-search-row:not(.search-open) .notes-layout-control { margin-inline-start: auto; }
-  .notes-search-row.search-open { flex-wrap: wrap; }
-  .notes-search-row.search-open .notes-search-field { order: 3; flex-basis: 100%; min-height: 44px; }
   .note-reader-toolbar { flex-wrap: nowrap; overflow-x: auto; }
   .note-mode-switch { flex: 1 0 auto; }
   .note-reader-actions { flex: 0 0 auto; }
@@ -8807,6 +8805,123 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .spiritual-prayer-timeline.view-table .spiritual-matrix-status em { display: none; }
   .spiritual-prayer-timeline.view-table .spiritual-matrix-total { display: none !important; }
   .spiritual-prayer-timeline.view-cards .spiritual-matrix-row:not(.spiritual-matrix-head) { gap: 5px; padding: 7px; }
+}
+
+/* Search stays on one row and receives one clear focus frame as a unit. */
+.notes-search-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.notes-search-box {
+  flex: 0 1 42px;
+  min-width: 42px;
+  max-width: 42px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: var(--input-bg);
+  transition: flex-basis 180ms ease, max-width 180ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.notes-search-row.search-open .notes-search-box {
+  flex: 1 1 auto;
+  max-width: none;
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 16%, transparent);
+}
+.notes-search-box:focus-within {
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 18%, transparent);
+}
+.notes-search-box .notes-search-toggle {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: calc(var(--control-radius) - 1px);
+  background: transparent;
+}
+.notes-search-box .notes-search-field {
+  min-width: 0;
+  min-height: 40px;
+  display: flex;
+  padding: 0 2px 0 8px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(8px);
+  transition: opacity 130ms ease, transform 160ms ease;
+}
+.notes-search-row.search-open .notes-search-field {
+  display: flex;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  animation: none;
+}
+.notes-search-box .notes-search-field input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 8px;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.notes-search-row .notes-layout-control { flex: 0 0 auto; }
+
+/* All note commands share the same top command bar. */
+.note-unified-toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.note-unified-toolbar .note-mode-switch,
+.note-unified-toolbar .note-reader-actions,
+.note-unified-toolbar .note-editor-header-actions { flex: 0 0 auto; }
+.note-unified-toolbar .md-toolbar {
+  position: static;
+  z-index: auto;
+  flex: 1 1 auto;
+  min-width: 80px;
+  min-height: 42px;
+  padding: 3px;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 7px;
+  background: var(--md-glass-background, var(--subtle-surface));
+  box-shadow: none;
+}
+.note-unified-toolbar .note-editor-header-actions { gap: 4px; }
+.note-unified-toolbar .note-editor-header-actions > button[hidden],
+.note-new-body[hidden] { display: none !important; }
+.note-unified-toolbar .note-editor-header-actions > button,
+.note-unified-toolbar .note-reader-actions > button,
+.note-unified-toolbar .note-reader-actions > details > summary { width: 42px; min-width: 42px; height: 42px; min-height: 42px; }
+.note-editor-dialog[data-note-mode="read"] .note-unified-toolbar .md-toolbar { display: none; }
+.note-editor-dialog[data-note-mode="edit"] .note-unified-toolbar .note-reader-actions { display: none; }
+.note-editor-dialog[data-note-mode="read"] .note-unified-toolbar .note-mode-switch { flex: 1 1 auto; }
+.note-editor-dialog[data-note-mode="read"] .note-unified-toolbar .note-reader-actions { margin-inline-start: auto; }
+.note-editor-dialog.note-reader-minimal .note-unified-toolbar .md-toolbar { display: none; }
+
+@media (max-width: 600px) {
+  .notes-search-row,
+  .notes-search-row.search-open { flex-wrap: nowrap; }
+  .notes-search-row.search-open .notes-search-box { min-width: 0; }
+  .notes-search-row.search-open .notes-layout-control button { width: 29px; min-width: 29px; }
+  .note-unified-toolbar { overflow: hidden; }
+  .note-unified-toolbar .md-toolbar { min-width: 0; }
+  .note-editor-dialog[data-note-mode="edit"] .note-mode-switch button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .note-editor-dialog[data-note-mode="edit"] .note-mode-switch button { width: 39px; padding: 0; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {

@@ -19,8 +19,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.30.0">
-  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.1.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.31.0">
+  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.2.0">
 </head>
 
 <body class="auth-pending">
@@ -804,11 +804,12 @@
         </nav>
 
         <div class="notes-search-row" id="notesSearchRow">
-          <button type="button" class="btn-icon notes-search-toggle" id="btnToggleNotesSearch" aria-label="جست‌وجو در عنوان یادداشت‌ها" title="جست‌وجو"><i data-lucide="search"></i></button>
-          <label class="notes-search-field" for="notesSearch">
-            <i data-lucide="search"></i>
-            <input id="notesSearch" type="search" placeholder="جست‌وجو در عنوان یادداشت‌ها..." autocomplete="off">
-          </label>
+          <div class="notes-search-box">
+            <button type="button" class="btn-icon notes-search-toggle" id="btnToggleNotesSearch" aria-label="جست‌وجو در عنوان یادداشت‌ها" title="جست‌وجو" aria-expanded="false" aria-controls="notesSearch"><i data-lucide="search"></i></button>
+            <label class="notes-search-field" for="notesSearch">
+              <input id="notesSearch" type="search" placeholder="جست‌وجو در عنوان یادداشت‌ها..." autocomplete="off">
+            </label>
+          </div>
           <div class="notes-layout-control" role="group" aria-label="اندازه و چیدمان یادداشت‌ها">
             <button type="button" class="active" data-notes-layout="list" title="نمای لیستی" aria-label="نمای لیستی"><i data-lucide="list"></i></button>
             <button type="button" data-notes-layout="grid" title="کاشی متوسط" aria-label="کاشی متوسط"><i data-lucide="layout-grid"></i></button>
@@ -1415,17 +1416,13 @@
             <span class="workspace-kicker" id="noteEditorKicker">یادداشت جدید</span>
             <strong id="noteEditorHeading">نوشتن یادداشت</strong>
           </div>
-          <div class="note-editor-header-actions">
-            <button type="button" class="btn-icon note-delete-button" id="btnDeleteNote" aria-label="انتقال به بایگانی" title="انتقال به بایگانی" hidden><i data-lucide="trash-2"></i></button>
-            <button type="button" class="btn-primary" id="btnSaveNote" aria-label="ذخیره یادداشت" title="ذخیره یادداشت"><i data-lucide="save"></i><span>ذخیره</span></button>
-            <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن"><i data-lucide="x"></i></button>
-          </div>
         </header>
-        <nav class="note-reader-toolbar" aria-label="ابزار مطالعه یادداشت">
+        <nav class="note-reader-toolbar note-unified-toolbar" aria-label="ابزارهای یادداشت و Markdown">
           <div class="note-mode-switch" role="group" aria-label="حالت یادداشت">
             <button type="button" class="active" data-note-mode="read"><i data-lucide="book-open"></i><span>مطالعه</span></button>
             <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
           </div>
+          <div class="md-toolbar" id="mdToolbar" role="toolbar" aria-label="ابزار Markdown"></div>
           <div class="note-reader-actions">
             <button type="button" class="btn-icon" id="btnNoteToggleAll" aria-label="کپی همه متن" title="کپی همه متن"><i data-lucide="copy"></i></button>
             <details class="note-reader-settings" id="noteReaderSettings">
@@ -1452,6 +1449,11 @@
             </details>
             <button type="button" class="btn-icon" id="btnNoteMinimal" aria-label="مطالعه بدون حواس‌پرتی" title="مطالعه بدون حواس‌پرتی"><i data-lucide="minimize-2"></i></button>
             <button type="button" class="btn-icon" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i></button>
+          </div>
+          <div class="note-editor-header-actions">
+            <button type="button" class="btn-icon note-delete-button" id="btnDeleteNote" aria-label="انتقال به بایگانی" title="انتقال به بایگانی" hidden><i data-lucide="trash-2"></i></button>
+            <button type="button" class="btn-primary" id="btnSaveNote" aria-label="ذخیره یادداشت" title="ذخیره یادداشت"><i data-lucide="save"></i><span>ذخیره</span></button>
+            <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن" title="بستن"><i data-lucide="x"></i></button>
           </div>
         </nav>
         <div class="note-editor-body">
@@ -1487,7 +1489,6 @@
           </details>
           <section class="note-content-editor markdown-editor" id="markdownEditor" data-theme="paper">
             <div class="md-statusbar"><span id="mdSaveState" class="md-save-state">بدون تغییر</span><span id="mdWordCount">۰ واژه</span></div>
-            <div class="md-toolbar" id="mdToolbar" role="toolbar" aria-label="ابزار Markdown"></div>
             <div class="md-workspace">
               <section class="md-pane md-write-pane" aria-label="ویرایش Markdown"><textarea id="noteMarkdownSource" dir="auto" spellcheck="true" placeholder="Markdown را اینجا بنویسید…"></textarea></section>
               <section class="md-pane md-preview-pane" aria-label="پیش‌نمایش زنده"><article id="noteMarkdownPreview" class="md-preview"></article></section>
@@ -1784,7 +1785,7 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/markdown-editor.js?v=1.1.0"></script>
-  <script src="/static/app.js?v=6.30.0"></script>
+  <script src="/static/markdown-editor.js?v=1.2.0"></script>
+  <script src="/static/app.js?v=6.31.0"></script>
 </body>
 </html>

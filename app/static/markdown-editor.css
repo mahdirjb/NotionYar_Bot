@@ -22,6 +22,11 @@
 .md-toolbar select { min-height:34px; max-width:120px; padding:4px 7px; border:1px solid var(--md-border); border-radius:6px; background:var(--md-composer-background); color:var(--md-text); font:600 calc(10px * var(--ui-font-scale,1)) var(--md-font-family); }
 .md-toolbar button:hover { border-color:var(--md-border-strong); background:var(--md-elevated-background); color:var(--md-text); }
 .md-toolbar button:focus-visible { outline:2px solid var(--md-focus); outline-offset:1px; }
+.md-tool-group { display:inline-flex; align-items:center; gap:2px; flex:0 0 auto; padding:2px; border:1px solid var(--md-border); border-radius:7px; background:color-mix(in srgb,var(--md-secondary-background) 78%,transparent); }
+.md-tool-group + .md-tool-group { margin-inline-start:2px; }
+.md-tool-group button { border-radius:5px; }
+.md-tool-colors { gap:4px; }
+.md-tool-preferences { padding-inline:4px; }
 .md-toolbar-spacer { flex:1 0 14px; }
 .md-workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); min-height:520px; background:var(--md-canvas); }
 .md-pane { min-width:0; background:var(--md-editor-background); }
@@ -41,14 +46,14 @@
 .md-preview strong { color:var(--md-bold); } .md-preview em { color:var(--md-italic); } .md-preview a { color:var(--md-link); text-underline-offset:3px; }
 .md-preview p { margin:.65em 0; } .md-preview ul,.md-preview ol { padding-inline-start:1.6em; } .md-preview li::marker { color:var(--md-list-marker); font-weight:800; }
 .md-preview blockquote { margin:1em 0; padding:.7em 1em; border-inline-start:4px solid var(--md-quote); border-radius:6px; background:color-mix(in srgb,var(--md-quote) 8%,transparent); color:var(--md-quote); }
-.md-preview :not(pre)>code { padding:.12em .38em; border:1px solid color-mix(in srgb,var(--md-inline-code) 24%,var(--md-border)); border-radius:4px; background:color-mix(in srgb,var(--md-inline-code) 8%,var(--md-editor-background)); color:var(--md-inline-code); direction:ltr; unicode-bidi:isolate; }
+.md-preview :not(pre)>code { padding:.12em .38em; border:1px solid color-mix(in srgb,var(--md-inline-code) 24%,var(--md-border)); border-radius:4px; background:var(--md-inline-code-background,color-mix(in srgb,var(--md-inline-code) 8%,var(--md-editor-background))); color:var(--md-inline-code); direction:ltr; unicode-bidi:isolate; }
 .md-code-block { margin:1.2em 0; overflow:hidden; border:1px solid var(--md-border); border-radius:9px; background:var(--md-code-block-background); }
 .md-code-block header { min-height:39px; display:flex; align-items:center; gap:10px; padding:5px 10px; background:var(--md-code-block-header); color:var(--md-text-secondary); direction:ltr; }
 .md-code-block header strong { color:var(--md-text-secondary); font-size:11px; font-family:ui-monospace,monospace; text-transform:uppercase; }
 .md-code-block header button { margin-left:auto; border:1px solid var(--md-border); border-radius:5px; background:var(--md-editor-background); color:var(--md-text-secondary); cursor:pointer; }
 .terminal-dots { color:#ff5f57; letter-spacing:2px; font-size:10px; } .terminal-dots::first-letter { color:#ff5f57; }
 .md-code-block pre { margin:0; padding:18px; overflow-x:auto; background:var(--md-code-block-background); scrollbar-width:thin; scrollbar-color:var(--md-accent) var(--md-elevated-background); direction:ltr; text-align:left; }
-.md-code-block code { color:var(--md-inline-code); font:13px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.md-code-block code { color:var(--md-code-text,var(--md-inline-code)); font:13px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace; }
 .md-preview table { width:100%; margin:1em 0; border-collapse:collapse; display:block; overflow-x:auto; } .md-preview th,.md-preview td { padding:8px 11px; border:1px solid var(--md-border); text-align:start; } .md-preview th { background:var(--md-secondary-background); color:var(--md-h2); }
 .md-preview hr { border:0; border-top:1px solid var(--md-border-strong); margin:2em 0; }
 .md-preview figure { margin:1.25em 0; text-align:center; } .md-preview img { max-width:100%; height:auto; border-radius:8px; box-shadow:0 8px 24px var(--md-shadow); } .md-preview figcaption { margin-top:6px; color:var(--md-text-muted); font-size:.82em; }
