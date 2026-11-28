@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.24.2">
+  <link rel="stylesheet" href="/static/app.css?v=6.25.0">
 </head>
 
 <body class="auth-pending">
@@ -1371,9 +1371,44 @@
             <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن"><i data-lucide="x"></i></button>
           </div>
         </header>
+        <nav class="note-reader-toolbar" aria-label="ابزار مطالعه یادداشت">
+          <div class="note-mode-switch" role="group" aria-label="حالت یادداشت">
+            <button type="button" class="active" data-note-mode="read"><i data-lucide="book-open"></i><span>مطالعه</span></button>
+            <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
+          </div>
+          <div class="note-reader-actions">
+            <button type="button" class="btn-icon" id="btnNoteToggleAll" aria-label="باز کردن همه بخش‌ها" title="باز کردن همه بخش‌ها"><i data-lucide="list-tree"></i></button>
+            <details class="note-reader-settings" id="noteReaderSettings">
+              <summary class="btn-icon" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i></summary>
+              <div class="note-reader-settings-panel">
+                <strong>ظاهر مطالعه</strong>
+                <div class="note-reader-themes" role="group" aria-label="تم مطالعه">
+                  <button type="button" data-note-theme="paper" title="کاغذی"><span></span><small>کاغذی</small></button>
+                  <button type="button" data-note-theme="clear" title="روشن"><span></span><small>روشن</small></button>
+                  <button type="button" data-note-theme="night" title="شب"><span></span><small>شب</small></button>
+                  <button type="button" data-note-theme="charcoal" title="ذغالی"><span></span><small>ذغالی</small></button>
+                </div>
+                <label><span>اندازه متن <output id="noteReaderFontValue">۱۷</output></span><input id="noteReaderFontSize" type="range" min="14" max="28" step="1" value="17"></label>
+                <label><span>فاصله خطوط <output id="noteReaderLineValue">۱٫۹</output></span><input id="noteReaderLineHeight" type="range" min="1.4" max="2.5" step="0.1" value="1.9"></label>
+                <label><span>عرض متن <output id="noteReaderWidthValue">۸۶۰</output></span><input id="noteReaderWidth" type="range" min="560" max="1200" step="20" value="860"></label>
+                <div class="note-reader-align" role="group" aria-label="تراز متن">
+                  <button type="button" data-note-reader-align="auto" title="خودکار"><i data-lucide="wand-sparkles"></i></button>
+                  <button type="button" data-note-reader-align="right" title="راست‌چین"><i data-lucide="align-right"></i></button>
+                  <button type="button" data-note-reader-align="justify" title="تراز دو طرف"><i data-lucide="align-justify"></i></button>
+                  <button type="button" data-note-reader-align="left" title="چپ‌چین"><i data-lucide="align-left"></i></button>
+                </div>
+                <label class="note-reader-compact"><input id="noteReaderCompact" type="checkbox"><span>حاشیه‌های حداقلی</span></label>
+              </div>
+            </details>
+            <button type="button" class="btn-icon" id="btnNoteOrientation" aria-label="چرخش صفحه" title="چرخش افقی یا عمودی"><i data-lucide="screen-share"></i></button>
+            <button type="button" class="btn-icon" id="btnNoteMinimal" aria-label="مطالعه بدون حواس‌پرتی" title="مطالعه بدون حواس‌پرتی"><i data-lucide="minimize-2"></i></button>
+            <button type="button" class="btn-icon" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i></button>
+          </div>
+        </nav>
         <div class="note-editor-body">
           <input type="hidden" id="noteEditorId">
           <label class="note-title-field"><span>عنوان</span><input id="noteTitle" type="text" maxlength="200" required placeholder="عنوان یادداشت"></label>
+          <h1 class="note-reader-title" id="noteReaderTitle" hidden></h1>
           <details class="note-properties-panel">
             <summary><span><i data-lucide="sliders-horizontal"></i><strong>مشخصات یادداشت</strong></span><small>وضعیت، تاریخ، موضوع و تگ‌ها</small></summary>
             <div class="note-properties-body">
@@ -1691,6 +1726,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.24.2"></script>
+  <script src="/static/app.js?v=6.25.0"></script>
 </body>
 </html>
