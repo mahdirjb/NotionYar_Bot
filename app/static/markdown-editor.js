@@ -58,7 +58,7 @@
     preview.querySelectorAll("input[type=checkbox]").forEach(i=>i.disabled=false);
     updateCount();
   }
-  function updateCount(){ const words=(source.value.trim().match(/[\p{L}\p{N}_]+/gu)||[]).length; const el=document.getElementById("mdWordCount"); if(el) el.textContent=`${words.toLocaleString("fa-IR")} واژه`; }
+  function updateCount(){ const words=(source.value.trim().match(/[\p{L}\p{N}_]+/gu)||[]).length; const label=`${words.toLocaleString("fa-IR")} واژه`; ["mdWordCount","noteHeaderWordCount","noteReaderLiveCount"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=label;}); }
   function scheduleRender(){clearTimeout(renderTimer);renderTimer=setTimeout(render,80);}
   function setDirty(value){dirty=Boolean(value); const el=document.getElementById("mdSaveState"); if(el){el.textContent=dirty?"تغییرات ذخیره‌نشده":"بدون تغییر";el.classList.toggle("is-dirty",dirty);} }
   function selectInserted(start,end){requestAnimationFrame(()=>{source.focus();source.setSelectionRange(start,end);});}

@@ -1,4 +1,4 @@
-const SHELL_CACHE = "notionyar-shell-v6.31.0";
+const SHELL_CACHE = "notionyar-shell-v6.33.0";
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
 const DB_VERSION = 1;
@@ -7,11 +7,11 @@ const QUEUE_STORE = "mutation-queue";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
-  "/static/app.css?v=6.31.0",
-  "/static/markdown-editor.css?v=1.2.0",
+  "/static/app.css?v=6.33.0",
+  "/static/markdown-editor.css?v=1.3.0",
   "/static/vendor/lucide.min.js?v=1.72.0",
-  "/static/markdown-editor.js?v=1.2.0",
-  "/static/app.js?v=6.31.0",
+  "/static/markdown-editor.js?v=1.3.0",
+  "/static/app.js?v=6.33.0",
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",

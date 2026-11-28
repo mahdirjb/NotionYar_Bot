@@ -7392,7 +7392,7 @@
   }
 
   function noteReaderSettings() {
-    const defaults = { theme: "clear", fontSize: 17, lineHeight: 1.9, width: 860, align: "auto", compact: false };
+    const defaults = { theme: "night", font: "vazirmatn", fontSize: 18, lineHeight: 2, width: 980, align: "right", direction: "rtl", wrap: true, fullWidth: false, compact: false };
     try {
       return { ...defaults, ...JSON.parse(localStorage.getItem("notionyar_note_reader_settings") || "{}") };
     } catch (_) {
@@ -7406,29 +7406,44 @@
     const settings = { ...noteReaderSettings(), ...next };
     dialog.dataset.readerTheme = settings.theme;
     dialog.dataset.readerAlign = settings.align;
+    dialog.dataset.readerDirection = settings.direction;
     dialog.classList.toggle("note-reader-compact-mode", Boolean(settings.compact));
+    dialog.classList.toggle("note-reader-no-wrap", settings.wrap === false);
+    dialog.classList.toggle("note-reader-wide", Boolean(settings.fullWidth));
     dialog.style.setProperty("--note-reader-font-size", `${settings.fontSize}px`);
     dialog.style.setProperty("--note-reader-line-height", String(settings.lineHeight));
-    dialog.style.setProperty("--note-reader-width", `${settings.width}px`);
+    dialog.style.setProperty("--note-reader-width", settings.fullWidth ? "calc(100vw - 80px)" : `${settings.width}px`);
+    const readerFonts = { vazirmatn: "NotionYarVazir, Vazirmatn, sans-serif", yekan: "NotionYarYekan, NotionYarVazir, sans-serif", iransans: "NotionYarIRANSans, NotionYarVazir, sans-serif", bnazanin: "NotionYarBNazanin, serif", bzar: "NotionYarBZar, serif", naskh: "NotionYarNaskh, serif", tahoma: "NotionYarTahoma, Tahoma, sans-serif", inter: "Inter, sans-serif", georgia: "NotionYarGeorgia, Georgia, serif", merriweather: "NotionYarMerriweather, Georgia, serif", monospace: "ui-monospace, Consolas, monospace" };
+    dialog.style.setProperty("--note-reader-font-family", readerFonts[settings.font] || readerFonts.vazirmatn);
     const font = document.getElementById("noteReaderFontSize");
     const line = document.getElementById("noteReaderLineHeight");
     const width = document.getElementById("noteReaderWidth");
     const compact = document.getElementById("noteReaderCompact");
+    const fontFamily = document.getElementById("noteReaderFontFamily");
+    const themeSelect = document.getElementById("noteReaderThemeSelect");
     if (font) font.value = settings.fontSize;
     if (line) line.value = settings.lineHeight;
     if (width) width.value = settings.width;
     if (compact) compact.checked = Boolean(settings.compact);
+    if (fontFamily) fontFamily.value = settings.font;
+    if (themeSelect) themeSelect.value = settings.theme;
     const fontValue = document.getElementById("noteReaderFontValue");
     const lineValue = document.getElementById("noteReaderLineValue");
     const widthValue = document.getElementById("noteReaderWidthValue");
-    if (fontValue) fontValue.textContent = toPersianDigits(settings.fontSize);
+    if (fontValue) fontValue.textContent = `${toPersianDigits(settings.fontSize)}px`;
     if (lineValue) lineValue.textContent = toPersianDigits(settings.lineHeight);
     if (widthValue) widthValue.textContent = toPersianDigits(settings.width);
     document.querySelectorAll("[data-note-theme]").forEach((button) => button.classList.toggle("active", button.dataset.noteTheme === settings.theme));
     document.querySelectorAll("[data-note-reader-align]").forEach((button) => button.classList.toggle("active", button.dataset.noteReaderAlign === settings.align));
+    document.getElementById("btnNoteWrap")?.classList.toggle("active", settings.wrap !== false);
+    document.getElementById("btnNoteFullWidth")?.classList.toggle("active", Boolean(settings.fullWidth));
+    const directionButton = document.getElementById("btnNoteDirection");
+    if (directionButton) directionButton.querySelector("span").textContent = settings.direction === "ltr" ? "از چپ" : "از راست";
     if (persist) localStorage.setItem("notionyar_note_reader_settings", JSON.stringify(settings));
     const markdownTheme = ({ paper: "dawn", clear: "paper", night: "midnight", charcoal: "slate" })[settings.theme] || "paper";
-    if (window.MarkdownEditor?.settings?.().theme !== markdownTheme) window.MarkdownEditor?.saveSettings({ theme: markdownTheme });
+    const markdownSettings = window.MarkdownEditor?.settings?.() || {};
+    const markdownNext = { theme: markdownTheme, font: settings.font, fontSize: settings.fontSize, lineHeight: settings.lineHeight, direction: settings.direction, align: settings.align, wrap: settings.wrap, fullWidth: settings.fullWidth };
+    if (Object.entries(markdownNext).some(([key, value]) => markdownSettings[key] !== value)) window.MarkdownEditor?.saveSettings(markdownNext);
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
   }
 
@@ -7440,6 +7455,8 @@
     document.querySelectorAll("[data-note-mode]").forEach((button) => button.classList.toggle("active", button.dataset.noteMode === activeNoteMode));
     const titleInput = document.getElementById("noteTitle");
     const readerTitle = document.getElementById("noteReaderTitle");
+    const editorHeading = document.getElementById("noteEditorHeading");
+    if (editorHeading) editorHeading.textContent = activeNoteMode === "read" ? (titleInput?.value || "بدون عنوان") : (document.getElementById("noteEditorId")?.value ? "ویرایش یادداشت" : "نوشتن یادداشت");
     if (readerTitle) {
       readerTitle.textContent = titleInput?.value || "بدون عنوان";
       readerTitle.hidden = activeNoteMode !== "read";
@@ -7611,6 +7628,8 @@
       if (generation !== noteOpenGeneration) return;
       activeNoteDetail = detail;
       document.getElementById("noteTitle").value = detail.title || "";
+      if (heading) heading.textContent = detail.title || "بدون عنوان";
+      if (kicker) kicker.textContent = "یادداشت";
       document.getElementById("noteStatus").value = detail.status || "";
       syncNotesCustomSelect(document.getElementById("noteStatus"));
       updateNoteDateControl(detail.date);
@@ -7840,11 +7859,12 @@
     const button = document.getElementById("btnNoteMinimal");
     if (button) {
       button.classList.toggle("active", Boolean(active));
-      button.innerHTML = `<i data-lucide="${active ? "panel-top-open" : "minimize-2"}"></i>`;
-      button.title = active ? "نمایش نوار عنوان" : "مطالعه بدون حواس‌پرتی";
+      button.innerHTML = `<i data-lucide="${active ? "eye" : "eye-off"}"></i><span>${active ? "نمایش ابزارها" : "فقط متن"}</span>`;
+      button.title = active ? "نمایش ابزارها" : "فقط متن";
       refreshIconography();
     }
   });
+  document.getElementById("btnExitNoteMinimal")?.addEventListener("click", () => document.getElementById("btnNoteMinimal")?.click());
   document.querySelectorAll("[data-note-theme]").forEach((button) => button.addEventListener("click", () => {
     applyNoteReaderSettings({ theme: button.dataset.noteTheme }, true);
     const markdownTheme = ({ paper: "dawn", clear: "paper", night: "midnight", charcoal: "slate" })[button.dataset.noteTheme] || "paper";
@@ -7854,6 +7874,20 @@
     applyNoteReaderSettings({ align: button.dataset.noteReaderAlign }, true);
     window.MarkdownEditor?.saveSettings({ align: button.dataset.noteReaderAlign === "auto" ? "start" : button.dataset.noteReaderAlign });
   }));
+  document.querySelectorAll("[data-reader-step]").forEach((button) => button.addEventListener("click", () => {
+    const key = button.dataset.readerStep;
+    const current = noteReaderSettings();
+    const delta = Number(button.dataset.delta || 0);
+    const limits = key === "fontSize" ? [14, 28] : [1.4, 2.5];
+    const value = Math.min(limits[1], Math.max(limits[0], Number((Number(current[key]) + delta).toFixed(1))));
+    applyNoteReaderSettings({ [key]: value }, true);
+  }));
+  document.getElementById("noteReaderFontFamily")?.addEventListener("change", (event) => applyNoteReaderSettings({ font: event.target.value }, true));
+  document.getElementById("noteReaderThemeSelect")?.addEventListener("change", (event) => applyNoteReaderSettings({ theme: event.target.value }, true));
+  document.getElementById("btnNoteDirection")?.addEventListener("click", () => applyNoteReaderSettings({ direction: noteReaderSettings().direction === "rtl" ? "ltr" : "rtl" }, true));
+  document.getElementById("btnNoteWrap")?.addEventListener("click", () => applyNoteReaderSettings({ wrap: noteReaderSettings().wrap === false }, true));
+  document.getElementById("btnNoteFullWidth")?.addEventListener("click", () => applyNoteReaderSettings({ fullWidth: !noteReaderSettings().fullWidth }, true));
+  document.getElementById("btnNoteQuickTheme")?.addEventListener("click", () => applyNoteReaderSettings({ theme: ["night", "charcoal"].includes(noteReaderSettings().theme) ? "clear" : "night" }, true));
   [["noteReaderFontSize", "fontSize"], ["noteReaderLineHeight", "lineHeight"], ["noteReaderWidth", "width"]].forEach(([id, key]) => {
     document.getElementById(id)?.addEventListener("input", (event) => {
       applyNoteReaderSettings({ [key]: Number(event.target.value) }, true);

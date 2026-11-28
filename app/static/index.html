@@ -19,8 +19,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.31.0">
-  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.2.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.33.0">
+  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.0">
 </head>
 
 <body class="auth-pending">
@@ -1416,6 +1416,13 @@
             <span class="workspace-kicker" id="noteEditorKicker">یادداشت جدید</span>
             <strong id="noteEditorHeading">نوشتن یادداشت</strong>
           </div>
+          <div class="note-header-controls">
+            <details class="note-header-more">
+              <summary class="btn-icon" aria-label="گزینه‌های بیشتر" title="گزینه‌های بیشتر"><i data-lucide="ellipsis"></i></summary>
+              <div><span id="noteHeaderWordCount">۰ واژه</span><small>تنظیمات این یادداشت روی همین دستگاه نگه‌داری می‌شود.</small></div>
+            </details>
+            <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن" title="بستن"><i data-lucide="x"></i></button>
+          </div>
         </header>
         <nav class="note-reader-toolbar note-unified-toolbar" aria-label="ابزارهای یادداشت و Markdown">
           <div class="note-mode-switch" role="group" aria-label="حالت یادداشت">
@@ -1423,39 +1430,49 @@
             <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
           </div>
           <div class="md-toolbar" id="mdToolbar" role="toolbar" aria-label="ابزار Markdown"></div>
-          <div class="note-reader-actions">
-            <button type="button" class="btn-icon" id="btnNoteToggleAll" aria-label="کپی همه متن" title="کپی همه متن"><i data-lucide="copy"></i></button>
+          <div class="note-reader-actions" role="group" aria-label="فرمان‌های مطالعه">
+            <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
+            <button type="button" id="btnNoteToggleAll" aria-label="کپی همه متن" title="کپی همه متن"><i data-lucide="copy"></i><span>کپی</span></button>
             <details class="note-reader-settings" id="noteReaderSettings">
-              <summary class="btn-icon" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i></summary>
+              <summary aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i><span>نمایش</span></summary>
               <div class="note-reader-settings-panel">
-                <strong>ظاهر مطالعه</strong>
-                <div class="note-reader-themes" role="group" aria-label="تم مطالعه">
-                  <button type="button" data-note-theme="paper" title="کاغذی"><span></span><small>کاغذی</small></button>
-                  <button type="button" data-note-theme="clear" title="روشن"><span></span><small>روشن</small></button>
-                  <button type="button" data-note-theme="night" title="شب"><span></span><small>شب</small></button>
-                  <button type="button" data-note-theme="charcoal" title="ذغالی"><span></span><small>ذغالی</small></button>
+                <span class="note-reader-live-count" id="noteReaderLiveCount">۰ واژه</span>
+                <div class="note-reader-selects">
+                  <label><span>فونت</span><select id="noteReaderFontFamily"><option value="vazirmatn">وزیرمتن</option><option value="yekan">یکان</option><option value="iransans">ایران‌سنس</option><option value="bnazanin">بی‌نازنین</option><option value="bzar">بی‌زر</option><option value="naskh">نسخ</option><option value="tahoma">Tahoma</option><option value="inter">Inter</option><option value="georgia">Georgia</option><option value="merriweather">Merriweather</option><option value="monospace">Monospace</option></select></label>
+                  <label><span>تم</span><select id="noteReaderThemeSelect"><option value="paper">کاغذی</option><option value="clear">روشن</option><option value="night">مشکی</option><option value="charcoal">ذغالی</option></select></label>
                 </div>
-                <label><span>اندازه متن <output id="noteReaderFontValue">۱۷</output></span><input id="noteReaderFontSize" type="range" min="14" max="28" step="1" value="17"></label>
-                <label><span>فاصله خطوط <output id="noteReaderLineValue">۱٫۹</output></span><input id="noteReaderLineHeight" type="range" min="1.4" max="2.5" step="0.1" value="1.9"></label>
-                <label><span>عرض متن <output id="noteReaderWidthValue">۸۶۰</output></span><input id="noteReaderWidth" type="range" min="560" max="1200" step="20" value="860"></label>
-                <div class="note-reader-align" role="group" aria-label="تراز متن">
-                  <button type="button" data-note-reader-align="auto" title="خودکار"><i data-lucide="wand-sparkles"></i></button>
+                <div class="note-reader-steppers">
+                  <div class="note-reader-stepper"><span>اندازه متن</span><button type="button" data-reader-step="fontSize" data-delta="-1" aria-label="کوچک‌تر کردن متن"><i data-lucide="minus"></i></button><output id="noteReaderFontValue">۱۷px</output><button type="button" data-reader-step="fontSize" data-delta="1" aria-label="بزرگ‌تر کردن متن"><i data-lucide="plus"></i></button></div>
+                  <div class="note-reader-stepper"><span>فاصله خطوط</span><button type="button" data-reader-step="lineHeight" data-delta="-0.1" aria-label="کاهش فاصله خطوط"><i data-lucide="minus"></i></button><output id="noteReaderLineValue">۱٫۹</output><button type="button" data-reader-step="lineHeight" data-delta="0.1" aria-label="افزایش فاصله خطوط"><i data-lucide="plus"></i></button></div>
+                </div>
+                <input id="noteReaderFontSize" type="range" min="14" max="28" step="1" value="17" hidden>
+                <input id="noteReaderLineHeight" type="range" min="1.4" max="2.5" step="0.1" value="1.9" hidden>
+                <input id="noteReaderWidth" type="range" min="560" max="1400" step="20" value="860" hidden>
+                <output id="noteReaderWidthValue" hidden>۸۶۰</output>
+                <div class="note-reader-display-row">
+                  <div class="note-reader-align" role="group" aria-label="تراز متن">
                   <button type="button" data-note-reader-align="right" title="راست‌چین"><i data-lucide="align-right"></i></button>
                   <button type="button" data-note-reader-align="justify" title="تراز دو طرف"><i data-lucide="align-justify"></i></button>
+                  <button type="button" data-note-reader-align="center" title="وسط‌چین"><i data-lucide="align-center"></i></button>
                   <button type="button" data-note-reader-align="left" title="چپ‌چین"><i data-lucide="align-left"></i></button>
+                  </div>
+                  <button type="button" class="note-reader-tool" id="btnNoteDirection" title="تغییر جهت متن"><i data-lucide="arrow-left-right"></i><span>از راست</span></button>
+                  <button type="button" class="note-reader-tool" id="btnNoteWrap" title="شکستن خطوط"><i data-lucide="wrap-text"></i><span>شکستن خطوط</span></button>
+                  <button type="button" class="note-reader-tool" id="btnNoteFullWidth" title="عرض کامل"><i data-lucide="move-horizontal"></i><span>عرض کامل</span></button>
+                  <button type="button" class="note-reader-tool" id="btnNoteQuickTheme" title="روشن/تاریک"><i data-lucide="sun-moon"></i><span>روشن/تاریک</span></button>
                 </div>
                 <label class="note-reader-compact"><input id="noteReaderCompact" type="checkbox"><span>حاشیه‌های حداقلی</span></label>
               </div>
             </details>
-            <button type="button" class="btn-icon" id="btnNoteMinimal" aria-label="مطالعه بدون حواس‌پرتی" title="مطالعه بدون حواس‌پرتی"><i data-lucide="minimize-2"></i></button>
-            <button type="button" class="btn-icon" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i></button>
+            <button type="button" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i><span>تمام‌صفحه</span></button>
+            <button type="button" id="btnNoteMinimal" aria-label="فقط متن" title="فقط متن"><i data-lucide="eye-off"></i><span>فقط متن</span></button>
           </div>
           <div class="note-editor-header-actions">
             <button type="button" class="btn-icon note-delete-button" id="btnDeleteNote" aria-label="انتقال به بایگانی" title="انتقال به بایگانی" hidden><i data-lucide="trash-2"></i></button>
             <button type="button" class="btn-primary" id="btnSaveNote" aria-label="ذخیره یادداشت" title="ذخیره یادداشت"><i data-lucide="save"></i><span>ذخیره</span></button>
-            <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن" title="بستن"><i data-lucide="x"></i></button>
           </div>
         </nav>
+        <button type="button" class="note-reader-exit-minimal" id="btnExitNoteMinimal" aria-label="نمایش دوباره ابزارها" title="نمایش ابزارها"><i data-lucide="eye"></i></button>
         <div class="note-editor-body">
           <input type="hidden" id="noteEditorId">
           <label class="note-title-field"><span>عنوان</span><input id="noteTitle" type="text" maxlength="200" required placeholder="عنوان یادداشت"></label>
@@ -1785,7 +1802,7 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/markdown-editor.js?v=1.2.0"></script>
-  <script src="/static/app.js?v=6.31.0"></script>
+  <script src="/static/markdown-editor.js?v=1.3.0"></script>
+  <script src="/static/app.js?v=6.33.0"></script>
 </body>
 </html>

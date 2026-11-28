@@ -8167,7 +8167,10 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 .note-editor-dialog[data-note-mode="read"] .note-toggle-heading_3 textarea { font-size: calc(var(--note-reader-font-size, 17px) * 1.12); }
 .note-editor-dialog[data-reader-align="right"] .note-blocks-editor textarea { direction: rtl !important; text-align: right !important; }
 .note-editor-dialog[data-reader-align="left"] .note-blocks-editor textarea { direction: ltr !important; text-align: left !important; }
+.note-editor-dialog[data-reader-align="center"] .note-blocks-editor textarea { text-align: center !important; }
 .note-editor-dialog[data-reader-align="justify"] .note-blocks-editor textarea { text-align: justify !important; }
+.note-editor-dialog[data-reader-direction="rtl"] .note-blocks-editor textarea { direction: rtl !important; }
+.note-editor-dialog[data-reader-direction="ltr"] .note-blocks-editor textarea { direction: ltr !important; }
 .note-editor-dialog[data-reader-theme="paper"] { --bg-color:#eee6d5; --card-bg:#fbf6ea; --subtle-surface:#f1e9d8; --input-bg:#fffaf0; --text-color:#342f28; --hint-color:#746c60; --card-border:#d7cbb7; --border-color:#d7cbb7; --section-accent:#805a9b; --section-soft:#eee2f2; }
 .note-editor-dialog[data-reader-theme="clear"] { --bg-color:#f4f5f8; --card-bg:#fff; --subtle-surface:#f0f2f6; --input-bg:#fff; --text-color:#20232b; --hint-color:#697184; --card-border:#d9dde7; --border-color:#d9dde7; --section-accent:#7851a9; --section-soft:#f0e8f8; }
 .note-editor-dialog[data-reader-theme="night"] { --bg-color:#0d0f15; --card-bg:#151821; --subtle-surface:#1d212c; --input-bg:#171b25; --text-color:#e9e9ee; --hint-color:#9ca3b5; --card-border:#303645; --border-color:#303645; --section-accent:#b793dc; --section-soft:#2a2135; color-scheme:dark; }
@@ -8929,6 +8932,182 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .spiritual-prayer-timeline.view-table .spiritual-matrix-row { min-width: 680px; }
   .spiritual-prayer-timeline.view-table .spiritual-matrix-status em { display: inline; }
   .spiritual-prayer-timeline.view-table .spiritual-matrix-total { display: flex !important; }
+}
+
+/* Immersive note reader inspired by the supplied desktop reference. */
+.note-editor-dialog {
+  width: min(1280px, calc(100vw - 20px));
+  max-width: 1280px;
+  height: min(920px, calc(100dvh - 20px));
+  max-height: calc(100dvh - 20px);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.note-editor-shell { grid-template-rows: auto auto 1fr; }
+.note-editor-header {
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  font-family: var(--note-reader-font-family, var(--font-family));
+}
+.note-editor-header > div:first-child { flex: 1; min-width: 0; }
+.note-editor-header #noteEditorHeading { display: block; overflow: hidden; color: var(--md-text, var(--text-color)); font-size: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.note-editor-header .workspace-kicker { color: var(--md-accent, var(--section-accent)); }
+.note-header-controls { display: flex; align-items: center; gap: 6px; }
+.note-header-controls > button,
+.note-header-more > summary { width: 42px; height: 42px; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; list-style: none; }
+.note-header-more { position: relative; }
+.note-header-more > summary::-webkit-details-marker { display: none; }
+.note-header-more > div { position: absolute; z-index: 60; top: calc(100% + 8px); inset-inline-end: 0; width: 250px; display: grid; gap: 6px; padding: 12px; border: 1px solid var(--card-border); border-radius: 10px; background: var(--card-bg); box-shadow: 0 18px 45px rgba(0,0,0,.28); }
+.note-header-more small { color: var(--hint-color); line-height: 1.7; }
+
+.note-editor-dialog[data-note-mode="read"] .note-unified-toolbar { position: relative; display: block; min-height: 82px; padding: 10px 20px; overflow: visible; }
+.note-editor-dialog[data-note-mode="read"] .note-mode-switch,
+.note-editor-dialog[data-note-mode="read"] .note-editor-header-actions { display: none !important; }
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--md-secondary-background, var(--subtle-surface)) 78%, transparent);
+}
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions > button,
+.note-editor-dialog[data-note-mode="read"] .note-reader-settings > summary {
+  width: 100%;
+  min-width: 0;
+  height: 58px;
+  min-height: 58px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--md-text-secondary, var(--hint-color));
+  font: 700 11px/1.2 var(--note-reader-font-family, var(--font-family));
+  cursor: pointer;
+}
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions > button:hover,
+.note-editor-dialog[data-note-mode="read"] .note-reader-settings > summary:hover,
+.note-editor-dialog[data-note-mode="read"] .note-reader-settings[open] > summary { background: var(--md-elevated-background, var(--section-soft)); color: var(--md-text, var(--text-color)); }
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions .lucide { width: 20px; height: 20px; }
+.note-reader-settings { position: static; }
+.note-reader-settings-panel {
+  position: absolute;
+  z-index: 50;
+  top: 82px;
+  inset-inline: 0;
+  width: 100%;
+  min-height: 142px;
+  display: grid;
+  grid-template-columns: auto minmax(260px, 1fr) minmax(280px, 1fr);
+  grid-template-areas: "count selects steps" "tools tools tools";
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 20px;
+  border: 0;
+  border-top: 1px solid var(--md-border, var(--card-border));
+  border-bottom: 1px solid var(--md-border, var(--card-border));
+  border-radius: 0;
+  background: var(--md-secondary-background, var(--card-bg));
+  color: var(--md-text, var(--text-color));
+  box-shadow: none;
+  transform: none;
+}
+.note-unified-toolbar:has(.note-reader-settings[open]) { padding-bottom: 166px !important; }
+.note-reader-live-count { grid-area: count; color: var(--md-text-muted, var(--hint-color)); white-space: nowrap; }
+.note-reader-selects { grid-area: selects; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.note-reader-selects label { display: grid; grid-template-columns: auto minmax(110px, 1fr); align-items: center; gap: 7px; color: var(--md-text-muted, var(--hint-color)); font-size: 10px; }
+.note-reader-selects select { min-width: 0; min-height: 48px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 10px; background: var(--md-composer-background, var(--input-bg)); color: var(--md-text, var(--text-color)); font: 750 12px var(--note-reader-font-family, var(--font-family)); }
+.note-reader-steppers { grid-area: steps; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.note-reader-stepper { min-width: 0; min-height: 48px; display: grid; grid-template-columns: auto 34px minmax(42px, auto) 34px; align-items: center; gap: 3px; padding-inline: 8px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 10px; background: var(--md-composer-background, var(--input-bg)); }
+.note-reader-stepper > span { color: var(--md-text-muted, var(--hint-color)); font-size: 9px; white-space: nowrap; }
+.note-reader-stepper button { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: var(--md-text, var(--text-color)); cursor: pointer; }
+.note-reader-stepper button:hover { background: var(--md-elevated-background, var(--section-soft)); }
+.note-reader-stepper .lucide { width: 15px; height: 15px; }
+.note-reader-stepper output { color: var(--md-text, var(--text-color)); text-align: center; font-weight: 800; }
+.note-reader-display-row { grid-area: tools; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.note-reader-display-row .note-reader-align { display: inline-grid; grid-template-columns: repeat(4, 42px); gap: 3px; padding: 3px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 10px; }
+.note-reader-display-row .note-reader-align button { min-height: 36px; border: 0; background: transparent; }
+.note-reader-tool { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 10px; background: var(--md-composer-background, var(--input-bg)); color: var(--md-text-secondary, var(--hint-color)); cursor: pointer; }
+.note-reader-tool.active { border-color: var(--md-accent, var(--section-accent)); color: var(--md-accent, var(--section-accent)); }
+.note-reader-tool .lucide { width: 16px; height: 16px; }
+.note-reader-compact { margin-inline-start: auto; }
+
+.note-editor-dialog[data-note-mode="read"] .note-editor-body {
+  padding: clamp(24px, 4vw, 52px) clamp(18px, 4vw, 52px) 70px;
+  background: var(--md-canvas, var(--bg-color));
+}
+.note-editor-dialog[data-note-mode="read"] .note-reader-title {
+  width: min(100%, var(--note-reader-width, 980px));
+  margin: 0 auto 26px;
+  padding-inline: 10px;
+  color: var(--md-text, var(--text-color));
+  font: 900 clamp(28px, 3.4vw, 48px)/1.5 var(--note-reader-font-family, var(--font-family));
+  text-align: center;
+}
+.note-editor-dialog[data-note-mode="read"] .markdown-editor {
+  width: min(100%, var(--note-reader-width, 980px));
+  margin: 0 auto;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 18px;
+  background: var(--md-editor-background, var(--card-bg));
+  box-shadow: 0 16px 45px color-mix(in srgb, var(--md-shadow, #000) 45%, transparent);
+}
+.note-editor-dialog[data-note-mode="read"] .md-statusbar { padding: 8px 16px; background: transparent; }
+.note-editor-dialog[data-note-mode="read"] .md-preview {
+  width: 100%;
+  padding: clamp(28px, 4vw, 54px);
+  color: var(--md-text, var(--text-color));
+  font-family: var(--note-reader-font-family, var(--md-font-family));
+  font-size: var(--note-reader-font-size, 18px);
+  line-height: var(--note-reader-line-height, 2);
+}
+.note-editor-dialog[data-reader-direction="rtl"] .md-preview { direction: rtl; }
+.note-editor-dialog[data-reader-direction="ltr"] .md-preview { direction: ltr; }
+.note-editor-dialog.note-reader-no-wrap .md-preview { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }
+.note-editor-dialog.note-reader-wide .markdown-editor,
+.note-editor-dialog.note-reader-wide .note-reader-title { max-width: none; }
+
+.note-reader-exit-minimal { display: none; }
+.note-editor-dialog:not(.note-reader-minimal) .note-reader-exit-minimal { display: none !important; }
+.note-header-controls { display: inline-flex !important; flex-direction: row !important; }
+.note-editor-dialog.note-reader-minimal .note-editor-header,
+.note-editor-dialog.note-reader-minimal .note-reader-toolbar { display: none !important; }
+.note-editor-dialog.note-reader-minimal .note-reader-exit-minimal { position: fixed; z-index: 10030; top: 12px; inset-inline-start: 12px; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--md-border, var(--card-border)); border-radius: 50%; background: color-mix(in srgb, var(--md-secondary-background, var(--card-bg)) 72%, transparent); color: var(--md-text-muted, var(--hint-color)); opacity: .34; cursor: pointer; backdrop-filter: blur(12px); }
+.note-editor-dialog.note-reader-minimal .note-reader-exit-minimal:hover { opacity: 1; }
+.note-editor-dialog.note-reader-minimal .note-editor-body { padding-top: clamp(42px, 6vw, 80px); }
+
+@media (max-width: 760px) {
+  .note-editor-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .note-editor-header { min-height: 58px; padding: 8px 10px; }
+  .note-editor-header #noteEditorHeading { font-size: 14px; }
+  .note-editor-dialog[data-note-mode="read"] .note-unified-toolbar { min-height: 70px; padding: 6px; overflow: visible; }
+  .note-editor-dialog[data-note-mode="read"] .note-reader-actions { gap: 2px; }
+  .note-editor-dialog[data-note-mode="read"] .note-reader-actions > button,
+  .note-editor-dialog[data-note-mode="read"] .note-reader-settings > summary { height: 54px; min-height: 54px; padding: 4px 2px; font-size: 8.5px; }
+  .note-editor-dialog[data-note-mode="read"] .note-reader-actions .lucide { width: 18px; height: 18px; }
+  .note-reader-settings-panel { top: 70px !important; grid-template-columns: 1fr 1fr !important; grid-template-areas: "count count" "selects selects" "steps steps" "tools tools" !important; gap: 8px !important; max-height: calc(100dvh - 140px); padding: 10px !important; overflow-y: auto; transform: none !important; }
+  .note-unified-toolbar:has(.note-reader-settings[open]) { padding-bottom: 278px !important; }
+  .note-reader-display-row { flex-wrap: wrap; }
+  .note-reader-display-row .note-reader-align { flex: 1 1 180px; grid-template-columns: repeat(4, minmax(36px,1fr)); }
+  .note-reader-tool { flex: 1 1 42px; padding-inline: 7px; }
+  .note-reader-tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .note-reader-compact { margin-inline-start: 0; }
+  .note-editor-dialog[data-note-mode="read"] .note-editor-body { padding: 20px 10px 60px; }
+  .note-editor-dialog[data-note-mode="read"] .note-reader-title { margin-bottom: 16px; font-size: clamp(24px, 8vw, 34px); }
+  .note-editor-dialog[data-note-mode="read"] .markdown-editor { border-radius: 13px; }
+  .note-editor-dialog[data-note-mode="read"] .md-preview { padding: 24px 16px; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {
