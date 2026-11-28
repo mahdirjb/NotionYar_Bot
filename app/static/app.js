@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.25.0
+// NotionYar Telegram Mini App v6.25.1
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -7153,7 +7153,7 @@
       const childrenHtml = (block._children || []).map(renderBlock).join("");
       if (!block.editable) return renderReadOnlyNoteBlock(block, indent, childrenHtml);
       const empty = !String(block.text || "").trim();
-      if (empty && !childrenHtml && ["callout", "heading_1", "heading_2", "heading_3", "code", "quote"].includes(block.type)) return "";
+      if (empty) return childrenHtml ? `<div class="note-nested-blocks">${childrenHtml}</div>` : "";
       const todo = block.type === "to_do" ? `<input class="note-todo-check" type="checkbox" data-note-block-check="${escapeReportText(block.id)}" ${block.checked ? "checked" : ""}>` : "";
       const alignment = noteBlockAlignment(block);
       const direction = alignment === "left" ? "ltr" : "rtl";
