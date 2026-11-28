@@ -18,8 +18,8 @@
 .md-save-state.is-dirty::before { background:var(--md-accent-user); box-shadow:0 0 0 3px color-mix(in srgb,var(--md-accent-user) 15%,transparent); }
 .md-save-state.is-saved { color:var(--md-accent); } .md-save-state.is-saved::before { background:var(--md-accent); }
 .md-toolbar { position:sticky; top:0; z-index:12; display:flex; align-items:center; gap:4px; min-height:48px; padding:6px; overflow-x:auto; border-bottom:1px solid var(--md-border); background:var(--md-glass-background); backdrop-filter:blur(14px); scrollbar-width:thin; scrollbar-color:var(--md-accent) var(--md-elevated-background); }
-.md-toolbar button,.md-theme-designer button { min-width:34px; min-height:34px; padding:5px 8px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--md-text-secondary); font:700 11px var(--md-font-family); cursor:pointer; white-space:nowrap; }
-.md-toolbar select { min-height:34px; max-width:120px; padding:4px 7px; border:1px solid var(--md-border); border-radius:6px; background:var(--md-composer-background); color:var(--md-text); font:600 10px var(--md-font-family); }
+.md-toolbar button,.md-theme-designer button { min-width:34px; min-height:34px; padding:5px 8px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--md-text-secondary); font:700 calc(11px * var(--ui-font-scale,1)) var(--md-font-family); cursor:pointer; white-space:nowrap; }
+.md-toolbar select { min-height:34px; max-width:120px; padding:4px 7px; border:1px solid var(--md-border); border-radius:6px; background:var(--md-composer-background); color:var(--md-text); font:600 calc(10px * var(--ui-font-scale,1)) var(--md-font-family); }
 .md-toolbar button:hover { border-color:var(--md-border-strong); background:var(--md-elevated-background); color:var(--md-text); }
 .md-toolbar button:focus-visible { outline:2px solid var(--md-focus); outline-offset:1px; }
 .md-toolbar-spacer { flex:1 0 14px; }
@@ -59,7 +59,7 @@
 .note-editor-dialog[data-note-mode="read"] .md-write-pane { display:none; }
 .note-editor-dialog[data-note-mode="read"] .md-workspace { grid-template-columns:1fr; min-height:0; }
 .note-editor-dialog[data-note-mode="read"] .md-toolbar { justify-content:flex-end; }
-.note-editor-dialog[data-note-mode="read"] .md-toolbar [data-md-command],.note-editor-dialog[data-note-mode="read"] .md-toolbar [data-md-action="designer"] { display:none; }
+.note-editor-dialog[data-note-mode="read"] .md-toolbar [data-md-command],.note-editor-dialog[data-note-mode="read"] .md-toolbar [data-md-action="designer"],.note-editor-dialog[data-note-mode="read"] .md-color-tool { display:none; }
 .note-editor-dialog[data-note-mode="read"] .md-preview-pane { max-height:none; }
 .note-reader-minimal .md-statusbar,.note-reader-minimal .md-toolbar { display:none; }
 .md-theme-designer { width:min(860px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:0; border:1px solid var(--md-border,#d4dae6); border-radius:10px; background:var(--md-editor-background,#fff); color:var(--md-text,#172033); }
@@ -68,3 +68,19 @@
 .markdown-admin-settings { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; } .markdown-admin-settings label { display:grid; gap:6px; color:var(--hint-color); font-size:11px; font-weight:700; }
 @media (max-width:820px) { .md-workspace { grid-template-columns:1fr; } .md-write-pane { border-inline-end:0; border-bottom:1px solid var(--md-border); } #noteMarkdownSource { min-height:44dvh; } .md-preview-pane { max-height:none; } .md-theme-colors,.markdown-admin-settings { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:520px) { .markdown-editor { margin-inline:-10px; border-radius:6px; } .md-toolbar { padding:5px; } .md-toolbar button { min-width:32px; padding:4px 6px; } #noteMarkdownSource,.md-preview { padding:18px 14px; } .md-theme-colors,.markdown-admin-settings { grid-template-columns:1fr; } }
+@font-face{font-family:NotionYarVazir;src:url('/static/fonts/vazir.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarVazir;src:url('/static/fonts/vazir-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarYekan;src:url('/static/fonts/yekan.ttf') format('truetype');font-display:swap}
+@font-face{font-family:NotionYarIRANSans;src:url('/static/fonts/iransans.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarIRANSans;src:url('/static/fonts/iransans-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarBZar;src:url('/static/fonts/bzar.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarBZar;src:url('/static/fonts/bzar-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarBNazanin;src:url('/static/fonts/bnazanin.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarBNazanin;src:url('/static/fonts/bnazanin-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarNaskh;src:url('/static/fonts/naskh.ttf') format('truetype');font-display:swap}
+@font-face{font-family:NotionYarTahoma;src:url('/static/fonts/tahoma.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarTahoma;src:url('/static/fonts/tahoma-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarGeorgia;src:url('/static/fonts/georgia.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarGeorgia;src:url('/static/fonts/georgia-bold.ttf') format('truetype');font-display:swap;font-weight:700}
+@font-face{font-family:NotionYarMerriweather;src:url('/static/fonts/merriweather.ttf') format('truetype');font-display:swap;font-weight:400}
+@font-face{font-family:NotionYarMerriweather;src:url('/static/fonts/merriweather-bold.ttf') format('truetype');font-display:swap;font-weight:700}

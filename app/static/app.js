@@ -51,12 +51,13 @@
   let notesNextCursor = null;
   let notesCursorStack = [];
   let notesSelectedTagId = "";
+  const notesFilterTagIds = new Set();
   let notesCurrentView = "all";
   let notesSearchTimer = null;
   let activeNoteDetail = null;
   let activeNoteMode = "read";
   let noteOpenGeneration = 0;
-  let noteOrientation = "portrait";
+  let stealthUiBound = false;
   const dataCache = {
     lifeHistory: null,
     lifeRadar: null,
@@ -1883,15 +1884,15 @@
 
       if (activeDatePickerTarget === "life") {
         selectedLifeDate = isoDate;
-        document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-life-today") && isoDate === getDateFromOffset(0)));
         updateDateBadge("life", null, isoDate);
       } else if (activeDatePickerTarget === "habits") {
         currentHabitDateIso = isoDate;
-        document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-habit-today") && isoDate === getDateFromOffset(0)));
         loadHabitsForDate(currentHabitDateIso);
       } else if (activeDatePickerTarget === "spiritual") {
         currentSpiritualDateIso = isoDate;
-        document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-spiritual-today") && isoDate === getDateFromOffset(0)));
         updateSpiritualDateBadge(null, isoDate);
         loadSpiritualDay(currentSpiritualDateIso);
       } else if (activeDatePickerTarget === "quran") {
@@ -2162,7 +2163,7 @@
   document.querySelectorAll("[data-life-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedLifeDate = shiftIsoDate(selectedLifeDate, Number(btn.dataset.lifeShift || 0));
-      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.remove("active"));
+      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-life-today") && selectedLifeDate === getDateFromOffset(0)));
       updateDateBadge("life", null, selectedLifeDate);
       haptic("light");
     });
@@ -3143,6 +3144,9 @@
 
     applyStealthState();
 
+    if (stealthUiBound) return;
+    stealthUiBound = true;
+
     btnToggle?.addEventListener("click", () => {
       isStealthMode = !isStealthMode;
       localStorage.setItem("notionyar_stealth", isStealthMode);
@@ -3172,7 +3176,7 @@
   document.querySelectorAll("[data-habit-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentHabitDateIso = shiftIsoDate(currentHabitDateIso, Number(btn.dataset.habitShift || 0));
-      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.remove("active"));
+      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-habit-today") && currentHabitDateIso === getDateFromOffset(0)));
       loadHabitsForDate(currentHabitDateIso);
       haptic("light");
     });
@@ -4911,7 +4915,7 @@
   function updateSpiritualDateBadge(offset = null, customIso = null) {
     let text = "";
     if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
-    else if (customIso) text = formatIsoToJalaliDisplay(customIso);
+    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliDisplay(customIso)})` : formatIsoToJalaliDisplay(customIso);
 
     const badge = document.getElementById("spiritualSelectedDateBadge");
     if (badge) badge.textContent = `📅 تاریخ: ${text}`;
@@ -4921,7 +4925,7 @@
     let text = "";
     if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
     else if (offset === 1) text = `دیروز (${formatIsoToJalaliDisplay(getDateFromOffset(1))})`;
-    else if (customIso) text = formatIsoToJalaliDisplay(customIso);
+    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliDisplay(customIso)})` : formatIsoToJalaliDisplay(customIso);
 
     const badge = document.getElementById("quranSelectedDateBadge");
     if (badge) badge.textContent = `📅 تاریخ: ${text}`;
@@ -5203,10 +5207,17 @@
 
   document.getElementById("btnOpenPrayerTemplate")?.addEventListener("click", () => {
     renderPrayerTemplateModal();
-    document.getElementById("prayerTemplateModal").style.display = "flex";
+    const modal = document.getElementById("prayerTemplateModal");
+    if (modal) {
+      modal.style.display = "flex";
+      modal.classList.add("is-open");
+      modal.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => modal.querySelector("select, input, button")?.focus());
+    }
   });
   document.getElementById("btnPrayerTemplateClose")?.addEventListener("click", () => {
-    document.getElementById("prayerTemplateModal").style.display = "none";
+    const modal = document.getElementById("prayerTemplateModal");
+    if (modal) { modal.style.display = "none"; modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
   });
   document.getElementById("btnSavePrayerTemplate")?.addEventListener("click", () => {
     const statuses = {};
@@ -5217,7 +5228,8 @@
       enabled: document.getElementById("prayerTemplateEnabled")?.checked === true,
       statuses,
     }));
-    document.getElementById("prayerTemplateModal").style.display = "none";
+    const modal = document.getElementById("prayerTemplateModal");
+    if (modal) { modal.style.display = "none"; modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
     showToast("قالب ثبت خودکار ذخیره شد", "success");
     maybeApplyPrayerTemplate(currentSpiritualDateIso, spiritualDayData || {});
   });
@@ -5433,7 +5445,7 @@
   document.querySelectorAll("[data-spiritual-shift]").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentSpiritualDateIso = shiftIsoDate(currentSpiritualDateIso, Number(btn.dataset.spiritualShift || 0));
-      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-spiritual-today") && currentSpiritualDateIso === getDateFromOffset(0)));
       updateSpiritualDateBadge(null, currentSpiritualDateIso);
       loadSpiritualDay(currentSpiritualDateIso);
       haptic("light");
@@ -5809,6 +5821,7 @@
     if (!report || !summaryGrid || !barsContainer) return;
 
     const prayerKeys = selectedSpiritualPrayerKeys();
+    container.style.setProperty("--prayer-count", String(prayerKeys.length));
     const pStats = report.prayer_stats || {};
     const totalDays = Number(report.total_days || 0);
     const totalAda = prayerKeys.reduce((sum, key) => sum + Number(pStats[key]?.ada || 0), 0);
@@ -6059,53 +6072,45 @@
   });
 
   const spiritualReportFullscreenTarget = document.querySelector("#spiritual-sub-report > .card");
-  let spiritualLandscapeLocked = false;
-
-  async function toggleSpiritualReportFullscreen(lockLandscape = false) {
-    if (!spiritualReportFullscreenTarget?.requestFullscreen) {
-      showToast("تمام‌صفحه در این مرورگر در دسترس نیست", "warning");
-      return;
+  function syncSpiritualFullscreenButton(active) {
+    spiritualReportFullscreenTarget?.classList.toggle("spiritual-report-fullscreen", Boolean(active));
+    const button = document.getElementById("btnSpiritualReportFullscreen");
+    if (button) {
+      button.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i>`;
+      button.title = active ? "خروج از تمام‌صفحه" : "تمام‌صفحه";
+      button.setAttribute("aria-label", button.title);
     }
+    refreshIconography();
+  }
+
+  async function toggleSpiritualReportFullscreen() {
+    if (!spiritualReportFullscreenTarget) return;
     try {
-      if (document.fullscreenElement === spiritualReportFullscreenTarget && !lockLandscape) {
+      if (document.fullscreenElement === spiritualReportFullscreenTarget) {
         await document.exitFullscreen();
+        return;
+      }
+      if (spiritualReportFullscreenTarget.classList.contains("spiritual-report-fullscreen") && !document.fullscreenElement) {
+        syncSpiritualFullscreenButton(false);
+        return;
+      }
+      if (!spiritualReportFullscreenTarget.requestFullscreen) {
+        syncSpiritualFullscreenButton(true);
         return;
       }
       if (document.fullscreenElement !== spiritualReportFullscreenTarget) {
         if (document.fullscreenElement) await document.exitFullscreen();
         await spiritualReportFullscreenTarget.requestFullscreen();
       }
-      if (lockLandscape) {
-        if (!screen.orientation?.lock) throw new Error("orientation-lock-unavailable");
-        await screen.orientation.lock("landscape");
-        spiritualLandscapeLocked = true;
-        showToast("نمای افقی گزارش فعال شد", "success");
-      }
     } catch (error) {
-      if (lockLandscape && document.fullscreenElement === spiritualReportFullscreenTarget) {
-        showToast("گزارش تمام‌صفحه شد؛ چرخش افقی خودکار در این مرورگر پشتیبانی نمی‌شود", "info");
-      } else {
-        showToast("نمای تمام‌صفحه گزارش در دسترس نیست", "warning");
-      }
+      syncSpiritualFullscreenButton(!spiritualReportFullscreenTarget.classList.contains("spiritual-report-fullscreen"));
     }
   }
 
-  document.getElementById("btnSpiritualReportFullscreen")?.addEventListener("click", () => toggleSpiritualReportFullscreen(false));
-  document.getElementById("btnSpiritualLandscape")?.addEventListener("click", () => toggleSpiritualReportFullscreen(true));
+  document.getElementById("btnSpiritualReportFullscreen")?.addEventListener("click", toggleSpiritualReportFullscreen);
   document.addEventListener("fullscreenchange", () => {
     const active = document.fullscreenElement === spiritualReportFullscreenTarget;
-    spiritualReportFullscreenTarget?.classList.toggle("spiritual-report-fullscreen", active);
-    const fullscreenButton = document.getElementById("btnSpiritualReportFullscreen");
-    if (fullscreenButton) {
-      fullscreenButton.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i>`;
-      fullscreenButton.title = active ? "خروج از تمام‌صفحه" : "تمام‌صفحه";
-      fullscreenButton.setAttribute("aria-label", fullscreenButton.title);
-    }
-    if (!active && spiritualLandscapeLocked) {
-      screen.orientation?.unlock?.();
-      spiritualLandscapeLocked = false;
-    }
-    refreshIconography();
+    syncSpiritualFullscreenButton(active);
   });
 
   function setSpiritualAnalysisSection(section) {
@@ -7088,6 +7093,45 @@
     }
   }
 
+  function renderNotesTagFilters() {
+    const container = document.getElementById("notesTagFilterChoices");
+    if (!container) return;
+    const tags = notesSchemaData?.tags || [];
+    container.innerHTML = tags.map((tag) => `<label class="note-filter-chip"><input type="checkbox" value="${escapeReportText(tag.id)}" ${notesFilterTagIds.has(tag.id) ? "checked" : ""}><span>${escapeReportText(localizeNoteLabel(tag.name))}</span></label>`).join("") || '<span class="report-empty">موضوعی تعریف نشده است.</span>';
+    const summary = document.getElementById("notesTagFilterSummary");
+    if (summary) summary.textContent = notesFilterTagIds.size ? `${toPersianDigits(notesFilterTagIds.size)} موضوع` : "همه موضوع‌ها";
+  }
+
+  const notionOptionColors = ["default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+
+  function renderNoteSchemaManager() {
+    const field = document.getElementById("noteSchemaField")?.value || "statuses";
+    const rows = document.getElementById("noteSchemaOptionRows");
+    if (!rows || !notesSchemaData) return;
+    rows.innerHTML = (notesSchemaData[field] || []).map((option) => `<div class="note-schema-option-row"><input type="text" value="${escapeReportText(option.name)}" maxlength="80" aria-label="نام گزینه"><select aria-label="رنگ گزینه">${notionOptionColors.map((color) => `<option value="${color}" ${color === (option.color || "default") ? "selected" : ""}>${color}</option>`).join("")}</select><button type="button" class="btn-icon" data-remove-schema-option aria-label="حذف گزینه"><i data-lucide="trash-2"></i></button></div>`).join("");
+    refreshIconography();
+  }
+
+  async function saveNoteSchemaOptions() {
+    const field = document.getElementById("noteSchemaField")?.value || "statuses";
+    const options = Array.from(document.querySelectorAll("#noteSchemaOptionRows .note-schema-option-row")).map((row) => ({ name: row.querySelector("input")?.value.trim() || "", color: row.querySelector("select")?.value || "default" })).filter((item) => item.name);
+    if (!options.length) return showToast("حداقل یک گزینه نگه دار", "warning");
+    const button = document.getElementById("btnSaveNoteSchemaOptions");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/notes/schema/options", { method: "PUT", headers: { ...getHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ field, options }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || "ذخیره گزینه‌ها ممکن نشد");
+      notesSchemaData = null;
+      await loadNotesSchema(true);
+      await loadNotes({ reset: true, force: true });
+      showToast("گزینه‌های دیتابیس ذخیره شدند", "success");
+    } catch (error) {
+      showToast(error.message || "ذخیره گزینه‌ها ممکن نشد", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadNotesSchema(force = false) {
     if (notesSchemaData && !force) return notesSchemaData;
     const response = await fetch("/api/notes/schema", { headers: getHeaders() });
@@ -7101,6 +7145,8 @@
     renderNoteInlineChoices("noteAuthorChoices", notesSchemaData.authors, "note-author");
     renderNotesTagTree();
     renderNoteTagChoices();
+    renderNotesTagFilters();
+    renderNoteSchemaManager();
     initNotesCustomSelects();
     return notesSchemaData;
   }
@@ -7117,6 +7163,7 @@
       sort: document.getElementById("notesSort")?.value || "edited_desc",
       pageSize: Number(document.getElementById("notesPageSize")?.value || 20),
       archived: Boolean(document.getElementById("notesArchivedFilter")?.checked),
+      tagIds: Array.from(notesFilterTagIds),
     };
   }
 
@@ -7127,6 +7174,7 @@
     filters.statuses.forEach((value) => params.append("status_filter", value));
     filters.types.forEach((value) => params.append("type_filter", value));
     filters.authors.forEach((value) => params.append("author_filter", value));
+    filters.tagIds.forEach((value) => params.append("tag_filter", value));
     if (notesSelectedTagId) params.set("tag_id", notesSelectedTagId);
     if (notesCurrentView === "favorites") params.set("favorite", "true");
     if (notesCurrentView === "review") params.append("status_filter", "To Review");
@@ -7145,7 +7193,7 @@
 
   function notesCardFields() {
     const saved = localStorage.getItem("notionyar_notes_card_fields");
-    return new Set(saved ? saved.split(",").filter(Boolean) : ["status", "types", "tags", "date", "flags"]);
+    return new Set(saved === null ? ["status", "types", "tags", "date", "flags"] : saved.split(",").filter(Boolean));
   }
 
   function applyNotesLayout(nextLayout, persist = false) {
@@ -7196,7 +7244,7 @@
       const direction = isPersianNoteText(note.title) ? "rtl" : "ltr";
       return `<button type="button" dir="${direction}" class="note-list-item note-list-${direction}" data-note-id="${escapeReportText(note.id)}">
         <span class="note-item-main">
-          <span class="note-item-title-row">${cardFields.has("flags") ? icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("") : ""}<strong class="note-item-title">${escapeReportText(note.title)}</strong></span>
+          <span class="note-item-title-row"><strong class="note-item-title">${escapeReportText(note.title)}</strong>${cardFields.has("flags") && icons.length ? `<span class="note-item-flags">${icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("")}</span>` : ""}</span>
           <span class="note-item-meta">${meta.map((value, index) => `<span class="note-meta-badge ${index === 0 ? "note-status-badge" : ""}">${escapeReportText(value)}</span>`).join("")}</span>
           ${cardFields.has("tags") && tagLimit > 0 ? `<span class="note-item-tags">${visibleTags.map((tag) => `<span class="note-tag-badge">${escapeReportText(localizeNoteLabel(tag.name))}</span>`).join("")}${(note.tags || []).length > visibleTags.length ? `<span class="note-tag-badge note-tag-more">+${toPersianDigits(note.tags.length - visibleTags.length)}</span>` : ""}</span>` : ""}
         </span>
@@ -7219,7 +7267,7 @@
 
   function updateNotesFilterSummary() {
     const values = notesFilterValues();
-    const active = values.statuses.length + values.types.length + values.authors.length + Number(values.archived) + Number(Boolean(notesSelectedTagId));
+    const active = values.statuses.length + values.types.length + values.authors.length + values.tagIds.length + Number(values.archived) + Number(Boolean(notesSelectedTagId));
     const summary = document.getElementById("notesFilterSummary");
     if (summary) summary.textContent = active ? `${toPersianDigits(active)} فیلتر فعال` : "بدون فیلتر";
   }
@@ -7339,7 +7387,8 @@
 
   function renderNoteBlockTools(block) {
     const alignment = noteBlockAlignment(block);
-    return `<span class="note-block-tools" data-note-tools><button type="button" data-note-align="right" data-block-id="${escapeReportText(block.id)}" class="${alignment === "right" ? "active" : ""}" title="راست‌چین"><i data-lucide="align-right"></i></button><button type="button" data-note-align="left" data-block-id="${escapeReportText(block.id)}" class="${alignment === "left" ? "active" : ""}" title="چپ‌چین"><i data-lucide="align-left"></i></button></span>`;
+    const next = alignment === "right" ? "left" : "right";
+    return `<span class="note-block-tools" data-note-tools><button type="button" data-note-align-toggle="${next}" data-block-id="${escapeReportText(block.id)}" title="تغییر به ${next === "right" ? "راست‌چین" : "چپ‌چین"}"><i data-lucide="${alignment === "right" ? "align-right" : "align-left"}"></i></button></span>`;
   }
 
   function noteReaderSettings() {
@@ -7378,6 +7427,8 @@
     document.querySelectorAll("[data-note-theme]").forEach((button) => button.classList.toggle("active", button.dataset.noteTheme === settings.theme));
     document.querySelectorAll("[data-note-reader-align]").forEach((button) => button.classList.toggle("active", button.dataset.noteReaderAlign === settings.align));
     if (persist) localStorage.setItem("notionyar_note_reader_settings", JSON.stringify(settings));
+    const markdownTheme = ({ paper: "dawn", clear: "paper", night: "midnight", charcoal: "slate" })[settings.theme] || "paper";
+    if (window.MarkdownEditor?.settings?.().theme !== markdownTheme) window.MarkdownEditor?.saveSettings({ theme: markdownTheme });
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
   }
 
@@ -7425,26 +7476,18 @@
 
   async function toggleNoteFullscreen() {
     const dialog = document.getElementById("noteEditorDialog");
+    if (!dialog) return;
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (dialog?.requestFullscreen) await dialog.requestFullscreen();
-      else throw new Error("fullscreen-unavailable");
+      if (document.fullscreenElement === dialog) await document.exitFullscreen();
+      else if (dialog.requestFullscreen) await dialog.requestFullscreen();
+      else dialog.classList.toggle("note-reader-fullscreen");
     } catch (_) {
-      showToast("تمام‌صفحه در این مرورگر در دسترس نیست", "warning");
+      dialog.classList.toggle("note-reader-fullscreen");
     }
-  }
-
-  async function toggleNoteOrientation() {
-    noteOrientation = noteOrientation === "portrait" ? "landscape" : "portrait";
-    try {
-      const dialog = document.getElementById("noteEditorDialog");
-      if (!screen.orientation?.lock) throw new Error("orientation-lock-unavailable");
-      if (!document.fullscreenElement && dialog?.requestFullscreen) await dialog.requestFullscreen();
-      await screen.orientation.lock(noteOrientation);
-      showToast(noteOrientation === "landscape" ? "نمای افقی فعال شد" : "نمای عمودی فعال شد", "success");
-    } catch (_) {
-      showToast("چرخش خودکار دستگاه را روشن کن؛ قفل جهت در این مرورگر پشتیبانی نمی‌شود", "info");
-    }
+    const active = dialog.classList.contains("note-reader-fullscreen") || document.fullscreenElement === dialog;
+    const button = document.getElementById("btnNoteFullscreen");
+    if (button) button.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i>`;
+    refreshIconography();
   }
 
   function renderReadOnlyNoteBlock(block, indent, childrenHtml = "") {
@@ -7518,8 +7561,15 @@
 
   async function openNoteEditor(noteId = "") {
     const generation = ++noteOpenGeneration;
-    await loadNotesSchema();
     const dialog = document.getElementById("noteEditorDialog");
+    if (dialog && !dialog.open) {
+      if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+    }
+    try {
+      await loadNotesSchema();
+    } catch (error) {
+      showToast("ویرایشگر باز شد؛ گزینه‌های دیتابیس پس از اتصال کامل می‌شوند", "info");
+    }
     const heading = document.getElementById("noteEditorHeading");
     const kicker = document.getElementById("noteEditorKicker");
     activeNoteDetail = null;
@@ -7533,7 +7583,6 @@
     document.getElementById("noteNewBodyField").hidden = Boolean(noteId);
     if (heading) heading.textContent = noteId ? "ویرایش یادداشت" : "نوشتن یادداشت";
     if (kicker) kicker.textContent = noteId ? "همگام با نوشن" : "یادداشت جدید";
-    if (dialog?.showModal) dialog.showModal(); else dialog?.setAttribute("open", "");
     applyNoteReaderSettings();
     setNoteEditorMode(noteId ? "read" : "edit");
     if (!noteId) {
@@ -7768,8 +7817,7 @@
 
   document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
   document.getElementById("noteEditorDialog")?.addEventListener("close", () => {
-    screen.orientation?.unlock?.();
-    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal");
+    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
   });
   document.getElementById("noteEditorDialog")?.addEventListener("cancel", (event) => {
     if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) event.preventDefault();
@@ -7777,8 +7825,7 @@
   document.getElementById("btnCloseNoteEditor")?.addEventListener("click", async () => {
     if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) return;
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    screen.orientation?.unlock?.();
-    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal");
+    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
     document.getElementById("noteEditorDialog")?.close();
   });
   document.getElementById("btnSaveNote")?.addEventListener("click", saveActiveNote);
@@ -7786,7 +7833,6 @@
   document.querySelectorAll("[data-note-mode]").forEach((button) => button.addEventListener("click", () => setNoteEditorMode(button.dataset.noteMode)));
   document.getElementById("btnNoteToggleAll")?.addEventListener("click", toggleAllNoteSections);
   document.getElementById("btnNoteFullscreen")?.addEventListener("click", toggleNoteFullscreen);
-  document.getElementById("btnNoteOrientation")?.addEventListener("click", toggleNoteOrientation);
   document.getElementById("btnNoteMinimal")?.addEventListener("click", () => {
     const dialog = document.getElementById("noteEditorDialog");
     dialog?.classList.toggle("note-reader-minimal");
@@ -7826,7 +7872,7 @@
       refreshIconography();
     }
   });
-  document.getElementById("btnCloseTopicEditor")?.addEventListener("click", () => document.getElementById("noteTopicDialog")?.close());
+  document.getElementById("btnCancelTopic")?.addEventListener("click", () => document.getElementById("noteTopicDialog")?.close());
   document.getElementById("btnSaveTopic")?.addEventListener("click", saveNoteTopic);
   document.getElementById("btnRefreshNotes")?.addEventListener("click", () => {
     notesSchemaData = null;
@@ -7872,17 +7918,20 @@
       preview.parentElement?.querySelector("textarea")?.focus();
       return;
     }
-    const align = event.target.closest("[data-note-align]");
+    const align = event.target.closest("[data-note-align-toggle]");
     if (!align || activeNoteMode !== "edit") return;
     const id = align.dataset.blockId;
-    const value = align.dataset.noteAlign;
+    const value = align.dataset.noteAlignToggle;
     localStorage.setItem(`notionyar_note_align_${id}`, value);
     const textarea = document.querySelector(`[data-note-block-id="${id}"]`);
     if (textarea) {
       textarea.dir = value === "left" ? "ltr" : "rtl";
       textarea.style.textAlign = value;
     }
-    align.parentElement.querySelectorAll("button").forEach((button) => button.classList.toggle("active", button === align));
+    align.dataset.noteAlignToggle = value === "right" ? "left" : "right";
+    align.title = `تغییر به ${value === "right" ? "چپ‌چین" : "راست‌چین"}`;
+    align.innerHTML = `<i data-lucide="align-${value}"></i>`;
+    refreshIconography();
   });
   document.getElementById("noteBlocksEditor")?.addEventListener("focusout", (event) => {
     if (event.target.matches(".note-block-code textarea")) event.target.closest(".note-block-code")?.classList.remove("editing");
@@ -7892,6 +7941,35 @@
     clearTimeout(notesSearchTimer);
     notesSearchTimer = setTimeout(() => loadNotes({ reset: true }), 350);
   });
+  const notesSearchRow = document.getElementById("notesSearchRow");
+  document.getElementById("btnToggleNotesSearch")?.addEventListener("click", () => {
+    const opening = !notesSearchRow?.classList.contains("search-open");
+    notesSearchRow?.classList.toggle("search-open", opening);
+    if (opening) requestAnimationFrame(() => document.getElementById("notesSearch")?.focus());
+  });
+  document.getElementById("notesSearch")?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.currentTarget.value) notesSearchRow?.classList.remove("search-open");
+  });
+  document.getElementById("notesTagFilterChoices")?.addEventListener("change", (event) => {
+    if (!event.target.matches('input[type="checkbox"]')) return;
+    if (event.target.checked) notesFilterTagIds.add(event.target.value);
+    else notesFilterTagIds.delete(event.target.value);
+    renderNotesTagFilters();
+    loadNotes({ reset: true });
+  });
+  document.getElementById("noteSchemaField")?.addEventListener("change", renderNoteSchemaManager);
+  document.getElementById("btnAddNoteSchemaOption")?.addEventListener("click", () => {
+    const rows = document.getElementById("noteSchemaOptionRows");
+    if (!rows) return;
+    const row = document.createElement("div");
+    row.className = "note-schema-option-row";
+    row.innerHTML = `<input type="text" maxlength="80" placeholder="نام گزینه" aria-label="نام گزینه"><select aria-label="رنگ گزینه">${notionOptionColors.map((color) => `<option value="${color}">${color}</option>`).join("")}</select><button type="button" class="btn-icon" data-remove-schema-option aria-label="حذف گزینه"><i data-lucide="trash-2"></i></button>`;
+    rows.appendChild(row);
+    row.querySelector("input")?.focus();
+    refreshIconography();
+  });
+  document.getElementById("noteSchemaOptionRows")?.addEventListener("click", (event) => event.target.closest("[data-remove-schema-option]")?.closest(".note-schema-option-row")?.remove());
+  document.getElementById("btnSaveNoteSchemaOptions")?.addEventListener("click", saveNoteSchemaOptions);
   ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter", "notesSort", "notesPageSize", "notesArchivedFilter"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", () => loadNotes({ reset: true }));
   });
@@ -7912,11 +7990,26 @@
       renderNotesList();
     });
   });
+  const notesCardTitleSize = document.getElementById("notesCardTitleSize");
+  const savedTitleSize = Number(localStorage.getItem("notionyar_notes_card_title_size") || 15);
+  if (notesCardTitleSize) {
+    notesCardTitleSize.value = String(savedTitleSize);
+    document.getElementById("tab-notes")?.style.setProperty("--notes-card-title-size", `${savedTitleSize}px`);
+    const output = document.getElementById("notesCardTitleSizeValue");
+    if (output) output.textContent = toPersianDigits(savedTitleSize);
+    notesCardTitleSize.addEventListener("input", () => {
+      localStorage.setItem("notionyar_notes_card_title_size", notesCardTitleSize.value);
+      document.getElementById("tab-notes")?.style.setProperty("--notes-card-title-size", `${notesCardTitleSize.value}px`);
+      if (output) output.textContent = toPersianDigits(notesCardTitleSize.value);
+    });
+  }
   document.getElementById("btnClearNotesFilters")?.addEventListener("click", () => {
     ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
     document.getElementById("notesSort").value = "edited_desc";
     document.getElementById("notesArchivedFilter").checked = false;
     notesSelectedTagId = "";
+    notesFilterTagIds.clear();
+    renderNotesTagFilters();
     loadNotes({ reset: true });
   });
 

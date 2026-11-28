@@ -168,6 +168,37 @@ def get_notes_schema() -> Dict[str, Any]:
     }
 
 
+def update_note_options(field: str, options: List[Dict[str, str]]) -> Dict[str, Any]:
+    """Update select/status options on the actual Notion notes data source."""
+    mapping = {
+        "statuses": ("Status", "status"),
+        "types": ("Type", "multi_select"),
+        "authors": ("Author", "multi_select"),
+    }
+    if field not in mapping:
+        raise ValueError("Unsupported notes option field")
+    property_name, property_type = mapping[field]
+    allowed_colors = {"default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"}
+    normalized: List[Dict[str, str]] = []
+    seen: set[str] = set()
+    for item in options:
+        name = str(item.get("name") or "").strip()
+        key = name.casefold()
+        if not name or key in seen:
+            continue
+        seen.add(key)
+        color = str(item.get("color") or "default")
+        normalized.append({"name": name[:100], "color": color if color in allowed_colors else "default"})
+    if not normalized:
+        raise ValueError("At least one option is required")
+    notion.data_sources.update(
+        data_source_id=_schema()["source_id"],
+        properties={property_name: {property_type: {"options": normalized}}},
+    )
+    _schema_cache.update(value=None, expires=0.0)
+    return get_notes_schema()
+
+
 def _serialize_note(page: Dict[str, Any], tag_names: Dict[str, str]) -> Dict[str, Any]:
     props = page.get("properties", {})
     tag_ids = _relation_ids(props.get("Tag", {}))
@@ -204,6 +235,7 @@ def query_notes(
     note_types: Optional[List[str]] = None,
     authors: Optional[List[str]] = None,
     tag_id: Optional[str] = None,
+    tag_ids: Optional[List[str]] = None,
     favorite: Optional[bool] = None,
     archived: bool = False,
     sort: str = "edited_desc",
@@ -225,9 +257,12 @@ def query_notes(
                     for value in values
                 ]
             })
+    selected_tag_ids = {value for value in (tag_ids or []) if value}
     if tag_id:
+        selected_tag_ids.add(tag_id)
+    if selected_tag_ids:
         tag_data = _tag_data()
-        descendants = {tag_id}
+        descendants = set(selected_tag_ids)
         changed = True
         while changed:
             changed = False

@@ -8482,6 +8482,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 }
 #spiritual-sub-report > .card:fullscreen .spiritual-report-options,
 #spiritual-sub-report > .card.spiritual-report-fullscreen .spiritual-report-options { background: var(--card-bg); }
+#spiritual-sub-report > .card.spiritual-report-fullscreen:not(:fullscreen) { position: fixed; inset: 0; z-index: 9998; }
 
 @media (max-width: 600px) {
   /* General reports: keep the date description useful without letting it dominate. */
@@ -8707,6 +8708,112 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .notes-list[data-layout="compact"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .spiritual-date-selector-row > button,
   #spiritual-sub-report .report-period-selector > button { font-size: calc(8px * var(--ui-font-scale)) !important; }
+}
+
+/* Notes and spiritual UI refinements */
+.notes-search-row { align-items: center; }
+.notes-search-toggle { flex: 0 0 42px; width: 42px; height: 42px; }
+.notes-search-field { display: none; flex: 1 1 280px; }
+.notes-search-row.search-open .notes-search-field { display: flex; animation: notes-search-in 160ms ease-out; }
+.notes-search-row.search-open .notes-search-toggle { color: var(--section-accent); border-color: var(--section-accent); background: var(--section-soft); }
+@keyframes notes-search-in { from { opacity: 0; transform: scaleX(.82); } to { opacity: 1; transform: scaleX(1); } }
+
+.notes-tag-filter,
+.notes-schema-manager { border: 1px solid var(--card-border); border-radius: var(--control-radius); background: var(--subtle-surface); }
+.notes-tag-filter > summary,
+.notes-schema-manager > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 11px; cursor: pointer; list-style: none; }
+.notes-tag-filter > summary small { margin-inline-start: auto; color: var(--hint-color); }
+.notes-tag-filter-choices { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 11px 11px; }
+.note-filter-chip { cursor: pointer; }
+.note-filter-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.note-filter-chip span { display: inline-flex; min-height: 34px; align-items: center; padding: 5px 11px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); color: var(--text-color); }
+.note-filter-chip input:checked + span { border-color: var(--section-accent); background: var(--section-soft); color: var(--section-accent); font-weight: 800; }
+.notes-card-title-size { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: 10px; padding: 8px; border-top: 1px solid var(--card-border); }
+.notes-card-title-size input { width: 100%; accent-color: var(--section-accent); }
+.notes-schema-manager-body { display: grid; gap: 9px; padding: 0 11px 11px; }
+.notes-schema-manager-body > label { display: grid; gap: 5px; font-size: 11px; color: var(--hint-color); }
+.notes-schema-manager select,
+.notes-schema-manager input { min-width: 0; background: var(--card-bg); color: var(--text-color); border-color: var(--card-border); }
+.note-schema-option-rows { display: grid; gap: 6px; }
+.note-schema-option-row { display: grid; grid-template-columns: minmax(0,1fr) 105px 38px; gap: 6px; align-items: center; }
+.note-schema-option-row .btn-icon { width: 38px; height: 38px; color: #d94f70; }
+.note-schema-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+
+.note-item-title { font-size: calc(var(--notes-card-title-size, 15px) * var(--ui-font-scale)); }
+.note-item-title-row { position: relative; width: 100%; align-items: center; }
+.note-item-flags { display: inline-flex; gap: 4px; margin-inline-start: auto; flex: 0 0 auto; }
+.note-item-flags .lucide { width: 15px; height: 15px; }
+.note-list-item { border-inline-start: 3px solid color-mix(in srgb, var(--section-accent) 62%, transparent); }
+
+.note-editor-dialog { margin: auto; inset: 0; }
+.note-editor-dialog.note-reader-fullscreen { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; z-index: 9999; }
+.note-editor-shell,
+.note-editor-body { background: var(--md-editor-background, var(--card-bg)); color: var(--md-text, var(--text-color)); }
+.note-editor-header,
+.note-reader-toolbar { background: var(--md-secondary-background, var(--card-bg)); border-color: var(--md-border, var(--card-border)); }
+.note-editor-header-actions > button,
+.note-reader-actions > button,
+.note-reader-actions > details > summary { width: 42px; min-width: 42px; height: 42px; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.note-mode-switch button { min-height: 42px; }
+.note-mode-switch .lucide { width: 18px; height: 18px; }
+.note-editor-dialog[data-note-mode="edit"] .md-preview-pane { display: none !important; }
+.note-editor-dialog[data-note-mode="edit"] .md-workspace,
+.note-editor-dialog[data-note-mode="read"] .md-workspace { grid-template-columns: minmax(0,1fr) !important; }
+.note-editor-dialog[data-note-mode="read"] .md-write-pane { display: none !important; }
+.note-reader-settings-panel { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%,-50%); width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); overflow-y: auto; z-index: 10020; }
+.note-topic-dialog { margin: auto; inset: 0; }
+.note-topic-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.md-toolbar select,
+.markdown-admin-settings select { color-scheme: light dark; background: var(--md-secondary-background, var(--card-bg)); color: var(--md-text, var(--text-color)); border-color: var(--md-border, var(--card-border)); }
+.md-toolbar select option,
+.markdown-admin-settings select option { background: var(--md-editor-background, var(--card-bg)); color: var(--md-text, var(--text-color)); }
+.md-color-tool { position: relative; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--md-border, var(--card-border)); border-radius: 6px; overflow: hidden; cursor: pointer; }
+.md-color-tool span { font-weight: 900; pointer-events: none; }
+.md-color-tool input { position: absolute; inset: auto 3px 2px; width: calc(100% - 6px); height: 5px; padding: 0; border: 0; opacity: 1; cursor: pointer; }
+.markdown-admin-settings { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: stretch; }
+.markdown-admin-settings > label { min-width: 0; }
+
+.spiritual-date-selector-row { gap: 0 !important; overflow: hidden; }
+.spiritual-date-selector-row > button { margin: 0 !important; border-radius: 0 !important; }
+.spiritual-date-selector-row > button + button { border-inline-start-width: 0; }
+
+@media (max-width: 600px) {
+  .notes-search-row:not(.search-open) .notes-layout-control { margin-inline-start: auto; }
+  .notes-search-row.search-open { flex-wrap: wrap; }
+  .notes-search-row.search-open .notes-search-field { order: 3; flex-basis: 100%; min-height: 44px; }
+  .note-reader-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+  .note-mode-switch { flex: 1 0 auto; }
+  .note-reader-actions { flex: 0 0 auto; }
+  .note-block-tools { display: none; opacity: 1; }
+  .note-block-wrap:focus-within > .note-block-tools,
+  .note-toggle-block:focus-within > summary > .note-block-tools { display: inline-flex; }
+  .note-reader-settings-panel { top: 50% !important; left: 50% !important; right: auto !important; inset-inline: auto !important; width: min(420px, calc(100vw - 16px)) !important; transform: translate(-50%,-50%); grid-template-columns: 1fr 1fr; }
+  .markdown-admin-settings { grid-template-columns: minmax(0,1fr); }
+  .admin-section-tabs,
+  .appearance-section-tabs { display: grid !important; grid-template-columns: repeat(4,minmax(0,1fr)) !important; width: 100%; overflow: visible; }
+  .admin-section-tabs .seg-btn,
+  .appearance-section-tabs .seg-btn { min-width: 0; width: 100%; padding: 6px 3px; white-space: normal; }
+  .spiritual-date-selector-row { grid-template-columns: repeat(4,minmax(0,1fr)) !important; }
+  .spiritual-actions-row { grid-template-columns: repeat(3,minmax(0,1fr)) !important; gap: 5px; }
+  .spiritual-actions-row button { min-height: 42px; padding: 6px 3px; font-size: calc(9px * var(--ui-font-scale)); }
+  .prayer-toggles-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .btn-prayer-state { min-width: 0; padding-inline: 2px; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-scroll { max-width: 100%; overflow: hidden; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-row { width: 100%; min-width: 0; grid-template-columns: minmax(82px,1.45fr) repeat(var(--prayer-count,5),minmax(36px,.7fr)) !important; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-row > span { min-width: 0; min-height: 42px; padding: 4px 2px; font-size: calc(8px * var(--report-font-scale)); overflow: hidden; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-date { position: static; min-width: 0; padding-inline: 5px; box-shadow: none; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status { gap: 2px; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status em { display: none; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-total { display: none !important; }
+  .spiritual-prayer-timeline.view-cards .spiritual-matrix-row:not(.spiritual-matrix-head) { gap: 5px; padding: 7px; }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-scroll { overflow-x: auto; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-row { min-width: 680px; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-status em { display: inline; }
+  .spiritual-prayer-timeline.view-table .spiritual-matrix-total { display: flex !important; }
 }
 
 @media (orientation: landscape) and (max-height: 600px) {

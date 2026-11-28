@@ -19,8 +19,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.29.0">
-  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.0.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.30.0">
+  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.1.0">
 </head>
 
 <body class="auth-pending">
@@ -706,7 +706,6 @@
                 <button type="button" class="seg-btn" data-sp-report-display="table"><i data-lucide="table-2"></i><span>جدول</span></button>
               </div>
               <div class="spiritual-report-screen-actions" aria-label="نمایش گزارش">
-                <button type="button" class="btn-icon" id="btnSpiritualLandscape" title="نمای افقی" aria-label="نمای افقی"><i data-lucide="screen-share"></i></button>
                 <button type="button" class="btn-icon" id="btnSpiritualReportFullscreen" title="تمام‌صفحه" aria-label="تمام‌صفحه"><i data-lucide="maximize-2"></i></button>
               </div>
               <div class="page-size-control report-page-size-dropdown" id="spiritualPageSizeDropdown">
@@ -804,7 +803,8 @@
           <button type="button" class="seg-btn" data-notes-view="favorites"><i data-lucide="star"></i><span>برگزیده‌ها</span></button>
         </nav>
 
-        <div class="notes-search-row">
+        <div class="notes-search-row" id="notesSearchRow">
+          <button type="button" class="btn-icon notes-search-toggle" id="btnToggleNotesSearch" aria-label="جست‌وجو در عنوان یادداشت‌ها" title="جست‌وجو"><i data-lucide="search"></i></button>
           <label class="notes-search-field" for="notesSearch">
             <i data-lucide="search"></i>
             <input id="notesSearch" type="search" placeholder="جست‌وجو در عنوان یادداشت‌ها..." autocomplete="off">
@@ -838,6 +838,10 @@
               </select></label>
               <label class="notes-checkbox-filter"><input type="checkbox" id="notesArchivedFilter"><span>نمایش آرشیوشده‌ها</span></label>
             </div>
+            <details class="notes-tag-filter">
+              <summary><i data-lucide="tags"></i><span>موضوع‌ها</span><small id="notesTagFilterSummary">همه موضوع‌ها</small><i data-lucide="chevron-down"></i></summary>
+              <div class="notes-tag-filter-choices" id="notesTagFilterChoices"></div>
+            </details>
             <details class="notes-card-settings">
               <summary><i data-lucide="layout-list"></i><span>اطلاعات روی کارت یادداشت</span><i data-lucide="chevron-down"></i></summary>
               <div class="notes-card-options">
@@ -848,6 +852,15 @@
                 <label><input type="checkbox" value="date" checked><span>تاریخ</span></label>
                 <label><input type="checkbox" value="flags" checked><span>نشان‌ها</span></label>
               </div>
+              <label class="notes-card-title-size"><span>اندازه عنوان کارت</span><input type="range" id="notesCardTitleSize" min="12" max="21" value="15"><output id="notesCardTitleSizeValue">۱۵</output></label>
+            </details>
+            <details class="notes-schema-manager">
+              <summary><i data-lucide="list-plus"></i><span>ویرایش گزینه‌های دیتابیس</span><i data-lucide="chevron-down"></i></summary>
+              <div class="notes-schema-manager-body">
+                <label>دسته گزینه<select id="noteSchemaField"><option value="statuses">وضعیت‌ها</option><option value="types">انواع یادداشت</option><option value="authors">نویسنده‌ها و منابع</option></select></label>
+                <div id="noteSchemaOptionRows" class="note-schema-option-rows"></div>
+                <div class="note-schema-actions"><button type="button" class="btn-step" id="btnAddNoteSchemaOption"><i data-lucide="plus"></i><span>افزودن</span></button><button type="button" class="btn-primary" id="btnSaveNoteSchemaOptions"><i data-lucide="database"></i><span>ذخیره در دیتابیس</span></button></div>
+              </div>
             </details>
             <button type="button" class="btn-step" id="btnClearNotesFilters"><i data-lucide="filter-x"></i><span>پاک‌کردن فیلترها</span></button>
           </div>
@@ -856,7 +869,7 @@
         <div class="notes-workspace">
           <section class="notes-tag-browser" id="notesTagSidebar" aria-label="موضوعات و تگ‌ها" hidden>
             <div class="notes-sidebar-heading">
-              <div><strong>مرور موضوعات</strong><small>موضوع را انتخاب کن تا یادداشت‌های مرتبط پایین نمایش داده شوند.</small></div>
+              <div><strong>فهرست موضوعات</strong><small>موضوع را انتخاب کن تا یادداشت‌های مرتبط پایین نمایش داده شوند.</small></div>
               <button type="button" class="btn-icon" id="btnCloseTagTree" aria-label="بستن موضوعات"><i data-lucide="x"></i></button>
             </div>
             <button type="button" class="notes-tag-all active" data-note-tag=""><i data-lucide="layers-3"></i><span>همه موضوعات</span></button>
@@ -1210,7 +1223,7 @@
             </section>
 
             <section class="appearance-setting-group appearance-setting-panel" id="appearance-markdown" aria-labelledby="markdownSettingsTitle" hidden>
-              <div class="setting-group-heading"><div><strong id="markdownSettingsTitle">پیش‌فرض‌های ویرایشگر Markdown</strong><span>این تنظیمات برای هر حساب جداگانه روی همین دستگاه ذخیره می‌شوند.</span></div></div>
+              <div class="setting-group-heading"><div><strong id="markdownSettingsTitle">پیش‌فرض‌های ویرایشگر Markdown</strong></div></div>
               <div class="markdown-admin-settings">
                 <label>تم پیش‌فرض<select id="adminMarkdownTheme"></select></label>
                 <label>فونت مطالعه<select id="adminMarkdownFont"></select></label>
@@ -1437,7 +1450,6 @@
                 <label class="note-reader-compact"><input id="noteReaderCompact" type="checkbox"><span>حاشیه‌های حداقلی</span></label>
               </div>
             </details>
-            <button type="button" class="btn-icon" id="btnNoteOrientation" aria-label="چرخش صفحه" title="چرخش افقی یا عمودی"><i data-lucide="screen-share"></i></button>
             <button type="button" class="btn-icon" id="btnNoteMinimal" aria-label="مطالعه بدون حواس‌پرتی" title="مطالعه بدون حواس‌پرتی"><i data-lucide="minimize-2"></i></button>
             <button type="button" class="btn-icon" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i></button>
           </div>
@@ -1489,13 +1501,13 @@
 
     <dialog class="note-topic-dialog" id="noteTopicDialog">
       <form method="dialog" class="note-topic-form" id="noteTopicForm">
-        <header><strong>ویرایش موضوع</strong><button type="button" class="btn-icon" id="btnCloseTopicEditor" aria-label="بستن"><i data-lucide="x"></i></button></header>
+        <header><strong>ویرایش موضوع</strong></header>
         <input type="hidden" id="noteTopicId">
         <label>عنوان<input type="text" id="noteTopicName" required></label>
         <label>توضیحات<textarea id="noteTopicDescription" rows="4"></textarea></label>
         <label>موضوع والد<select id="noteTopicParent"></select></label>
         <div class="note-topic-flags"><label><input type="checkbox" id="noteTopicFavorite"> برگزیده</label><label><input type="checkbox" id="noteTopicPrivate"> خصوصی</label><label><input type="checkbox" id="noteTopicArchived"> آرشیو</label></div>
-        <button type="button" class="btn-primary" id="btnSaveTopic"><i data-lucide="save"></i><span>ذخیره موضوع</span></button>
+        <div class="note-topic-actions"><button type="button" class="btn-step" id="btnCancelTopic"><span>انصراف</span></button><button type="button" class="btn-primary" id="btnSaveTopic"><i data-lucide="save"></i><span>ذخیره موضوع</span></button></div>
       </form>
     </dialog>
 
@@ -1770,9 +1782,9 @@
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/common.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/markdown-editor.js?v=1.0.0"></script>
-  <script src="/static/app.js?v=6.29.0"></script>
+  <script src="/static/markdown-editor.js?v=1.1.0"></script>
+  <script src="/static/app.js?v=6.30.0"></script>
 </body>
 </html>

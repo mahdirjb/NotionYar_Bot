@@ -95,6 +95,7 @@ from app.services.notes_service import (
     get_notes_schema,
     query_notes,
     update_note_tag,
+    update_note_options,
     update_note,
 )
 
@@ -586,6 +587,16 @@ class NoteTagUpdateRequest(BaseModel):
     archived: Optional[bool] = None
 
 
+class NoteSchemaOption(BaseModel):
+    name: str
+    color: str = "default"
+
+
+class NoteSchemaOptionsUpdateRequest(BaseModel):
+    field: str
+    options: List[NoteSchemaOption]
+
+
 
 # ==========================================
 # 🚀 COMMON & PROFILE ENDPOINTS
@@ -728,12 +739,27 @@ async def notes_schema(user: Dict[str, Any] = Depends(get_current_user)):
         raise HTTPException(status_code=502, detail="ساختار دیتابیس یادداشت‌ها دریافت نشد.") from error
 
 
+@app.put("/api/notes/schema/options")
+async def notes_schema_options(
+    payload: NoteSchemaOptionsUpdateRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    try:
+        return await asyncio.to_thread(update_note_options, payload.field, [item.model_dump() for item in payload.options])
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("Could not update notes schema options")
+        raise HTTPException(status_code=502, detail="ویرایش گزینه‌های دیتابیس ممکن نشد.") from error
+
+
 @app.get("/api/notes")
 async def notes_list(
     search: str = "",
     status_filter: List[str] = Query(default=[]),
     type_filter: List[str] = Query(default=[]),
     author_filter: List[str] = Query(default=[]),
+    tag_filter: List[str] = Query(default=[]),
     tag_id: Optional[str] = None,
     favorite: Optional[bool] = None,
     archived: bool = False,
@@ -745,16 +771,17 @@ async def notes_list(
     try:
         return await asyncio.to_thread(
             query_notes,
-            search,
-            status_filter,
-            type_filter,
-            author_filter,
-            tag_id,
-            favorite,
-            archived,
-            sort,
-            page_size,
-            cursor,
+            search=search,
+            statuses=status_filter,
+            note_types=type_filter,
+            authors=author_filter,
+            tag_id=tag_id,
+            tag_ids=tag_filter,
+            favorite=favorite,
+            archived=archived,
+            sort=sort,
+            page_size=page_size,
+            cursor=cursor,
         )
     except Exception as error:
         logger.exception("Could not query notes")
