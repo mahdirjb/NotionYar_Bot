@@ -7392,7 +7392,7 @@
   }
 
   function noteReaderSettings() {
-    const defaults = { theme: "night", font: "vazirmatn", fontSize: 18, lineHeight: 2, width: 980, align: "right", direction: "rtl", wrap: true, fullWidth: false, compact: false };
+    const defaults = { theme: "midnight", font: "vazirmatn", fontSize: 18, lineHeight: 2, width: 980, align: "right", direction: "rtl", wrap: true, fullWidth: false, compact: false };
     try {
       return { ...defaults, ...JSON.parse(localStorage.getItem("notionyar_note_reader_settings") || "{}") };
     } catch (_) {
@@ -7403,7 +7403,9 @@
   function applyNoteReaderSettings(next = noteReaderSettings(), persist = false) {
     const dialog = document.getElementById("noteEditorDialog");
     if (!dialog) return;
-    const settings = { ...noteReaderSettings(), ...next };
+    const themeAliases = { night: "midnight", charcoal: "slate", clear: "paper" };
+    const merged = { ...noteReaderSettings(), ...next };
+    const settings = { ...merged, theme: themeAliases[merged.theme] || merged.theme };
     dialog.dataset.readerTheme = settings.theme;
     dialog.dataset.readerAlign = settings.align;
     dialog.dataset.readerDirection = settings.direction;
@@ -7440,7 +7442,7 @@
     const directionButton = document.getElementById("btnNoteDirection");
     if (directionButton) directionButton.querySelector("span").textContent = settings.direction === "ltr" ? "از چپ" : "از راست";
     if (persist) localStorage.setItem("notionyar_note_reader_settings", JSON.stringify(settings));
-    const markdownTheme = ({ paper: "dawn", clear: "paper", night: "midnight", charcoal: "slate" })[settings.theme] || "paper";
+    const markdownTheme = settings.theme;
     const markdownSettings = window.MarkdownEditor?.settings?.() || {};
     const markdownNext = { theme: markdownTheme, font: settings.font, fontSize: settings.fontSize, lineHeight: settings.lineHeight, direction: settings.direction, align: settings.align, wrap: settings.wrap, fullWidth: settings.fullWidth };
     if (Object.entries(markdownNext).some(([key, value]) => markdownSettings[key] !== value)) window.MarkdownEditor?.saveSettings(markdownNext);
@@ -7852,6 +7854,18 @@
   document.querySelectorAll("[data-note-mode]").forEach((button) => button.addEventListener("click", () => setNoteEditorMode(button.dataset.noteMode)));
   document.getElementById("btnNoteToggleAll")?.addEventListener("click", toggleAllNoteSections);
   document.getElementById("btnNoteFullscreen")?.addEventListener("click", toggleNoteFullscreen);
+  document.getElementById("btnToggleNoteToolbar")?.addEventListener("click", () => {
+    const dialog = document.getElementById("noteEditorDialog");
+    if (!dialog) return;
+    const hidden = dialog.classList.toggle("note-reader-toolbar-hidden");
+    const button = document.getElementById("btnToggleNoteToolbar");
+    button?.setAttribute("aria-expanded", String(!hidden));
+    if (button) {
+      button.title = hidden ? "نمایش نوار ابزار" : "مخفی کردن نوار ابزار";
+      button.setAttribute("aria-label", button.title);
+    }
+    if (hidden) document.getElementById("noteReaderSettings")?.removeAttribute("open");
+  });
   document.getElementById("btnNoteMinimal")?.addEventListener("click", () => {
     const dialog = document.getElementById("noteEditorDialog");
     dialog?.classList.toggle("note-reader-minimal");
@@ -7867,7 +7881,7 @@
   document.getElementById("btnExitNoteMinimal")?.addEventListener("click", () => document.getElementById("btnNoteMinimal")?.click());
   document.querySelectorAll("[data-note-theme]").forEach((button) => button.addEventListener("click", () => {
     applyNoteReaderSettings({ theme: button.dataset.noteTheme }, true);
-    const markdownTheme = ({ paper: "dawn", clear: "paper", night: "midnight", charcoal: "slate" })[button.dataset.noteTheme] || "paper";
+    const markdownTheme = ({ night: "midnight", charcoal: "slate", clear: "paper" })[button.dataset.noteTheme] || button.dataset.noteTheme;
     window.MarkdownEditor?.saveSettings({ theme: markdownTheme });
   }));
   document.querySelectorAll("[data-note-reader-align]").forEach((button) => button.addEventListener("click", () => {
@@ -7887,7 +7901,7 @@
   document.getElementById("btnNoteDirection")?.addEventListener("click", () => applyNoteReaderSettings({ direction: noteReaderSettings().direction === "rtl" ? "ltr" : "rtl" }, true));
   document.getElementById("btnNoteWrap")?.addEventListener("click", () => applyNoteReaderSettings({ wrap: noteReaderSettings().wrap === false }, true));
   document.getElementById("btnNoteFullWidth")?.addEventListener("click", () => applyNoteReaderSettings({ fullWidth: !noteReaderSettings().fullWidth }, true));
-  document.getElementById("btnNoteQuickTheme")?.addEventListener("click", () => applyNoteReaderSettings({ theme: ["night", "charcoal"].includes(noteReaderSettings().theme) ? "clear" : "night" }, true));
+  document.getElementById("btnNoteQuickTheme")?.addEventListener("click", () => applyNoteReaderSettings({ theme: ["midnight", "aurora", "obsidian", "cyberpunk", "slate", "evergreen", "rosepine", "solarized", "night", "charcoal"].includes(noteReaderSettings().theme) ? "paper" : "midnight" }, true));
   [["noteReaderFontSize", "fontSize"], ["noteReaderLineHeight", "lineHeight"], ["noteReaderWidth", "width"]].forEach(([id, key]) => {
     document.getElementById(id)?.addEventListener("input", (event) => {
       applyNoteReaderSettings({ [key]: Number(event.target.value) }, true);
