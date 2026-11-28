@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.26.0
+// NotionYar Telegram Mini App v6.27.0
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -12,10 +12,16 @@
   const OFFLINE_CACHE_STORE = "api-responses";
   const FREQUENT_API_CACHE_KEY = "notionyar_frequent_api_cache_v1";
   const FREQUENT_API_CACHE_LIMIT = 80;
+  const LAST_CACHE_WRITE_KEY = "notionyar_last_cache_write";
+  const LAST_DATA_SYNC_KEY = "notionyar_last_data_sync";
+  const LAST_MAIN_TAB_KEY = "notionyar_last_main_tab";
+  const OFFLINE_CACHE_MAX_ENTRIES = 320;
+  const OFFLINE_CACHE_MAX_AGE = 45 * 24 * 60 * 60 * 1000;
   let offlineMutationQueued = false;
   let pendingQueueCount = 0;
   let originReachable = navigator.onLine;
   let offlinePrimeStarted = false;
+  let offlinePrimeTimer = null;
   let networkRefreshUntil = 0;
   let currentReportPeriod = "7d";
   let currentReportData = null;
@@ -254,6 +260,7 @@
         transaction.onerror = () => reject(transaction.error);
       });
       db.close();
+      localStorage.setItem(LAST_CACHE_WRITE_KEY, String(Date.now()));
     } catch (error) {
       console.warn("Could not cache API response for offline use", error);
     }
@@ -370,6 +377,7 @@
     const remaining = await getOfflineQueueCount();
     updateSyncStatus({ online: true, count: remaining });
     if (synced) {
+      localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
       showToast(`${synced} مورد آفلاین با موفقیت همگام شد`, "success");
       initApp();
     }
@@ -435,6 +443,50 @@
     } catch (_) {}
   }
 
+  function offlineCacheCategory(urlValue) {
+    const path = new URL(urlValue, window.location.origin).pathname;
+    if (path.startsWith("/api/notes")) return "notes";
+    if (path.includes("/day") || path.includes("/history")) return "daily";
+    if (path.includes("/report") || path.includes("/analytics") || path.includes("/insights")) return "reports";
+    if (path.includes("/options") || path.includes("/schema")) return "settings";
+    return "other";
+  }
+
+  function formatStorageSize(bytes) {
+    const value = Number(bytes || 0);
+    if (value < 1024) return `${toPersianDigits(value)} بایت`;
+    if (value < 1024 * 1024) return `${toPersianDigits((value / 1024).toFixed(1))} کیلوبایت`;
+    return `${toPersianDigits((value / (1024 * 1024)).toFixed(1))} مگابایت`;
+  }
+
+  async function pruneOfflineApiCache({ maxAge = OFFLINE_CACHE_MAX_AGE, maxEntries = OFFLINE_CACHE_MAX_ENTRIES } = {}) {
+    try {
+      const db = await openOfflineCacheDb();
+      const items = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(OFFLINE_CACHE_STORE, "readonly");
+        const request = transaction.objectStore(OFFLINE_CACHE_STORE).getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+      const cutoff = Date.now() - maxAge;
+      const sorted = items.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      const urlsToDelete = sorted.filter((item, index) => Number(item.updatedAt || 0) < cutoff || index >= maxEntries).map((item) => item.url);
+      if (urlsToDelete.length) {
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction(OFFLINE_CACHE_STORE, "readwrite");
+          const store = transaction.objectStore(OFFLINE_CACHE_STORE);
+          urlsToDelete.forEach((url) => store.delete(url));
+          transaction.oncomplete = resolve;
+          transaction.onerror = () => reject(transaction.error);
+        });
+      }
+      db.close();
+      return urlsToDelete.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   function frequentApiPrimeUrls(limit = 14) {
     const now = Date.now();
     return readFrequentApiCache()
@@ -462,12 +514,20 @@
         request.onerror = () => reject(request.error);
       });
       db.close();
+      const categories = items.reduce((result, item) => {
+        const category = offlineCacheCategory(item.url);
+        result[category] = Number(result[category] || 0) + 1;
+        return result;
+      }, {});
       return {
         count: items.length,
+        bytes: items.reduce((total, item) => total + String(item.body || "").length, 0),
+        categories,
         updatedAt: items.reduce((latest, item) => Math.max(latest, Number(item.updatedAt || 0)), 0),
+        oldestAt: items.reduce((oldest, item) => Math.min(oldest, Number(item.updatedAt || Date.now())), Date.now()),
       };
     } catch (_) {
-      return { count: 0, updatedAt: 0 };
+      return { count: 0, bytes: 0, categories: {}, updatedAt: 0, oldestAt: 0 };
     }
   }
 
@@ -512,14 +572,18 @@
   window.fetch = async (...args) => {
     const request = new Request(args[0], args[1]);
     const cacheEligible = isOfflineCacheEligibleRequest(request);
+    const isPrimeRequest = request.headers.get("X-NotionYar-Prime") === "1";
     if (cacheEligible) trackFrequentApiRequest(request);
     const isSessionCheck = new URL(request.url).pathname === "/api/me";
-    const forceNetwork = cacheEligible && navigator.onLine && (Date.now() < networkRefreshUntil || isSessionCheck);
+    const forceNetwork = cacheEligible && navigator.onLine && !isPrimeRequest && (Date.now() < networkRefreshUntil || isSessionCheck);
     if (cacheEligible && !forceNetwork) {
       const cached = await getOfflineApiResponse(request.url);
       if (cached) {
         if (navigator.onLine && originReachable) {
-          if (!isOfflineCachedResponseFresh(cached, request.url)) revalidateOfflineApiRequest(request);
+          if (!isOfflineCachedResponseFresh(cached, request.url)) {
+            if (isPrimeRequest) await revalidateOfflineApiRequest(request);
+            else revalidateOfflineApiRequest(request);
+          }
         } else {
           updateSyncStatus({ online: false });
         }
@@ -541,6 +605,7 @@
         await cacheOfflineApiResponse(request, response);
       }
       if (response.ok && isOfflineEligibleRequest(request) && !queued) {
+        localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
         networkRefreshUntil = Date.now() + 10000;
         invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
       }
@@ -605,6 +670,12 @@
     else if (syncing) text.textContent = "در حال همگام‌سازی";
     else if (count > 0) text.textContent = `${count} مورد در صف`;
     else text.textContent = "همگام";
+
+    const lastSync = Number(localStorage.getItem(LAST_DATA_SYNC_KEY) || localStorage.getItem(LAST_CACHE_WRITE_KEY) || 0);
+    const lastSyncLabel = lastSync
+      ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }).format(new Date(lastSync))
+      : "هنوز ثبت نشده";
+    status.title = `${online ? "اتصال برقرار" : "حالت آفلاین"}؛ آخرین همگام‌سازی ${lastSyncLabel}`;
   }
 
   function postToServiceWorker(message) {
@@ -634,6 +705,7 @@
       } else if (data.type === "SYNC_STARTED") {
         updateSyncStatus({ online: true, count: Number(data.count || pendingQueueCount), syncing: true });
       } else if (data.type === "SYNC_COMPLETE") {
+        localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
         updateSyncStatus({ online: true, count: pendingQueueCount });
         showToast(`${data.count} مورد آفلاین با موفقیت همگام شد`, "success");
         networkRefreshUntil = Date.now() + 15000;
@@ -654,44 +726,69 @@
     });
   }
 
-  function scheduleOfflineDataPrime() {
-    if (offlinePrimeStarted || !navigator.onLine) return;
+  function offlinePrimeUrls() {
+    const recentDayUrls = [0, 1, 2].flatMap((offset) => {
+      const date = getDateFromOffset(offset);
+      return [`/api/habits/day?date_iso=${date}`, `/api/spiritual/day?date_iso=${date}`];
+    });
+    const coreUrls = [
+      "/api/life-tracker/options",
+      "/api/life-tracker/history",
+      "/api/life-tracker/insights",
+      "/api/habits/analytics?period=30d",
+      "/api/spiritual/quran/history",
+      "/api/spiritual/report?period=7d",
+      "/api/spiritual/report?period=month",
+      "/api/spiritual/report?period=30d",
+      "/api/reports/dashboard?period=30d",
+      "/api/reports/dashboard?period=90d",
+      "/api/notes/schema",
+      "/api/notes?page_size=100&archived=false&sort=edited_desc",
+    ];
+    const adaptiveLimit = navigator.connection?.saveData ? 5 : 14;
+    return [...new Set([...recentDayUrls, ...coreUrls, ...frequentApiPrimeUrls(adaptiveLimit)])];
+  }
+
+  async function primeOfflineData({ force = false, onProgress = null } = {}) {
+    if (!navigator.onLine || (!force && offlinePrimeStarted)) return { completed: 0, total: 0 };
     offlinePrimeStarted = true;
-    window.setTimeout(async () => {
-      const recentDayUrls = [0, 1, 2].flatMap((offset) => {
-        const date = getDateFromOffset(offset);
-        return [`/api/habits/day?date_iso=${date}`, `/api/spiritual/day?date_iso=${date}`];
-      });
-      const coreUrls = [
-        "/api/life-tracker/history",
-        "/api/life-tracker/insights",
-        "/api/habits/analytics?period=30d",
-        "/api/spiritual/quran/history",
-        "/api/spiritual/report?period=7d",
-        "/api/spiritual/report?period=month",
-        "/api/spiritual/report?period=30d",
-        "/api/reports/dashboard?period=30d",
-        "/api/reports/dashboard?period=90d",
-        "/api/notes/schema",
-        "/api/notes?page_size=100&archived=false&sort=edited_desc",
-      ];
-      const adaptiveLimit = navigator.connection?.saveData ? 5 : 14;
-      const urls = [...new Set([...recentDayUrls, ...coreUrls, ...frequentApiPrimeUrls(adaptiveLimit)])];
-      const primeHeaders = { ...getHeaders(), "X-NotionYar-Prime": "1" };
-      for (const url of urls) {
+    const urls = offlinePrimeUrls();
+    const primeHeaders = { ...getHeaders(), "X-NotionYar-Prime": "1" };
+    let cursor = 0;
+    let completed = 0;
+    const worker = async () => {
+      while (cursor < urls.length && navigator.onLine) {
+        const url = urls[cursor];
+        cursor += 1;
         try {
-          await fetch(url, { headers: primeHeaders });
+          const response = await fetch(url, { headers: primeHeaders });
+          if (response.ok) completed += 1;
         } catch (_) {
           originReachable = false;
           break;
+        } finally {
+          onProgress?.(completed, urls.length);
         }
       }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => worker()));
+    await pruneOfflineApiCache();
+    return { completed, total: urls.length };
+  }
+
+  function scheduleOfflineDataPrime() {
+    if (offlinePrimeStarted || offlinePrimeTimer || !navigator.onLine) return;
+    offlinePrimeTimer = window.setTimeout(async () => {
+      offlinePrimeTimer = null;
+      await primeOfflineData();
     }, 700);
   }
 
   window.addEventListener("online", () => {
     originReachable = true;
     offlinePrimeStarted = false;
+    if (offlinePrimeTimer) window.clearTimeout(offlinePrimeTimer);
+    offlinePrimeTimer = null;
     networkRefreshUntil = Date.now() + 10000;
     scheduleOfflineDataPrime();
     if (pendingQueueCount > 0) {
@@ -1370,6 +1467,7 @@
       const targetPanel = document.getElementById(targetTabId);
       if (targetPanel) targetPanel.classList.add("active");
       updateWorkspaceIntro(targetTabId);
+      localStorage.setItem(LAST_MAIN_TAB_KEY, targetTabId);
 
       haptic("light");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4271,8 +4369,9 @@
     if (requestedInitialTabApplied) return;
     requestedInitialTabApplied = true;
     const requested = new URLSearchParams(window.location.search).get("tab");
-    const target = requested ? `tab-${requested.replace(/^tab-/, "")}` : "";
-    if (target && document.getElementById(target)) activateMainTab(target);
+    const target = requested ? `tab-${requested.replace(/^tab-/, "")}` : localStorage.getItem(LAST_MAIN_TAB_KEY) || "";
+    const navItem = Array.from(navItems).find((item) => item.dataset.tab === target);
+    if (target && document.getElementById(target) && navItem && getComputedStyle(navItem).display !== "none") activateMainTab(target);
   }
 
   function setReminderModel(value) {
@@ -4495,9 +4594,10 @@
     if (!grid) return;
     grid.innerHTML = '<div class="loading-state">در حال بررسی وضعیت برنامه...</div>';
 
-    const [queueCount, cacheStats] = await Promise.all([
+    const [queueCount, cacheStats, storageEstimate] = await Promise.all([
       getOfflineQueueCount(),
       getOfflineCacheStats(),
+      navigator.storage?.estimate?.().catch(() => ({})) || Promise.resolve({}),
     ]);
     let stats = {};
     try {
@@ -4515,6 +4615,10 @@
     const currentScale = normalizeUIFontScale(localStorage.getItem(UI_FONT_SCALE_KEY) || DEFAULT_UI_FONT_SCALE);
     const currentReportScale = normalizeUIFontScale(localStorage.getItem(REPORT_FONT_SCALE_KEY) || currentScale);
     const frequentCacheCount = readFrequentApiCache().length;
+    const lastSyncAt = Number(localStorage.getItem(LAST_DATA_SYNC_KEY) || 0);
+    const lastSyncLabel = lastSyncAt
+      ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }).format(new Date(lastSyncAt))
+      : "هنوز انجام نشده";
 
     grid.innerHTML = `
       <div class="admin-stat-card ${isOnline ? "is-success" : "is-warning"}">
@@ -4530,12 +4634,20 @@
         <span class="admin-stat-lbl">📦 پاسخ ذخیره‌شده برای آفلاین</span>
       </div>
       <div class="admin-stat-card">
+        <span class="admin-stat-val admin-stat-text">${formatStorageSize(cacheStats.bytes)}</span>
+        <span class="admin-stat-lbl">💾 حجم داده‌های خواندنی</span>
+      </div>
+      <div class="admin-stat-card">
         <span class="admin-stat-val">${toPersianDigits(frequentCacheCount)}</span>
         <span class="admin-stat-lbl">⚡ مسیر پرتکرار در کش هوشمند</span>
       </div>
       <div class="admin-stat-card">
         <span class="admin-stat-val admin-stat-text">${toPersianDigits(cacheTime)}</span>
         <span class="admin-stat-lbl">🕓 آخرین به‌روزرسانی کش</span>
+      </div>
+      <div class="admin-stat-card ${lastSyncAt ? "is-success" : "is-warning"}">
+        <span class="admin-stat-val admin-stat-text">${toPersianDigits(lastSyncLabel)}</span>
+        <span class="admin-stat-lbl">☁️ آخرین ارسال موفق اطلاعات</span>
       </div>
       <div class="admin-stat-card">
         <span class="admin-stat-val">${toPersianDigits(stats.recent_life_count || 0)}</span>
@@ -4554,9 +4666,29 @@
         <span class="admin-stat-lbl">📊 متن داده‌ها و گزارش‌ها</span>
       </div>
       <div class="admin-stat-card">
-        <span class="admin-stat-val admin-stat-text">نسخه ۶.۲۶</span>
+        <span class="admin-stat-val admin-stat-text">نسخه ۶.۲۷</span>
         <span class="admin-stat-lbl">📱 نسخه رابط کاربری</span>
       </div>`;
+
+    const coverageItems = [
+      ["daily", "روزهای اخیر", "calendar-days"],
+      ["reports", "گزارش‌ها", "chart-no-axes-combined"],
+      ["notes", "یادداشت‌ها", "notebook-text"],
+      ["settings", "گزینه‌های ثبت", "sliders-horizontal"],
+    ];
+    const readyCount = coverageItems.filter(([key]) => Number(cacheStats.categories[key] || 0) > 0).length;
+    const coverageScore = Math.round((readyCount / coverageItems.length) * 100);
+    const score = document.getElementById("offlineCacheScore");
+    const meter = document.getElementById("offlineCacheMeter");
+    const summary = document.getElementById("offlineCacheSummary");
+    const coverage = document.getElementById("offlineCacheCoverage");
+    if (score) score.textContent = `${toPersianDigits(coverageScore)}٪`;
+    if (meter) meter.style.width = `${coverageScore}%`;
+    if (summary) summary.textContent = `${toPersianDigits(cacheStats.count)} پاسخ با حجم ${formatStorageSize(cacheStats.bytes)} ذخیره شده${storageEstimate?.quota ? `؛ فضای دستگاه ${formatStorageSize(storageEstimate.usage || 0)} از ${formatStorageSize(storageEstimate.quota)}` : ""}`;
+    if (coverage) coverage.innerHTML = coverageItems.map(([key, label, icon]) => {
+      const ready = Number(cacheStats.categories[key] || 0) > 0;
+      return `<span class="${ready ? "is-ready" : ""}"><i data-lucide="${icon}"></i>${label}<small>${ready ? `${toPersianDigits(cacheStats.categories[key])} مورد` : "آماده نشده"}</small></span>`;
+    }).join("");
   }
 
   document.getElementById("btnAdminSyncNow")?.addEventListener("click", async () => {
@@ -4579,6 +4711,42 @@
     networkRefreshUntil = Date.now() + 10000;
     await loadAdminStats();
     showToast("وضعیت برنامه به‌روز شد", "success");
+  });
+
+  document.getElementById("btnPrimeOfflineData")?.addEventListener("click", async (event) => {
+    if (!navigator.onLine) {
+      showToast("برای آماده‌سازی اولیه باید اینترنت متصل باشد", "warning");
+      return;
+    }
+    const button = event.currentTarget;
+    const label = button.querySelector("span");
+    const originalLabel = label?.textContent || "آماده‌سازی آفلاین";
+    button.disabled = true;
+    try {
+      const result = await primeOfflineData({
+        force: true,
+        onProgress: (completed, total) => {
+          if (label) label.textContent = `${toPersianDigits(completed)} از ${toPersianDigits(total)}`;
+        },
+      });
+      await loadAdminStats();
+      showToast(result.completed === result.total ? "اطلاعات اصلی برای استفاده آفلاین آماده شد" : "بخشی از اطلاعات ذخیره شد؛ اتصال را بررسی کن", result.completed === result.total ? "success" : "warning");
+    } finally {
+      button.disabled = false;
+      if (label) label.textContent = originalLabel;
+    }
+  });
+
+  document.getElementById("btnPruneOfflineCache")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const removed = await pruneOfflineApiCache();
+      await loadAdminStats();
+      showToast(removed ? `${toPersianDigits(removed)} داده قدیمی از کش پاک شد` : "کش آفلاین مرتب است و داده قدیمی ندارد", "success");
+    } finally {
+      button.disabled = false;
+    }
   });
 
   async function loadAdminUsers() {

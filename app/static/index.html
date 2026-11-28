@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.26.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.27.0">
 </head>
 
 <body class="auth-pending">
@@ -1069,6 +1069,21 @@
           <div class="admin-stats-grid" id="adminStatsGrid">
             <div class="loading-state">در حال بررسی وضعیت برنامه...</div>
           </div>
+          <section class="offline-cache-manager" aria-labelledby="offlineCacheTitle">
+            <div class="offline-cache-heading">
+              <div>
+                <strong id="offlineCacheTitle">آمادگی استفاده آفلاین</strong>
+                <span id="offlineCacheSummary">در حال محاسبه پوشش داده‌ها...</span>
+              </div>
+              <span class="offline-cache-score" id="offlineCacheScore">۰٪</span>
+            </div>
+            <div class="offline-cache-meter" aria-hidden="true"><span id="offlineCacheMeter"></span></div>
+            <div class="offline-cache-coverage" id="offlineCacheCoverage"></div>
+            <div class="offline-cache-actions">
+              <button type="button" class="btn-primary" id="btnPrimeOfflineData"><i data-lucide="download-cloud"></i><span>آماده‌سازی آفلاین</span></button>
+              <button type="button" class="btn-step" id="btnPruneOfflineCache"><i data-lucide="sparkles"></i><span>پاک‌سازی داده‌های قدیمی</span></button>
+            </div>
+          </section>
           <div class="admin-quick-actions">
             <button type="button" class="btn-primary" id="btnAdminSyncNow"><i data-lucide="cloud-upload"></i><span>همگام‌سازی موارد منتظر</span></button>
             <button type="button" class="btn-step" id="btnRefreshAdminOverview"><i data-lucide="refresh-cw"></i><span>به‌روزرسانی وضعیت</span></button>
@@ -1726,6 +1741,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.26.0"></script>
+  <script src="/static/app.js?v=6.27.0"></script>
 </body>
 </html>
