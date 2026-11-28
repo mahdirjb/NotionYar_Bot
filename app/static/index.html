@@ -17,7 +17,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.27.0">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
+  <link rel="stylesheet" href="/static/app.css?v=6.29.0">
+  <link rel="stylesheet" href="/static/markdown-editor.css?v=1.0.0">
 </head>
 
 <body class="auth-pending">
@@ -702,6 +705,10 @@
                 <button type="button" class="seg-btn active" data-sp-report-display="cards"><i data-lucide="layout-grid"></i><span>کارت</span></button>
                 <button type="button" class="seg-btn" data-sp-report-display="table"><i data-lucide="table-2"></i><span>جدول</span></button>
               </div>
+              <div class="spiritual-report-screen-actions" aria-label="نمایش گزارش">
+                <button type="button" class="btn-icon" id="btnSpiritualLandscape" title="نمای افقی" aria-label="نمای افقی"><i data-lucide="screen-share"></i></button>
+                <button type="button" class="btn-icon" id="btnSpiritualReportFullscreen" title="تمام‌صفحه" aria-label="تمام‌صفحه"><i data-lucide="maximize-2"></i></button>
+              </div>
               <div class="page-size-control report-page-size-dropdown" id="spiritualPageSizeDropdown">
                 <span>هر صفحه</span>
                 <button type="button" class="report-page-size-trigger" id="spiritualReportPageSizeTrigger" aria-haspopup="listbox" aria-expanded="false">
@@ -793,7 +800,7 @@
         <nav class="segmented-control notes-view-nav" aria-label="نماهای یادداشت‌ها">
           <button type="button" class="seg-btn active" data-notes-view="all"><i data-lucide="files"></i><span>همه</span></button>
           <button type="button" class="seg-btn" data-notes-view="tags"><i data-lucide="tags"></i><span>موضوعات</span></button>
-          <button type="button" class="seg-btn" data-notes-view="review"><i data-lucide="inbox"></i><span>مرور</span></button>
+          <button type="button" class="seg-btn" data-notes-view="review"><i data-lucide="inbox"></i><span>نیازمند بررسی</span></button>
           <button type="button" class="seg-btn" data-notes-view="favorites"><i data-lucide="star"></i><span>برگزیده‌ها</span></button>
         </nav>
 
@@ -802,6 +809,11 @@
             <i data-lucide="search"></i>
             <input id="notesSearch" type="search" placeholder="جست‌وجو در عنوان یادداشت‌ها..." autocomplete="off">
           </label>
+          <div class="notes-layout-control" role="group" aria-label="اندازه و چیدمان یادداشت‌ها">
+            <button type="button" class="active" data-notes-layout="list" title="نمای لیستی" aria-label="نمای لیستی"><i data-lucide="list"></i></button>
+            <button type="button" data-notes-layout="grid" title="کاشی متوسط" aria-label="کاشی متوسط"><i data-lucide="layout-grid"></i></button>
+            <button type="button" data-notes-layout="compact" title="کاشی کوچک" aria-label="کاشی کوچک"><i data-lucide="grid-3x3"></i></button>
+          </div>
         </div>
 
         <details class="notes-filter-panel" id="notesFilterPanel">
@@ -873,7 +885,6 @@
           <div class="reports-actions">
             <button type="button" class="btn-icon" id="btnExportReports" title="دریافت فایل CSV" aria-label="دریافت فایل CSV"></button>
             <button type="button" class="btn-icon" id="btnRefreshReports" title="بروزرسانی گزارش" aria-label="بروزرسانی گزارش"></button>
-            <button type="button" class="btn-icon" id="btnFullscreenReports" title="نمای تمام‌صفحه" aria-label="نمای تمام‌صفحه"><i data-lucide="maximize-2"></i></button>
           </div>
         </div>
 
@@ -1095,11 +1106,11 @@
             <span class="icon"><i data-lucide="type"></i></span>
             <span>ظاهر و خوانایی</span>
           </div>
-          <p class="settings-help">اندازه متن رابط و گزارش‌ها را جدا تنظیم کن و ظاهر برنامه را با تم دلخواهت هماهنگ کن. همه انتخاب‌ها روی همین دستگاه ذخیره می‌شوند.</p>
           <nav class="segmented-control appearance-section-tabs" aria-label="بخش‌های ظاهر و خوانایی">
             <button type="button" class="seg-btn active" data-appearance-section="appearance-interface"><i data-lucide="panel-top"></i><span>رابط</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-reports"><i data-lucide="chart-no-axes-combined"></i><span>گزارش‌ها</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-theme"><i data-lucide="palette"></i><span>تم</span></button>
+            <button type="button" class="seg-btn" data-appearance-section="appearance-markdown"><i data-lucide="notebook-pen"></i><span>ویرایشگر</span></button>
           </nav>
           <div class="appearance-settings">
             <section class="appearance-setting-group appearance-setting-panel" id="appearance-interface" aria-labelledby="interfaceFontTitle">
@@ -1196,6 +1207,17 @@
                 </button>
               </div>
               <p class="theme-note"><i data-lucide="info"></i><span>رنگ‌چکان، رنگ دکمه‌های اصلی را جدا از پالت انتخابی تنظیم می‌کند.</span></p>
+            </section>
+
+            <section class="appearance-setting-group appearance-setting-panel" id="appearance-markdown" aria-labelledby="markdownSettingsTitle" hidden>
+              <div class="setting-group-heading"><div><strong id="markdownSettingsTitle">پیش‌فرض‌های ویرایشگر Markdown</strong><span>این تنظیمات برای هر حساب جداگانه روی همین دستگاه ذخیره می‌شوند.</span></div></div>
+              <div class="markdown-admin-settings">
+                <label>تم پیش‌فرض<select id="adminMarkdownTheme"></select></label>
+                <label>فونت مطالعه<select id="adminMarkdownFont"></select></label>
+                <label>جهت پیش‌فرض<select id="adminMarkdownDirection"><option value="auto">خودکار</option><option value="rtl">راست‌به‌چپ</option><option value="ltr">چپ‌به‌راست</option></select></label>
+                <label class="notes-checkbox-filter"><input type="checkbox" id="adminMarkdownWrap" checked><span>شکستن خطوط بلند</span></label>
+              </div>
+              <button type="button" class="btn-step" id="btnResetMarkdownSettings"><i data-lucide="rotate-ccw"></i><span>بازگردانی تنظیمات ویرایشگر</span></button>
             </section>
 
             <button type="button" class="btn-step" id="btnResetFontScales"><i data-lucide="rotate-ccw"></i><span>بازگشت اندازه‌ها به حالت خوانا</span></button>
@@ -1392,7 +1414,7 @@
             <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
           </div>
           <div class="note-reader-actions">
-            <button type="button" class="btn-icon" id="btnNoteToggleAll" aria-label="باز کردن همه بخش‌ها" title="باز کردن همه بخش‌ها"><i data-lucide="list-tree"></i></button>
+            <button type="button" class="btn-icon" id="btnNoteToggleAll" aria-label="کپی همه متن" title="کپی همه متن"><i data-lucide="copy"></i></button>
             <details class="note-reader-settings" id="noteReaderSettings">
               <summary class="btn-icon" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i></summary>
               <div class="note-reader-settings-panel">
@@ -1451,10 +1473,15 @@
               </details>
             </div>
           </details>
-          <section class="note-content-editor">
-            <div class="note-content-heading"><div><strong>محتوای یادداشت</strong></div><button type="button" class="btn-step" id="btnAppendNoteBlock"><i data-lucide="plus"></i><span>پاراگراف</span></button></div>
-            <div id="noteBlocksEditor" class="note-blocks-editor"></div>
-            <label class="note-new-body" id="noteNewBodyField"><span>متن یادداشت</span><textarea id="noteNewBody" rows="8" placeholder="متن یادداشت را بنویس..."></textarea></label>
+          <section class="note-content-editor markdown-editor" id="markdownEditor" data-theme="paper">
+            <div class="md-statusbar"><span id="mdSaveState" class="md-save-state">بدون تغییر</span><span id="mdWordCount">۰ واژه</span></div>
+            <div class="md-toolbar" id="mdToolbar" role="toolbar" aria-label="ابزار Markdown"></div>
+            <div class="md-workspace">
+              <section class="md-pane md-write-pane" aria-label="ویرایش Markdown"><textarea id="noteMarkdownSource" dir="auto" spellcheck="true" placeholder="Markdown را اینجا بنویسید…"></textarea></section>
+              <section class="md-pane md-preview-pane" aria-label="پیش‌نمایش زنده"><article id="noteMarkdownPreview" class="md-preview"></article></section>
+            </div>
+            <div id="noteBlocksEditor" class="note-blocks-editor md-legacy-blocks" hidden></div>
+            <label class="note-new-body" id="noteNewBodyField" hidden><span>متن یادداشت</span><textarea id="noteNewBody" rows="8"></textarea></label>
           </section>
         </div>
       </form>
@@ -1740,7 +1767,12 @@
     <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/lib/common.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.27.0"></script>
+  <script src="/static/markdown-editor.js?v=1.0.0"></script>
+  <script src="/static/app.js?v=6.29.0"></script>
 </body>
 </html>

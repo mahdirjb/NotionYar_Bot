@@ -376,6 +376,104 @@ def _rich_text(value: str) -> List[Dict[str, Any]]:
     ]
 
 
+def _markdown_blocks(markdown: str) -> List[Dict[str, Any]]:
+    """Convert the editor's Markdown to useful Notion blocks without executing HTML."""
+    lines = str(markdown or "").replace("\r\n", "\n").split("\n")
+    blocks: List[Dict[str, Any]] = []
+    paragraph: List[str] = []
+
+    def add(block_type: str, body: Dict[str, Any]) -> None:
+        blocks.append({"object": "block", "type": block_type, block_type: body})
+
+    def flush_paragraph() -> None:
+        if paragraph:
+            value = "\n".join(paragraph).strip()
+            if value:
+                add("paragraph", {"rich_text": _rich_text(value)})
+            paragraph.clear()
+
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            flush_paragraph()
+            language = stripped[3:].strip().lower() or "plain text"
+            code: List[str] = []
+            index += 1
+            while index < len(lines) and not lines[index].strip().startswith("```"):
+                code.append(lines[index])
+                index += 1
+            notion_languages = {"javascript", "typescript", "python", "bash", "c", "c#", "html", "css", "json", "yaml", "xml", "markdown", "plain text"}
+            add("code", {"rich_text": _rich_text("\n".join(code)), "language": language if language in notion_languages else "plain text"})
+        elif stripped.startswith("|") and index + 1 < len(lines) and re.match(r"^\|?\s*:?-{3,}", lines[index + 1].strip()):
+            flush_paragraph()
+            rows: List[List[str]] = []
+            header = [cell.strip() for cell in stripped.strip("|").split("|")]
+            rows.append(header)
+            index += 2
+            while index < len(lines) and lines[index].strip().startswith("|"):
+                rows.append([cell.strip() for cell in lines[index].strip().strip("|").split("|")])
+                index += 1
+            width = max(1, len(header))
+            children = []
+            for row in rows:
+                padded = (row + [""] * width)[:width]
+                children.append({"object": "block", "type": "table_row", "table_row": {"cells": [_rich_text(cell) for cell in padded]}})
+            add("table", {"table_width": width, "has_column_header": True, "has_row_header": False, "children": children})
+            index -= 1
+        elif stripped == "$$":
+            flush_paragraph()
+            expression: List[str] = []
+            index += 1
+            while index < len(lines) and lines[index].strip() != "$$":
+                expression.append(lines[index])
+                index += 1
+            add("equation", {"expression": "\n".join(expression)[:1000]})
+        elif re.match(r"^#{1,6}\s+", stripped):
+            flush_paragraph()
+            match = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+            level = min(3, len(match.group(1)))
+            add(f"heading_{level}", {"rich_text": _rich_text(match.group(2))})
+        elif re.match(r"^[-*_]{3,}$", stripped):
+            flush_paragraph()
+            add("divider", {})
+        elif re.match(r"^[-*+]\s+\[[ xX]\]\s+", stripped):
+            flush_paragraph()
+            match = re.match(r"^[-*+]\s+\[([ xX])\]\s+(.*)$", stripped)
+            add("to_do", {"rich_text": _rich_text(match.group(2)), "checked": match.group(1).lower() == "x"})
+        elif re.match(r"^[-*+]\s+", stripped):
+            flush_paragraph()
+            add("bulleted_list_item", {"rich_text": _rich_text(re.sub(r"^[-*+]\s+", "", stripped))})
+        elif re.match(r"^\d+[.)]\s+", stripped):
+            flush_paragraph()
+            add("numbered_list_item", {"rich_text": _rich_text(re.sub(r"^\d+[.)]\s+", "", stripped))})
+        elif stripped.startswith("> "):
+            flush_paragraph()
+            add("quote", {"rich_text": _rich_text(stripped[2:])})
+        elif re.match(r"^!\[[^\]]*\]\(https?://[^)]+\)$", stripped):
+            flush_paragraph()
+            match = re.match(r"^!\[([^\]]*)\]\((https?://[^)]+)\)$", stripped)
+            add("image", {"type": "external", "external": {"url": match.group(2)}, "caption": _rich_text(match.group(1))})
+        elif not stripped:
+            flush_paragraph()
+        else:
+            paragraph.append(line)
+        index += 1
+    flush_paragraph()
+    return blocks[:500]
+
+
+def _replace_page_markdown(page_id: str, markdown: str) -> None:
+    existing = _collect_note_blocks(page_id)
+    for block in existing:
+        if not block.get("parent_id"):
+            notion.blocks.delete(block_id=block["id"])
+    blocks = _markdown_blocks(markdown)
+    for index in range(0, len(blocks), 100):
+        notion.blocks.children.append(block_id=page_id, children=blocks[index:index + 100])
+
+
 def _build_properties(payload: Dict[str, Any], partial: bool = False) -> Dict[str, Any]:
     props: Dict[str, Any] = {}
     mappings = {
@@ -404,13 +502,15 @@ def create_note(payload: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("عنوان یادداشت نمی‌تواند خالی باشد")
     properties = _build_properties(payload)
     properties.setdefault("Name", {"title": _rich_text(title)})
-    body = str(payload.get("body") or "").strip()
-    children = [{"object": "block", "type": "paragraph", "paragraph": {"rich_text": _rich_text(body)}}] if body else []
+    body = str(payload.get("markdown") if payload.get("markdown") is not None else payload.get("body") or "").strip()
+    children = _markdown_blocks(body)
     page = notion.pages.create(
         parent={"database_id": _schema()["database_id"]},
         properties=properties,
-        children=children,
+        children=children[:100],
     )
+    for index in range(100, len(children), 100):
+        notion.blocks.children.append(block_id=str(page["id"]), children=children[index:index + 100])
     return get_note_detail(str(page["id"]))
 
 
@@ -418,6 +518,9 @@ def update_note(page_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     properties = _build_properties(payload, partial=True)
     if properties:
         notion.pages.update(page_id=page_id, properties=properties)
+    if payload.get("markdown") is not None:
+        _replace_page_markdown(page_id, str(payload.get("markdown") or ""))
+        return get_note_detail(page_id)
     requested_blocks = payload.get("blocks") or []
     available = {
         block["id"]: block

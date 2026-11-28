@@ -539,6 +539,7 @@ class WebCredentialsUpdateRequest(BaseModel):
 class NoteCreateRequest(BaseModel):
     title: str
     body: str = ""
+    markdown: Optional[str] = None
     status: Optional[str] = None
     types: List[str] = Field(default_factory=list)
     authors: List[str] = Field(default_factory=list)
@@ -573,6 +574,7 @@ class NoteUpdateRequest(BaseModel):
     more: Optional[str] = None
     blocks: List[NoteBlockUpdate] = Field(default_factory=list)
     append_blocks: List[str] = Field(default_factory=list)
+    markdown: Optional[str] = None
 
 
 class NoteTagUpdateRequest(BaseModel):

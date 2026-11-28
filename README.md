@@ -107,6 +107,14 @@ Password changes rotate the session version and invalidate older browser session
 Use the web logout button on shared devices. Logout clears cached API data and the
 local mutation queue.
 
+## Markdown notes
+
+The Notes dialog includes a live Markdown editor and safe preview. Saving converts
+headings, lists, tasks, quotes, code fences, equations, dividers, tables and remote
+images to native Notion blocks. Reader/editor preferences are stored per account on
+the current device. Existing note blocks are only replaced when the Markdown content
+itself has changed, so property-only edits keep unsupported Notion blocks intact.
+
 ## Local web-login test
 
 For local HTTP only, use `WEB_COOKIE_SECURE=false`. Restore it to `true` before
