@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/app.css?v=6.22.2">
+  <link rel="stylesheet" href="/static/app.css?v=6.23.1">
 </head>
 
 <body class="auth-pending">
@@ -776,6 +776,79 @@
       </section>
 
 
+      <!-- ================= NOTES LIBRARY ================= -->
+      <section id="tab-notes" class="tab-panel">
+        <div class="notes-toolbar">
+          <div>
+            <span class="workspace-kicker">کتابخانه شخصی</span>
+            <h2>یادداشت‌ها و موضوعات</h2>
+          </div>
+          <div class="notes-toolbar-actions">
+            <button type="button" class="btn-icon" id="btnCacheAllNotes" title="دانلود یادداشت‌ها برای استفاده آفلاین" aria-label="دانلود یادداشت‌ها برای استفاده آفلاین"><i data-lucide="cloud-download"></i></button>
+            <button type="button" class="btn-icon" id="btnRefreshNotes" title="بروزرسانی یادداشت‌ها" aria-label="بروزرسانی یادداشت‌ها"><i data-lucide="refresh-cw"></i></button>
+            <button type="button" class="btn-primary notes-new-button" id="btnNewNote"><i data-lucide="square-pen"></i><span>یادداشت جدید</span></button>
+          </div>
+        </div>
+
+        <nav class="segmented-control notes-view-nav" aria-label="نماهای یادداشت‌ها">
+          <button type="button" class="seg-btn active" data-notes-view="all"><i data-lucide="files"></i><span>همه</span></button>
+          <button type="button" class="seg-btn" data-notes-view="tags"><i data-lucide="tags"></i><span>موضوعات</span></button>
+          <button type="button" class="seg-btn" data-notes-view="review"><i data-lucide="inbox"></i><span>مرور</span></button>
+          <button type="button" class="seg-btn" data-notes-view="favorites"><i data-lucide="star"></i><span>برگزیده‌ها</span></button>
+        </nav>
+
+        <div class="notes-search-row">
+          <label class="notes-search-field" for="notesSearch">
+            <i data-lucide="search"></i>
+            <input id="notesSearch" type="search" placeholder="جست‌وجو در عنوان یادداشت‌ها..." autocomplete="off">
+          </label>
+          <button type="button" class="btn-step notes-tree-toggle" id="btnToggleTagTree"><i data-lucide="network"></i><span>درخت موضوعات</span></button>
+        </div>
+
+        <details class="notes-filter-panel" id="notesFilterPanel">
+          <summary><span><i data-lucide="sliders-horizontal"></i> فیلتر و مرتب‌سازی</span><small id="notesFilterSummary">بدون فیلتر</small></summary>
+          <div class="notes-filter-body">
+            <div class="notes-filter-grid">
+              <label>وضعیت<select id="notesStatusFilter"></select></label>
+              <label>نوع یادداشت<select id="notesTypeFilter"></select></label>
+              <label>نویسنده یا منبع<select id="notesAuthorFilter"></select></label>
+              <label>مرتب‌سازی<select id="notesSort">
+                <option value="edited_desc">آخرین ویرایش</option>
+                <option value="created_desc">جدیدترین</option>
+                <option value="created_asc">قدیمی‌ترین</option>
+                <option value="edited_asc">قدیمی‌ترین ویرایش</option>
+                <option value="title_asc">عنوان</option>
+              </select></label>
+              <label>تعداد هر صفحه<select id="notesPageSize">
+                <option value="10">۱۰</option><option value="20" selected>۲۰</option><option value="40">۴۰</option><option value="80">۸۰</option>
+              </select></label>
+              <label class="notes-checkbox-filter"><input type="checkbox" id="notesArchivedFilter"><span>نمایش آرشیوشده‌ها</span></label>
+            </div>
+            <button type="button" class="btn-step" id="btnClearNotesFilters"><i data-lucide="filter-x"></i><span>پاک‌کردن فیلترها</span></button>
+          </div>
+        </details>
+
+        <div class="notes-workspace">
+          <aside class="notes-tag-sidebar" id="notesTagSidebar" aria-label="موضوعات و تگ‌ها">
+            <div class="notes-sidebar-heading">
+              <strong>موضوعات</strong>
+              <button type="button" class="btn-icon" id="btnCloseTagTree" aria-label="بستن موضوعات"><i data-lucide="x"></i></button>
+            </div>
+            <button type="button" class="notes-tag-all active" data-note-tag=""><i data-lucide="layers-3"></i><span>همه موضوعات</span></button>
+            <div class="notes-tag-tree" id="notesTagTree"><div class="loading-state">در حال دریافت ساختار تگ‌ها...</div></div>
+          </aside>
+
+          <div class="notes-main-column">
+            <div class="notes-list-heading">
+              <div><strong id="notesResultTitle">همه یادداشت‌ها</strong><small id="notesResultCount">در حال دریافت...</small></div>
+              <div class="notes-active-tag" id="notesActiveTag" hidden></div>
+            </div>
+            <div class="notes-list" id="notesList"><div class="loading-state">در حال دریافت یادداشت‌ها...</div></div>
+            <div class="history-pagination notes-pagination" id="notesPagination" hidden></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================= REPORTS CENTER ================= -->
       <section id="tab-reports" class="tab-panel">
         <div class="reports-toolbar">
@@ -1252,6 +1325,10 @@
         <span class="nav-icon"><i data-lucide="moon-star"></i></span>
         <span class="nav-label">معنوی</span>
       </button>
+      <button class="nav-item" data-tab="tab-notes">
+        <span class="nav-icon"><i data-lucide="library-big"></i></span>
+        <span class="nav-label">یادداشت‌ها</span>
+      </button>
       <button class="nav-item" data-tab="tab-reports">
         <span class="nav-icon"><i data-lucide="chart-no-axes-combined"></i></span>
         <span class="nav-label">گزارش‌ها</span>
@@ -1266,6 +1343,53 @@
     <button type="button" class="scroll-top-button" id="btnScrollTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">
       <i data-lucide="arrow-up"></i>
     </button>
+
+    <dialog class="note-editor-dialog" id="noteEditorDialog">
+      <form method="dialog" class="note-editor-shell" id="noteEditorForm">
+        <header class="note-editor-header">
+          <div>
+            <span class="workspace-kicker" id="noteEditorKicker">یادداشت جدید</span>
+            <strong id="noteEditorHeading">نوشتن یادداشت</strong>
+          </div>
+          <div class="note-editor-header-actions">
+            <button type="button" class="btn-primary" id="btnSaveNote"><i data-lucide="save"></i><span>ذخیره</span></button>
+            <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن"><i data-lucide="x"></i></button>
+          </div>
+        </header>
+        <div class="note-editor-body">
+          <input type="hidden" id="noteEditorId">
+          <label class="note-title-field"><span>عنوان</span><input id="noteTitle" type="text" maxlength="200" required placeholder="عنوان یادداشت"></label>
+          <div class="note-property-grid">
+            <label>وضعیت<select id="noteStatus"></select></label>
+            <label>تاریخ<input id="noteDate" type="date"></label>
+            <div class="note-choice-field"><span>نوع یادداشت</span><div class="note-inline-choices" id="noteTypeChoices"></div></div>
+            <div class="note-choice-field"><span>نویسنده یا منبع</span><div class="note-inline-choices" id="noteAuthorChoices"></div></div>
+          </div>
+          <fieldset class="note-tag-picker">
+            <legend>موضوعات و تگ‌ها</legend>
+            <input type="search" id="noteTagSearch" placeholder="جست‌وجوی تگ...">
+            <div id="noteTagChoices" class="note-tag-choices"></div>
+          </fieldset>
+          <div class="note-flag-row">
+            <label><input type="checkbox" id="noteFavorite"><i data-lucide="star"></i><span>برگزیده</span></label>
+            <label><input type="checkbox" id="notePin"><i data-lucide="pin"></i><span>پین</span></label>
+            <label><input type="checkbox" id="notePrivate"><i data-lucide="lock"></i><span>خصوصی</span></label>
+            <label><input type="checkbox" id="noteArchived"><i data-lucide="archive"></i><span>آرشیو</span></label>
+          </div>
+          <details class="note-extra-properties">
+            <summary>اطلاعات تکمیلی</summary>
+            <label>لینک منبع<input id="noteExternalUrl" type="url" inputmode="url" placeholder="https://..."></label>
+            <label>توضیحات کوتاه<textarea id="noteMore" rows="2"></textarea></label>
+            <div class="note-readonly-meta" id="noteReadOnlyMeta" hidden></div>
+          </details>
+          <section class="note-content-editor">
+            <div class="note-content-heading"><div><strong>محتوای یادداشت</strong><small>هر بخش جداگانه و بدون حذف Blockهای ناشناخته ذخیره می‌شود.</small></div><button type="button" class="btn-step" id="btnAppendNoteBlock"><i data-lucide="plus"></i><span>پاراگراف</span></button></div>
+            <div id="noteBlocksEditor" class="note-blocks-editor"></div>
+            <label class="note-new-body" id="noteNewBodyField"><span>متن یادداشت</span><textarea id="noteNewBody" rows="8" placeholder="متن یادداشت را بنویس..."></textarea></label>
+          </section>
+        </div>
+      </form>
+    </dialog>
 
     <!-- Modal for Habit Level Selection (Cleaned: Freeze & Reset removed) -->
     <div id="habitLevelModal" class="modal-backdrop" style="display: none;">
@@ -1536,6 +1660,6 @@
   </div>
 
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
-  <script src="/static/app.js?v=6.22.2"></script>
+  <script src="/static/app.js?v=6.23.1"></script>
 </body>
 </html>

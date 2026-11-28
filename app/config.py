@@ -60,6 +60,9 @@ NOTION_DBID_LIFE_TRACKER = _clean_database_id(os.getenv("NOTION_DBID_LIFE_TRACKE
 NOTION_DBID_HABITS = _clean_database_id(os.getenv("NOTION_DBID_HABITS"))
 NOTION_DBID_SALAH = _clean_database_id(os.getenv("NOTION_DBID_SALAH") or "1c4a75a2561481aab7fcc7314229e177")
 NOTION_DBID_QURAN = _clean_database_id(os.getenv("NOTION_DBID_QURAN") or "1daa75a2561480948fcdc5efb2d392d9")
+NOTION_DBID_NOTES = _clean_database_id(
+    os.getenv("NOTION_DBID_NOTES") or "1cca75a2561481c58471ed3db4251405"
+)
 
 
 # Default Page ID for Life Tracker 'Intervals' relation field

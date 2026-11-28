@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.22.2
+// NotionYar Telegram Mini App v6.23.1
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -37,6 +37,15 @@
   let spiritualCachePatchQueue = Promise.resolve();
   const spiritualReportPrayers = new Set(["sobh", "zohr", "asr", "maghreb", "eshsa"]);
   let lifeHistorySearchTimer = null;
+  let notesSchemaData = null;
+  let notesItems = [];
+  let notesCursor = null;
+  let notesNextCursor = null;
+  let notesCursorStack = [];
+  let notesSelectedTagId = "";
+  let notesCurrentView = "all";
+  let notesSearchTimer = null;
+  let activeNoteDetail = null;
   const dataCache = {
     lifeHistory: null,
     lifeRadar: null,
@@ -46,6 +55,8 @@
     quranHistory: null,
     habitAnalytics: new Map(),
     reports: new Map(),
+    notes: new Map(),
+    noteDetails: new Map(),
   };
   const FEATURE_FLAGS = Object.freeze({
     adminUsers: false,
@@ -466,7 +477,7 @@
       }
       if (response.ok && isOfflineEligibleRequest(request) && !queued) {
         networkRefreshUntil = Date.now() + 10000;
-        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports");
+        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
       }
       if (isTransientNetworkStatus(response.status) && isOfflineEligibleRequest(request)) {
         offlineMutationQueued = true;
@@ -561,7 +572,8 @@
         updateSyncStatus({ online: true, count: pendingQueueCount });
         showToast(`${data.count} مورد آفلاین با موفقیت همگام شد`, "success");
         networkRefreshUntil = Date.now() + 15000;
-        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports");
+        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
+        if (document.getElementById("tab-notes")?.classList.contains("active")) loadNotes({ reset: true, force: true });
         initApp();
       } else if (data.type === "SYNC_FAILED") {
         updateSyncStatus({ online: true, count: pendingQueueCount });
@@ -591,6 +603,8 @@
         "/api/spiritual/report?period=30d",
         "/api/reports/dashboard?period=30d",
         "/api/reports/dashboard?period=90d",
+        "/api/notes/schema",
+        "/api/notes?page_size=100&archived=false&sort=edited_desc",
       ];
       for (const url of urls) {
         try {
@@ -1135,6 +1149,7 @@
     if (activeSubtab === "habit-sub-analytics") loadHabitsAnalytics();
     if (activeSubtab === "spiritual-sub-quran") loadQuranHistory();
     if (activeSubtab === "spiritual-sub-report") loadSpiritualReport(spiritualReportPeriod);
+    applyRequestedInitialTab();
   }
 
   async function initApp() {
@@ -1213,6 +1228,7 @@
       if (activeSubtab === "habit-sub-analytics") loadHabitsAnalytics();
       if (activeSubtab === "spiritual-sub-quran") loadQuranHistory();
       if (activeSubtab === "spiritual-sub-report") loadSpiritualReport(spiritualReportPeriod);
+      applyRequestedInitialTab();
 
     } catch (err) {
       console.error(err);
@@ -1254,6 +1270,7 @@
     "tab-life": ["روزمرگی", "اتفاق‌های کوچک روز را از دست نده", "ثبت‌های روزمره را سریع وارد کن و فاصله‌ها را زیر نظر بگیر.", "ثبت سریع"],
     "tab-spiritual": ["مسیر معنوی", "نماز و تلاوت را با آرامش دنبال کن", "وضعیت روزانه و جزئیات مسیر معنوی در دسترس توست.", "مسیر من"],
     "tab-reports": ["گزارش‌ها", "روندها را روشن و قابل مقایسه ببین", "خلاصه و جزئیات همه بخش‌ها در بازه دلخواه.", "تحلیل"],
+    "tab-notes": ["کتابخانه شخصی", "فکرها و آموخته‌ها را یک‌جا نگه دار", "یادداشت‌ها، موضوعات و تگ‌های سلسله‌مراتبی با Notion همگام‌اند.", "یادداشت‌ها"],
     "tab-admin": ["مدیریت", "برنامه را مطابق نیازت تنظیم کن", "خوانایی، همگام‌سازی، ورود وب و یادآورها را از اینجا کنترل کن.", "تنظیمات"],
   };
 
@@ -1298,6 +1315,9 @@
       }
       if (targetTabId === "tab-reports") {
         loadReportsDashboard(currentReportPeriod);
+      }
+      if (targetTabId === "tab-notes") {
+        initNotesLibrary();
       }
   }
 
@@ -4161,6 +4181,15 @@
     quran: "تلاوت قرآن",
     day_review: "مرور روز",
   };
+  let requestedInitialTabApplied = false;
+
+  function applyRequestedInitialTab() {
+    if (requestedInitialTabApplied) return;
+    requestedInitialTabApplied = true;
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    const target = requested ? `tab-${requested.replace(/^tab-/, "")}` : "";
+    if (target && document.getElementById(target)) activateMainTab(target);
+  }
 
   function setReminderModel(value) {
     const input = document.getElementById("reminderModel");
@@ -6603,6 +6632,483 @@
     link.click();
     URL.revokeObjectURL(url);
     showToast("خروجی گزارش آماده شد", "success");
+  });
+
+  // ==========================================
+  // NOTES LIBRARY
+  // ==========================================
+  let notesLastRequestUrl = "";
+
+  function noteOptionLabel(option) {
+    return String(option?.name || "").trim();
+  }
+
+  function fillNotesSelect(selectId, options, emptyLabel) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    select.innerHTML = `<option value="">${escapeReportText(emptyLabel)}</option>` + (options || []).map((item) => {
+      const name = noteOptionLabel(item);
+      return `<option value="${escapeReportText(name)}">${escapeReportText(name)}</option>`;
+    }).join("");
+  }
+
+  function renderNoteInlineChoices(containerId, options, inputName) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = (options || []).map((item) => {
+      const name = noteOptionLabel(item);
+      return `<label class="note-inline-choice"><input type="checkbox" name="${inputName}" value="${escapeReportText(name)}"><span>${escapeReportText(name)}</span></label>`;
+    }).join("");
+  }
+
+  function renderNoteTagChoices(filter = "") {
+    const container = document.getElementById("noteTagChoices");
+    if (!container || !notesSchemaData) return;
+    const query = filter.trim().toLocaleLowerCase("fa");
+    const selected = new Set(activeNoteDetail?.tag_ids || []);
+    const tags = (notesSchemaData.tags || []).filter((tag) => !query || String(tag.name || "").toLocaleLowerCase("fa").includes(query));
+    container.innerHTML = tags.map((tag) => `
+      <label class="note-tag-choice">
+        <input type="checkbox" name="note-tag" value="${escapeReportText(tag.id)}" ${selected.has(tag.id) ? "checked" : ""}>
+        <span>${escapeReportText(tag.name)}</span>
+      </label>`).join("") || '<div class="report-empty">تگی مطابق جست‌وجو پیدا نشد.</div>';
+  }
+
+  function renderTagTreeNode(node) {
+    const children = node.children || [];
+    return `<div class="notes-tag-node ${children.length ? "collapsed" : ""}" data-tag-node="${escapeReportText(node.id)}">
+      <button type="button" data-note-tag="${escapeReportText(node.id)}" title="${escapeReportText(node.description || node.name)}">
+        <span class="tag-expand" data-tag-expand>${children.length ? "⌄" : "•"}</span>
+        <span class="tag-name">${escapeReportText(node.name)}</span>
+        ${node.note_count ? `<span class="tag-count">${toPersianDigits(node.note_count)}</span>` : ""}
+      </button>
+      ${children.length ? `<div class="notes-tag-children">${children.map(renderTagTreeNode).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  function renderNotesTagTree() {
+    const tree = document.getElementById("notesTagTree");
+    if (!tree || !notesSchemaData) return;
+    tree.innerHTML = (notesSchemaData.tag_tree || []).map(renderTagTreeNode).join("") || '<div class="report-empty">ساختار تگی یافت نشد.</div>';
+    syncActiveNotesTag();
+  }
+
+  function syncActiveNotesTag() {
+    document.querySelectorAll("[data-note-tag]").forEach((button) => {
+      button.classList.toggle("active", (button.dataset.noteTag || "") === notesSelectedTagId);
+    });
+    const active = (notesSchemaData?.tags || []).find((tag) => tag.id === notesSelectedTagId);
+    const badge = document.getElementById("notesActiveTag");
+    if (badge) {
+      badge.hidden = !active;
+      badge.textContent = active ? `# ${active.name}` : "";
+    }
+  }
+
+  async function loadNotesSchema(force = false) {
+    if (notesSchemaData && !force) return notesSchemaData;
+    const response = await fetch("/api/notes/schema", { headers: getHeaders() });
+    if (!response.ok) throw new Error("ساختار یادداشت‌ها دریافت نشد");
+    notesSchemaData = await response.json();
+    fillNotesSelect("notesStatusFilter", notesSchemaData.statuses, "همه وضعیت‌ها");
+    fillNotesSelect("notesTypeFilter", notesSchemaData.types, "همه نوع‌ها");
+    fillNotesSelect("notesAuthorFilter", notesSchemaData.authors, "همه منابع");
+    fillNotesSelect("noteStatus", notesSchemaData.statuses, "بدون وضعیت");
+    renderNoteInlineChoices("noteTypeChoices", notesSchemaData.types, "note-type");
+    renderNoteInlineChoices("noteAuthorChoices", notesSchemaData.authors, "note-author");
+    renderNotesTagTree();
+    renderNoteTagChoices();
+    return notesSchemaData;
+  }
+
+  function notesFilterValues() {
+    const status = document.getElementById("notesStatusFilter")?.value || "";
+    const type = document.getElementById("notesTypeFilter")?.value || "";
+    const author = document.getElementById("notesAuthorFilter")?.value || "";
+    return {
+      search: document.getElementById("notesSearch")?.value.trim() || "",
+      statuses: status ? [status] : [],
+      types: type ? [type] : [],
+      authors: author ? [author] : [],
+      sort: document.getElementById("notesSort")?.value || "edited_desc",
+      pageSize: Number(document.getElementById("notesPageSize")?.value || 20),
+      archived: Boolean(document.getElementById("notesArchivedFilter")?.checked),
+    };
+  }
+
+  function buildNotesUrl(cursor = notesCursor) {
+    const filters = notesFilterValues();
+    const params = new URLSearchParams({ sort: filters.sort, page_size: String(filters.pageSize), archived: String(filters.archived) });
+    if (filters.search) params.set("search", filters.search);
+    filters.statuses.forEach((value) => params.append("status_filter", value));
+    filters.types.forEach((value) => params.append("type_filter", value));
+    filters.authors.forEach((value) => params.append("author_filter", value));
+    if (notesSelectedTagId) params.set("tag_id", notesSelectedTagId);
+    if (notesCurrentView === "favorites") params.set("favorite", "true");
+    if (notesCurrentView === "review") params.append("status_filter", "To Review");
+    if (cursor) params.set("cursor", cursor);
+    return `/api/notes?${params.toString()}`;
+  }
+
+  function formatNoteTime(value) {
+    if (!value) return "";
+    try {
+      return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(new Date(value));
+    } catch (_) {
+      return toPersianDigits(String(value).slice(0, 10));
+    }
+  }
+
+  function renderNotesList() {
+    const list = document.getElementById("notesList");
+    if (!list) return;
+    const activeTag = (notesSchemaData?.tags || []).find((tag) => tag.id === notesSelectedTagId);
+    const title = document.getElementById("notesResultTitle");
+    const titleMap = { all: "همه یادداشت‌ها", tags: "یادداشت‌های موضوع", review: "صندوق مرور", favorites: "یادداشت‌های برگزیده" };
+    if (title) title.textContent = activeTag?.name || titleMap[notesCurrentView] || titleMap.all;
+    const count = document.getElementById("notesResultCount");
+    if (count) count.textContent = `${toPersianDigits(notesItems.length)} مورد در این صفحه`;
+    if (!notesItems.length) {
+      list.innerHTML = '<div class="report-empty">یادداشتی مطابق این فیلتر پیدا نشد.</div>';
+      renderNotesPagination();
+      return;
+    }
+    list.innerHTML = notesItems.map((note) => {
+      const icons = [note.favorite ? "star" : "", note.pin ? "pin" : "", note.private ? "lock" : ""].filter(Boolean);
+      const meta = [note.status, ...(note.types || []).slice(0, 2)].filter(Boolean);
+      return `<button type="button" class="note-list-item" data-note-id="${escapeReportText(note.id)}">
+        <span class="note-item-main">
+          <span class="note-item-title-row">${icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("")}<strong class="note-item-title">${escapeReportText(note.title)}</strong></span>
+          <span class="note-item-meta">${meta.map((value, index) => `<span class="note-meta-badge ${index === 0 ? "note-status-badge" : ""}">${escapeReportText(value)}</span>`).join("")}</span>
+          <span class="note-item-tags">${(note.tags || []).slice(0, 4).map((tag) => `<span class="note-tag-badge"># ${escapeReportText(tag.name)}</span>`).join("")}${(note.tags || []).length > 4 ? `<span class="note-tag-badge">+${toPersianDigits(note.tags.length - 4)}</span>` : ""}</span>
+        </span>
+        <time class="note-item-time" datetime="${escapeReportText(note.last_edited_time || "")}">${formatNoteTime(note.last_edited_time)}</time>
+      </button>`;
+    }).join("");
+    renderNotesPagination();
+    refreshIconography();
+  }
+
+  function renderNotesPagination() {
+    const container = document.getElementById("notesPagination");
+    if (!container) return;
+    const page = notesCursorStack.length + 1;
+    container.hidden = !notesCursorStack.length && !notesNextCursor;
+    container.innerHTML = `<button type="button" class="btn-step" data-notes-page="prev" ${notesCursorStack.length ? "" : "disabled"}><i data-lucide="chevron-right"></i><span>قبلی</span></button><span>صفحه ${toPersianDigits(page)}</span><button type="button" class="btn-step" data-notes-page="next" ${notesNextCursor ? "" : "disabled"}><span>بعدی</span><i data-lucide="chevron-left"></i></button>`;
+  }
+
+  function updateNotesFilterSummary() {
+    const values = notesFilterValues();
+    const active = values.statuses.length + values.types.length + values.authors.length + Number(values.archived) + Number(Boolean(notesSelectedTagId));
+    const summary = document.getElementById("notesFilterSummary");
+    if (summary) summary.textContent = active ? `${toPersianDigits(active)} فیلتر فعال` : "بدون فیلتر";
+  }
+
+  async function loadNotes({ reset = false, force = false } = {}) {
+    if (reset) {
+      notesCursor = null;
+      notesNextCursor = null;
+      notesCursorStack = [];
+    }
+    const list = document.getElementById("notesList");
+    if (list) list.innerHTML = '<div class="loading-state">در حال دریافت یادداشت‌ها...</div>';
+    try {
+      await loadNotesSchema(force);
+      if (force) networkRefreshUntil = Date.now() + 10000;
+      const url = buildNotesUrl();
+      notesLastRequestUrl = url;
+      const response = await fetch(url, { headers: getHeaders() });
+      if (!response.ok) throw new Error("دریافت یادداشت‌ها ممکن نشد");
+      const data = await response.json();
+      notesItems = data.items || [];
+      notesNextCursor = data.next_cursor || null;
+      dataCache.notes.set(url, data);
+      updateNotesFilterSummary();
+      syncActiveNotesTag();
+      renderNotesList();
+    } catch (error) {
+      console.error(error);
+      renderRetryState(list, "دریافت یادداشت‌ها ممکن نشد", () => loadNotes({ force: true }));
+    }
+  }
+
+  async function initNotesLibrary() {
+    if (notesSchemaData && notesItems.length) return;
+    await loadNotes({ reset: true });
+  }
+
+  function setCheckedValues(name, values) {
+    const selected = new Set(values || []);
+    document.querySelectorAll(`input[name="${name}"]`).forEach((input) => { input.checked = selected.has(input.value); });
+  }
+
+  function blockTypeLabel(type) {
+    return ({ paragraph: "پاراگراف", heading_1: "عنوان ۱", heading_2: "عنوان ۲", heading_3: "عنوان ۳", bulleted_list_item: "فهرست", numbered_list_item: "فهرست شماره‌ای", to_do: "کار", quote: "نقل‌قول", callout: "توضیح", code: "کد" })[type] || type;
+  }
+
+  function renderNoteBlocks(blocks) {
+    const container = document.getElementById("noteBlocksEditor");
+    if (!container) return;
+    container.innerHTML = (blocks || []).map((block) => {
+      if (!block.editable) return `<div class="note-block-unsupported"><strong>${escapeReportText(blockTypeLabel(block.type))}</strong><span> این Block برای جلوگیری از حذف ناخواسته فقط خواندنی است.</span></div>`;
+      const indent = Math.min(48, Number(block.depth || 0) * 12);
+      return `<label class="note-block-editor" style="margin-inline-start:${indent}px"><span>${escapeReportText(blockTypeLabel(block.type))}</span><textarea data-note-block-id="${escapeReportText(block.id)}" data-note-block-type="${escapeReportText(block.type)}">${escapeReportText(block.text || "")}</textarea></label>`;
+    }).join("");
+  }
+
+  async function openNoteEditor(noteId = "") {
+    await loadNotesSchema();
+    const dialog = document.getElementById("noteEditorDialog");
+    const heading = document.getElementById("noteEditorHeading");
+    const kicker = document.getElementById("noteEditorKicker");
+    activeNoteDetail = null;
+    document.getElementById("noteEditorForm")?.reset();
+    document.getElementById("noteEditorId").value = noteId;
+    document.getElementById("noteBlocksEditor").innerHTML = noteId ? '<div class="loading-state">در حال باز کردن محتوا...</div>' : "";
+    document.getElementById("noteNewBodyField").hidden = Boolean(noteId);
+    if (heading) heading.textContent = noteId ? "ویرایش یادداشت" : "نوشتن یادداشت";
+    if (kicker) kicker.textContent = noteId ? "همگام با Notion" : "یادداشت جدید";
+    if (dialog?.showModal) dialog.showModal(); else dialog?.setAttribute("open", "");
+    if (!noteId) {
+      activeNoteDetail = { tag_ids: notesSelectedTagId ? [notesSelectedTagId] : [], blocks: [] };
+      const status = document.getElementById("noteStatus");
+      const date = document.getElementById("noteDate");
+      if (status && Array.from(status.options).some((option) => option.value === "Inbox")) status.value = "Inbox";
+      if (date) date.value = currentDateIso || getDateFromOffset(0);
+      renderNoteTagChoices();
+      setCheckedValues("note-tag", activeNoteDetail.tag_ids);
+      setCheckedValues("note-type", ["📝 Note"]);
+      setCheckedValues("note-author", ["✍️ Me"]);
+      refreshIconography();
+      return;
+    }
+    try {
+      let detail = dataCache.noteDetails.get(noteId);
+      if (!detail) {
+        const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { headers: getHeaders() });
+        if (!response.ok) throw new Error("باز کردن یادداشت ممکن نشد");
+        detail = await response.json();
+        dataCache.noteDetails.set(noteId, detail);
+      }
+      activeNoteDetail = detail;
+      document.getElementById("noteTitle").value = detail.title || "";
+      document.getElementById("noteStatus").value = detail.status || "";
+      document.getElementById("noteDate").value = String(detail.date || "").slice(0, 10);
+      document.getElementById("noteExternalUrl").value = detail.external_url || "";
+      document.getElementById("noteMore").value = detail.more || "";
+      document.getElementById("noteFavorite").checked = Boolean(detail.favorite);
+      document.getElementById("notePin").checked = Boolean(detail.pin);
+      document.getElementById("notePrivate").checked = Boolean(detail.private);
+      document.getElementById("noteArchived").checked = Boolean(detail.archived);
+      const readonly = document.getElementById("noteReadOnlyMeta");
+      if (readonly) {
+        const files = (detail.files || []).map((file) => ({ name: file.name || "فایل", url: file.external?.url || file.file?.url || "" }));
+        const sessions = detail.programming_sessions || [];
+        const rows = [
+          detail.jalali_date ? `<span>تاریخ شمسی محاسبه‌شده: <strong>${escapeReportText(toPersianDigits(detail.jalali_date))}</strong></span>` : "",
+          detail.created_time ? `<span>ایجاد: ${formatNoteTime(detail.created_time)}</span>` : "",
+          detail.last_edited_time ? `<span>آخرین ویرایش: ${formatNoteTime(detail.last_edited_time)}</span>` : "",
+          sessions.length ? `<span>Programming Session: ${sessions.map((item) => item.url ? `<a href="${escapeReportText(item.url)}" target="_blank" rel="noopener">${escapeReportText(item.title)}</a>` : escapeReportText(item.title)).join("، ")}</span>` : "",
+          files.length ? `<span>فایل‌ها: ${files.map((item) => item.url ? `<a href="${escapeReportText(item.url)}" target="_blank" rel="noopener">${escapeReportText(item.name)}</a>` : escapeReportText(item.name)).join("، ")}</span>` : "",
+        ].filter(Boolean);
+        readonly.hidden = !rows.length;
+        readonly.innerHTML = rows.join("");
+      }
+      setCheckedValues("note-type", detail.types);
+      setCheckedValues("note-author", detail.authors);
+      renderNoteTagChoices();
+      setCheckedValues("note-tag", detail.tag_ids);
+      renderNoteBlocks(detail.blocks);
+      refreshIconography();
+    } catch (error) {
+      console.error(error);
+      showToast("باز کردن محتوای یادداشت ممکن نشد", "error");
+      dialog?.close();
+    }
+  }
+
+  function selectedNoteValues(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((input) => input.value);
+  }
+
+  async function saveActiveNote() {
+    const id = document.getElementById("noteEditorId")?.value || "";
+    const title = document.getElementById("noteTitle")?.value.trim() || "";
+    if (!title) {
+      showToast("عنوان یادداشت را وارد کن", "warning");
+      document.getElementById("noteTitle")?.focus();
+      return;
+    }
+    const payload = {
+      title,
+      status: document.getElementById("noteStatus")?.value || null,
+      types: selectedNoteValues("note-type"),
+      authors: selectedNoteValues("note-author"),
+      tag_ids: selectedNoteValues("note-tag"),
+      favorite: Boolean(document.getElementById("noteFavorite")?.checked),
+      pin: Boolean(document.getElementById("notePin")?.checked),
+      private: Boolean(document.getElementById("notePrivate")?.checked),
+      archived: Boolean(document.getElementById("noteArchived")?.checked),
+      date: document.getElementById("noteDate")?.value || null,
+      external_url: document.getElementById("noteExternalUrl")?.value.trim() || null,
+      more: document.getElementById("noteMore")?.value.trim() || "",
+    };
+    if (id) {
+      payload.blocks = Array.from(document.querySelectorAll("[data-note-block-id]")).map((textarea) => ({ id: textarea.dataset.noteBlockId, text: textarea.value }));
+      payload.append_blocks = Array.from(document.querySelectorAll("[data-note-new-block]")).map((textarea) => textarea.value.trim()).filter(Boolean);
+    } else {
+      payload.body = document.getElementById("noteNewBody")?.value || "";
+    }
+    const button = document.getElementById("btnSaveNote");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch(id ? `/api/notes/${encodeURIComponent(id)}` : "/api/notes", {
+        method: id ? "PATCH" : "POST",
+        headers: { ...getHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || "ذخیره یادداشت ممکن نشد");
+      }
+      const result = await response.json();
+      const queued = Boolean(result.queued || response.headers.get("X-Offline-Queued") === "1");
+      if (result.note) {
+        dataCache.noteDetails.set(result.note.id, result.note);
+        const index = notesItems.findIndex((note) => note.id === result.note.id);
+        if (index >= 0) notesItems[index] = result.note; else notesItems.unshift(result.note);
+      } else if (queued) {
+        const optimistic = { ...payload, id: id || `offline-note-${Date.now()}`, title, tags: (notesSchemaData.tags || []).filter((tag) => payload.tag_ids.includes(tag.id)), last_edited_time: new Date().toISOString() };
+        const index = notesItems.findIndex((note) => note.id === id);
+        if (index >= 0) notesItems[index] = { ...notesItems[index], ...optimistic }; else notesItems.unshift(optimistic);
+      }
+      if (notesLastRequestUrl) await persistOfflineJson(notesLastRequestUrl, { items: notesItems, has_more: Boolean(notesNextCursor), next_cursor: notesNextCursor });
+      renderNotesList();
+      document.getElementById("noteEditorDialog")?.close();
+      showToast(queued ? "یادداشت آفلاین ذخیره شد و پس از اتصال همگام می‌شود" : "یادداشت ذخیره شد", "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.message || "ذخیره یادداشت ممکن نشد", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function cacheAllNotesForOffline() {
+    const button = document.getElementById("btnCacheAllNotes");
+    if (button) button.disabled = true;
+    showToast("دانلود فهرست یادداشت‌ها برای استفاده آفلاین شروع شد", "info");
+    try {
+      await loadNotesSchema(true);
+      const noteIds = [];
+      for (const archived of [false, true]) {
+        let cursor = null;
+        do {
+          const params = new URLSearchParams({ page_size: "100", archived: String(archived), sort: "edited_desc" });
+          if (cursor) params.set("cursor", cursor);
+          const response = await fetch(`/api/notes?${params.toString()}`, { headers: getHeaders() });
+          if (!response.ok) throw new Error("دانلود کامل نشد");
+          const data = await response.json();
+          noteIds.push(...(data.items || []).map((note) => note.id));
+          cursor = data.next_cursor || null;
+        } while (cursor);
+      }
+      let downloaded = 0;
+      for (const noteId of [...new Set(noteIds)]) {
+        const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { headers: getHeaders() });
+        if (response.ok) downloaded += 1;
+        await new Promise((resolve) => setTimeout(resolve, 360));
+      }
+      showToast(`${toPersianDigits(downloaded)} یادداشت با محتوا و ساختار تگ‌ها برای حالت آفلاین ذخیره شد`, "success");
+    } catch (error) {
+      console.error(error);
+      showToast("دانلود آفلاین یادداشت‌ها کامل نشد", "error");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
+  document.getElementById("btnCloseNoteEditor")?.addEventListener("click", () => document.getElementById("noteEditorDialog")?.close());
+  document.getElementById("btnSaveNote")?.addEventListener("click", saveActiveNote);
+  document.getElementById("btnRefreshNotes")?.addEventListener("click", () => {
+    notesSchemaData = null;
+    dataCache.notes.clear();
+    dataCache.noteDetails.clear();
+    loadNotes({ reset: true, force: true });
+  });
+  document.getElementById("btnCacheAllNotes")?.addEventListener("click", cacheAllNotesForOffline);
+  document.getElementById("btnToggleTagTree")?.addEventListener("click", () => document.getElementById("notesTagSidebar")?.classList.toggle("open"));
+  document.getElementById("btnCloseTagTree")?.addEventListener("click", () => document.getElementById("notesTagSidebar")?.classList.remove("open"));
+  document.getElementById("noteTagSearch")?.addEventListener("input", (event) => renderNoteTagChoices(event.target.value));
+  document.getElementById("btnAppendNoteBlock")?.addEventListener("click", () => {
+    const container = document.getElementById("noteBlocksEditor");
+    if (!container) return;
+    const label = document.createElement("label");
+    label.className = "note-block-editor";
+    label.innerHTML = '<span>پاراگراف جدید</span><textarea data-note-new-block placeholder="متن جدید..."></textarea>';
+    container.appendChild(label);
+    label.querySelector("textarea")?.focus();
+  });
+
+  document.getElementById("notesSearch")?.addEventListener("input", () => {
+    clearTimeout(notesSearchTimer);
+    notesSearchTimer = setTimeout(() => loadNotes({ reset: true }), 350);
+  });
+  ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter", "notesSort", "notesPageSize", "notesArchivedFilter"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", () => loadNotes({ reset: true }));
+  });
+  document.getElementById("btnClearNotesFilters")?.addEventListener("click", () => {
+    ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+    document.getElementById("notesSort").value = "edited_desc";
+    document.getElementById("notesArchivedFilter").checked = false;
+    notesSelectedTagId = "";
+    loadNotes({ reset: true });
+  });
+
+  document.querySelectorAll("[data-notes-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      notesCurrentView = button.dataset.notesView || "all";
+      if (notesCurrentView === "review") {
+        const statusFilter = document.getElementById("notesStatusFilter");
+        if (statusFilter) statusFilter.value = "";
+      }
+      document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item === button));
+      if (notesCurrentView === "tags") document.getElementById("notesTagSidebar")?.classList.add("open");
+      loadNotes({ reset: true });
+    });
+  });
+
+  document.getElementById("notesTagSidebar")?.addEventListener("click", (event) => {
+    const expand = event.target.closest("[data-tag-expand]");
+    if (expand) {
+      event.preventDefault();
+      expand.closest(".notes-tag-node")?.classList.toggle("collapsed");
+      return;
+    }
+    const button = event.target.closest("[data-note-tag]");
+    if (!button) return;
+    notesSelectedTagId = button.dataset.noteTag || "";
+    notesCurrentView = notesSelectedTagId ? "tags" : "all";
+    document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item.dataset.notesView === notesCurrentView));
+    document.getElementById("notesTagSidebar")?.classList.remove("open");
+    loadNotes({ reset: true });
+  });
+
+  document.getElementById("notesList")?.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-note-id]");
+    if (item) openNoteEditor(item.dataset.noteId);
+  });
+  document.getElementById("notesPagination")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-notes-page]");
+    if (!button || button.disabled) return;
+    if (button.dataset.notesPage === "next" && notesNextCursor) {
+      notesCursorStack.push(notesCursor);
+      notesCursor = notesNextCursor;
+    } else if (button.dataset.notesPage === "prev" && notesCursorStack.length) {
+      notesCursor = notesCursorStack.pop() || null;
+    }
+    loadNotes();
   });
 
   // ==========================================

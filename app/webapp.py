@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import (
     BOT_TOKEN,
@@ -88,6 +88,13 @@ from app.services.insights_service import calculate_habit_insights
 from app.services.habit_analytics_service import calculate_habit_streaks, calculate_consistency_matrix
 from app.services.reminder_settings_service import delete_reminder, list_reminders, save_reminder
 from app.services.scheduler_service import refresh_reminder_jobs
+from app.services.notes_service import (
+    create_note,
+    get_note_detail,
+    get_notes_schema,
+    query_notes,
+    update_note,
+)
 
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 
@@ -527,6 +534,45 @@ class WebCredentialsUpdateRequest(BaseModel):
     confirm_password: str
 
 
+class NoteCreateRequest(BaseModel):
+    title: str
+    body: str = ""
+    status: Optional[str] = None
+    types: List[str] = Field(default_factory=list)
+    authors: List[str] = Field(default_factory=list)
+    tag_ids: List[str] = Field(default_factory=list)
+    favorite: bool = False
+    pin: bool = False
+    private: bool = False
+    archived: bool = False
+    date: Optional[str] = None
+    external_url: Optional[str] = None
+    more: str = ""
+
+
+class NoteBlockUpdate(BaseModel):
+    id: str
+    text: str = ""
+    checked: Optional[bool] = None
+
+
+class NoteUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    status: Optional[str] = None
+    types: Optional[List[str]] = None
+    authors: Optional[List[str]] = None
+    tag_ids: Optional[List[str]] = None
+    favorite: Optional[bool] = None
+    pin: Optional[bool] = None
+    private: Optional[bool] = None
+    archived: Optional[bool] = None
+    date: Optional[str] = None
+    external_url: Optional[str] = None
+    more: Optional[str] = None
+    blocks: List[NoteBlockUpdate] = Field(default_factory=list)
+    append_blocks: List[str] = Field(default_factory=list)
+
+
 
 # ==========================================
 # 🚀 COMMON & PROFILE ENDPOINTS
@@ -654,6 +700,91 @@ async def get_me(user: Dict[str, Any] = Depends(get_current_user)):
         "today_iso": today_iso,
         "today_jalali": jalali_today
     }
+
+
+# ==========================================
+# NOTES & HIERARCHICAL TAGS
+# ==========================================
+
+@app.get("/api/notes/schema")
+async def notes_schema(user: Dict[str, Any] = Depends(get_current_user)):
+    try:
+        return await asyncio.to_thread(get_notes_schema)
+    except Exception as error:
+        logger.exception("Could not load notes schema")
+        raise HTTPException(status_code=502, detail="ساختار دیتابیس یادداشت‌ها دریافت نشد.") from error
+
+
+@app.get("/api/notes")
+async def notes_list(
+    search: str = "",
+    status_filter: List[str] = Query(default=[]),
+    type_filter: List[str] = Query(default=[]),
+    author_filter: List[str] = Query(default=[]),
+    tag_id: Optional[str] = None,
+    favorite: Optional[bool] = None,
+    archived: bool = False,
+    sort: str = "edited_desc",
+    page_size: int = Query(default=20, ge=5, le=100),
+    cursor: Optional[str] = None,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    try:
+        return await asyncio.to_thread(
+            query_notes,
+            search,
+            status_filter,
+            type_filter,
+            author_filter,
+            tag_id,
+            favorite,
+            archived,
+            sort,
+            page_size,
+            cursor,
+        )
+    except Exception as error:
+        logger.exception("Could not query notes")
+        raise HTTPException(status_code=502, detail="دریافت یادداشت‌ها ممکن نشد.") from error
+
+
+@app.get("/api/notes/{page_id}")
+async def note_detail(page_id: str, user: Dict[str, Any] = Depends(get_current_user)):
+    try:
+        return await asyncio.to_thread(get_note_detail, page_id)
+    except Exception as error:
+        logger.exception("Could not load note %s", page_id)
+        raise HTTPException(status_code=502, detail="باز کردن یادداشت ممکن نشد.") from error
+
+
+@app.post("/api/notes")
+async def note_create(payload: NoteCreateRequest, user: Dict[str, Any] = Depends(get_current_user)):
+    try:
+        note = await asyncio.to_thread(create_note, payload.model_dump())
+        return {"success": True, "note": note}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("Could not create note")
+        raise HTTPException(status_code=502, detail="ساخت یادداشت ممکن نشد.") from error
+
+
+@app.patch("/api/notes/{page_id}")
+async def note_update(
+    page_id: str,
+    payload: NoteUpdateRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    try:
+        values = payload.model_dump(exclude_unset=True)
+        values["blocks"] = [block.model_dump() for block in payload.blocks]
+        note = await asyncio.to_thread(update_note, page_id, values)
+        return {"success": True, "note": note}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("Could not update note %s", page_id)
+        raise HTTPException(status_code=502, detail="ذخیره تغییرات یادداشت ممکن نشد.") from error
 
 
 # ==========================================

@@ -1,0 +1,381 @@
+from __future__ import annotations
+
+import time
+from typing import Any, Dict, List, Optional
+
+from app.config import NOTION_DBID_NOTES
+from app.services.notion_service import _query_all_pages, notion
+
+
+_schema_cache: Dict[str, Any] = {"expires": 0.0, "value": None}
+_tag_cache: Dict[str, Any] = {"expires": 0.0, "value": None}
+EDITABLE_BLOCK_TYPES = {
+    "paragraph",
+    "heading_1",
+    "heading_2",
+    "heading_3",
+    "bulleted_list_item",
+    "numbered_list_item",
+    "to_do",
+    "quote",
+    "callout",
+    "code",
+}
+
+
+def _plain_text(items: Any) -> str:
+    if not isinstance(items, list):
+        return ""
+    return "".join(str(item.get("plain_text") or "") for item in items if isinstance(item, dict))
+
+
+def _database_and_source() -> tuple[str, str]:
+    if not NOTION_DBID_NOTES:
+        raise ValueError("NOTION_DBID_NOTES is not configured")
+    database = notion.databases.retrieve(database_id=NOTION_DBID_NOTES)
+    sources = database.get("data_sources", []) if isinstance(database, dict) else []
+    if not sources:
+        raise ValueError("The notes database has no accessible data source")
+    return str(NOTION_DBID_NOTES), str(sources[0]["id"])
+
+
+def _schema() -> Dict[str, Any]:
+    now = time.time()
+    if _schema_cache["value"] and _schema_cache["expires"] > now:
+        return _schema_cache["value"]
+    database_id, source_id = _database_and_source()
+    source = notion.data_sources.retrieve(data_source_id=source_id)
+    properties = source.get("properties", {}) if isinstance(source, dict) else {}
+    tag_property = properties.get("Tag", {})
+    relation = tag_property.get("relation", {}) if tag_property.get("type") == "relation" else {}
+    value = {
+        "database_id": database_id,
+        "source_id": source_id,
+        "tag_source_id": relation.get("data_source_id"),
+        "properties": properties,
+    }
+    _schema_cache.update(value=value, expires=now + 300)
+    return value
+
+
+def _property_options(name: str) -> List[Dict[str, str]]:
+    prop = _schema()["properties"].get(name, {})
+    body = prop.get(prop.get("type"), {})
+    return [
+        {"name": str(item.get("name") or ""), "color": str(item.get("color") or "default")}
+        for item in body.get("options", [])
+    ]
+
+
+def _title_from_page(page: Dict[str, Any]) -> str:
+    properties = page.get("properties", {})
+    prop = properties.get("Name", {})
+    if prop.get("type") != "title":
+        prop = next((value for value in properties.values() if value.get("type") == "title"), {})
+    return _plain_text(prop.get("title", [])) or "بدون عنوان"
+
+
+def _relation_ids(prop: Dict[str, Any]) -> List[str]:
+    return [str(item["id"]) for item in prop.get("relation", []) if item.get("id")]
+
+
+def _select_names(prop: Dict[str, Any]) -> List[str]:
+    prop_type = prop.get("type")
+    if prop_type == "multi_select":
+        return [str(item.get("name") or "") for item in prop.get("multi_select", [])]
+    if prop_type in {"select", "status"}:
+        item = prop.get(prop_type)
+        return [str(item.get("name") or "")] if item else []
+    return []
+
+
+def _formula_text(prop: Dict[str, Any]) -> str:
+    value = prop.get("formula", {})
+    value_type = value.get("type")
+    raw = value.get(value_type) if value_type else None
+    return "" if raw is None else str(raw)
+
+
+def _tag_data(force: bool = False) -> Dict[str, Any]:
+    now = time.time()
+    if not force and _tag_cache["value"] and _tag_cache["expires"] > now:
+        return _tag_cache["value"]
+    source_id = _schema().get("tag_source_id")
+    if not source_id:
+        value = {"items": [], "tree": [], "by_id": {}}
+        _tag_cache.update(value=value, expires=now + 300)
+        return value
+    rows = _query_all_pages(notion.data_sources.query, {"data_source_id": source_id})
+    items: List[Dict[str, Any]] = []
+    for page in rows:
+        props = page.get("properties", {})
+        parent_ids = _relation_ids(props.get("Parent item", {}))
+        if not parent_ids:
+            parent_ids = _relation_ids(props.get("Parent Tags", {}))
+        item = {
+            "id": str(page.get("id") or ""),
+            "name": _title_from_page(page),
+            "parent_id": parent_ids[0] if parent_ids else None,
+            "main_topic_ids": _relation_ids(props.get("Main Topic", {})),
+            "description": _plain_text(props.get("Description", {}).get("rich_text", [])),
+            "favorite": bool(props.get("Favorite", {}).get("checkbox")),
+            "private": bool(props.get("Private", {}).get("checkbox")),
+            "archived": bool(props.get("Archived", {}).get("checkbox")),
+            "note_count": _formula_text(props.get("Note Count", {})),
+        }
+        items.append(item)
+    by_id = {item["id"]: item for item in items}
+    children: Dict[Optional[str], List[Dict[str, Any]]] = {}
+    for item in items:
+        parent_id = item["parent_id"] if item["parent_id"] in by_id else None
+        children.setdefault(parent_id, []).append(item)
+    for group in children.values():
+        group.sort(key=lambda item: (not item["favorite"], item["name"].casefold()))
+
+    def branch(item: Dict[str, Any], seen: set[str]) -> Dict[str, Any]:
+        if item["id"] in seen:
+            return {**item, "children": []}
+        next_seen = {*seen, item["id"]}
+        return {
+            **item,
+            "children": [branch(child, next_seen) for child in children.get(item["id"], [])],
+        }
+
+    value = {
+        "items": items,
+        "tree": [branch(item, set()) for item in children.get(None, [])],
+        "by_id": by_id,
+    }
+    _tag_cache.update(value=value, expires=now + 300)
+    return value
+
+
+def get_notes_schema() -> Dict[str, Any]:
+    return {
+        "statuses": _property_options("Status"),
+        "types": _property_options("Type"),
+        "authors": _property_options("Author"),
+        "tags": _tag_data()["items"],
+        "tag_tree": _tag_data()["tree"],
+    }
+
+
+def _serialize_note(page: Dict[str, Any], tag_names: Dict[str, str]) -> Dict[str, Any]:
+    props = page.get("properties", {})
+    tag_ids = _relation_ids(props.get("Tag", {}))
+    status_names = _select_names(props.get("Status", {}))
+    date_value = props.get("Date_", {}).get("date") or {}
+    return {
+        "id": str(page.get("id") or ""),
+        "title": _title_from_page(page),
+        "url": page.get("url"),
+        "status": status_names[0] if status_names else "",
+        "types": _select_names(props.get("Type", {})),
+        "authors": _select_names(props.get("Author", {})),
+        "tag_ids": tag_ids,
+        "tags": [{"id": tag_id, "name": tag_names.get(tag_id, "تگ ناشناخته")} for tag_id in tag_ids],
+        "favorite": bool(props.get("Favorite", {}).get("checkbox")),
+        "pin": bool(props.get("Pin", {}).get("checkbox")),
+        "private": bool(props.get("Private", {}).get("checkbox")),
+        "archived": bool(props.get("Archived", {}).get("checkbox")),
+        "date": date_value.get("start"),
+        "created_time": page.get("created_time"),
+        "last_edited_time": page.get("last_edited_time"),
+        "external_url": props.get("URL", {}).get("url"),
+        "more": _plain_text(props.get("More...", {}).get("rich_text", [])),
+        "files": props.get("Files", {}).get("files", []),
+        "programming_session_ids": _relation_ids(props.get("Programming Session", {})),
+        "jalali_date": _formula_text(props.get("Date", {})),
+        "edited_label": _formula_text(props.get("Edited", {})),
+    }
+
+
+def query_notes(
+    search: str = "",
+    statuses: Optional[List[str]] = None,
+    note_types: Optional[List[str]] = None,
+    authors: Optional[List[str]] = None,
+    tag_id: Optional[str] = None,
+    favorite: Optional[bool] = None,
+    archived: bool = False,
+    sort: str = "edited_desc",
+    page_size: int = 20,
+    cursor: Optional[str] = None,
+) -> Dict[str, Any]:
+    filters: List[Dict[str, Any]] = []
+    if search.strip():
+        filters.append({"property": "Name", "title": {"contains": search.strip()}})
+    for values, property_name, property_type in (
+        (statuses or [], "Status", "status"),
+        (note_types or [], "Type", "multi_select"),
+        (authors or [], "Author", "multi_select"),
+    ):
+        if values:
+            filters.append({
+                "or": [
+                    {"property": property_name, property_type: {"equals" if property_type == "status" else "contains": value}}
+                    for value in values
+                ]
+            })
+    if tag_id:
+        filters.append({"property": "Tag", "relation": {"contains": tag_id}})
+    if favorite is not None:
+        filters.append({"property": "Favorite", "checkbox": {"equals": favorite}})
+    filters.append({"property": "Archived", "checkbox": {"equals": archived}})
+    sort_map = {
+        "created_desc": ("Created time", "descending"),
+        "created_asc": ("Created time", "ascending"),
+        "edited_asc": ("Last edited time", "ascending"),
+        "title_asc": ("Name", "ascending"),
+    }
+    sort_property, direction = sort_map.get(sort, ("Last edited time", "descending"))
+    kwargs: Dict[str, Any] = {
+        "data_source_id": _schema()["source_id"],
+        "page_size": min(100, max(5, page_size)),
+        "sorts": [{"property": sort_property, "direction": direction}],
+    }
+    if filters:
+        kwargs["filter"] = filters[0] if len(filters) == 1 else {"and": filters}
+    if cursor:
+        kwargs["start_cursor"] = cursor
+    result = notion.data_sources.query(**kwargs)
+    tags = _tag_data()["by_id"]
+    tag_names = {tag_id: item["name"] for tag_id, item in tags.items()}
+    return {
+        "items": [_serialize_note(page, tag_names) for page in result.get("results", [])],
+        "has_more": bool(result.get("has_more")),
+        "next_cursor": result.get("next_cursor"),
+    }
+
+
+def _serialize_block(block: Dict[str, Any]) -> Dict[str, Any]:
+    block_type = str(block.get("type") or "unsupported")
+    body = block.get(block_type, {}) if isinstance(block.get(block_type), dict) else {}
+    rich_text = body.get("rich_text", [])
+    return {
+        "id": str(block.get("id") or ""),
+        "type": block_type,
+        "text": _plain_text(rich_text),
+        "checked": bool(body.get("checked")) if block_type == "to_do" else None,
+        "language": body.get("language") if block_type == "code" else None,
+        "editable": block_type in EDITABLE_BLOCK_TYPES,
+        "has_children": bool(block.get("has_children")),
+    }
+
+
+def _collect_note_blocks(block_id: str, depth: int = 0, remaining: int = 300) -> List[Dict[str, Any]]:
+    if remaining <= 0 or depth > 5:
+        return []
+    raw_blocks = _query_all_pages(notion.blocks.children.list, {"block_id": block_id})
+    collected: List[Dict[str, Any]] = []
+    for raw in raw_blocks:
+        if len(collected) >= remaining:
+            break
+        block = _serialize_block(raw)
+        block["depth"] = depth
+        collected.append(block)
+        if raw.get("has_children"):
+            children = _collect_note_blocks(str(raw.get("id")), depth + 1, remaining - len(collected))
+            collected.extend(children)
+    return collected[:remaining]
+
+
+def get_note_detail(page_id: str) -> Dict[str, Any]:
+    page = notion.pages.retrieve(page_id=page_id)
+    tags = _tag_data()["by_id"]
+    note = _serialize_note(page, {tag_id: item["name"] for tag_id, item in tags.items()})
+    note["blocks"] = _collect_note_blocks(page_id)
+    sessions: List[Dict[str, str]] = []
+    for relation_id in note.get("programming_session_ids", [])[:20]:
+        try:
+            related = notion.pages.retrieve(page_id=relation_id)
+            sessions.append({
+                "id": relation_id,
+                "title": _title_from_page(related),
+                "url": str(related.get("url") or ""),
+            })
+        except Exception:
+            sessions.append({"id": relation_id, "title": "Programming Session", "url": ""})
+    note["programming_sessions"] = sessions
+    return note
+
+
+def _rich_text(value: str) -> List[Dict[str, Any]]:
+    if not value:
+        return []
+    return [
+        {"type": "text", "text": {"content": value[index:index + 2000]}}
+        for index in range(0, min(len(value), 200_000), 2000)
+    ]
+
+
+def _build_properties(payload: Dict[str, Any], partial: bool = False) -> Dict[str, Any]:
+    props: Dict[str, Any] = {}
+    mappings = {
+        "title": ("Name", lambda value: {"title": _rich_text(str(value))}),
+        "status": ("Status", lambda value: {"status": {"name": str(value)}} if value else {"status": None}),
+        "types": ("Type", lambda value: {"multi_select": [{"name": str(item)} for item in value]}),
+        "authors": ("Author", lambda value: {"multi_select": [{"name": str(item)} for item in value]}),
+        "tag_ids": ("Tag", lambda value: {"relation": [{"id": str(item)} for item in value]}),
+        "favorite": ("Favorite", lambda value: {"checkbox": bool(value)}),
+        "pin": ("Pin", lambda value: {"checkbox": bool(value)}),
+        "private": ("Private", lambda value: {"checkbox": bool(value)}),
+        "archived": ("Archived", lambda value: {"checkbox": bool(value)}),
+        "date": ("Date_", lambda value: {"date": {"start": str(value)}} if value else {"date": None}),
+        "external_url": ("URL", lambda value: {"url": str(value) if value else None}),
+        "more": ("More...", lambda value: {"rich_text": _rich_text(str(value))}),
+    }
+    for key, (property_name, builder) in mappings.items():
+        if key in payload and (partial or payload.get(key) is not None):
+            props[property_name] = builder(payload.get(key))
+    return props
+
+
+def create_note(payload: Dict[str, Any]) -> Dict[str, Any]:
+    title = str(payload.get("title") or "").strip()
+    if not title:
+        raise ValueError("عنوان یادداشت نمی‌تواند خالی باشد")
+    properties = _build_properties(payload)
+    properties.setdefault("Name", {"title": _rich_text(title)})
+    body = str(payload.get("body") or "").strip()
+    children = [{"object": "block", "type": "paragraph", "paragraph": {"rich_text": _rich_text(body)}}] if body else []
+    page = notion.pages.create(
+        parent={"database_id": _schema()["database_id"]},
+        properties=properties,
+        children=children,
+    )
+    return get_note_detail(str(page["id"]))
+
+
+def update_note(page_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    properties = _build_properties(payload, partial=True)
+    if properties:
+        notion.pages.update(page_id=page_id, properties=properties)
+    requested_blocks = payload.get("blocks") or []
+    available = {
+        block["id"]: block
+        for block in _collect_note_blocks(page_id)
+        if block.get("type") in EDITABLE_BLOCK_TYPES
+    }
+    for update in requested_blocks:
+        block_id = str(update.get("id") or "")
+        original = available.get(block_id)
+        if not original:
+            continue
+        block_type = str(original["type"])
+        body: Dict[str, Any] = {"rich_text": _rich_text(str(update.get("text") or ""))}
+        if block_type == "to_do":
+            body["checked"] = bool(update.get("checked"))
+        if block_type == "code":
+            body["language"] = original.get("language") or "plain text"
+        notion.blocks.update(block_id=block_id, **{block_type: body})
+    append_blocks = [str(value).strip() for value in payload.get("append_blocks", []) if str(value).strip()]
+    if append_blocks:
+        notion.blocks.children.append(
+            block_id=page_id,
+            children=[
+                {"object": "block", "type": "paragraph", "paragraph": {"rich_text": _rich_text(value)}}
+                for value in append_blocks
+            ],
+        )
+    return get_note_detail(page_id)
