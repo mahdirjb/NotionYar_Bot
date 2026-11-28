@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import re
 from typing import Any, Dict, List, Optional
 
 from app.config import NOTION_DBID_NOTES
@@ -96,6 +97,12 @@ def _formula_text(prop: Dict[str, Any]) -> str:
     return "" if raw is None else str(raw)
 
 
+def _note_count(prop: Dict[str, Any]) -> Optional[int]:
+    text = _formula_text(prop)
+    match = re.search(r"\d+", text.replace(",", ""))
+    return int(match.group(0)) if match else None
+
+
 def _tag_data(force: bool = False) -> Dict[str, Any]:
     now = time.time()
     if not force and _tag_cache["value"] and _tag_cache["expires"] > now:
@@ -121,7 +128,7 @@ def _tag_data(force: bool = False) -> Dict[str, Any]:
             "favorite": bool(props.get("Favorite", {}).get("checkbox")),
             "private": bool(props.get("Private", {}).get("checkbox")),
             "archived": bool(props.get("Archived", {}).get("checkbox")),
-            "note_count": _formula_text(props.get("Note Count", {})),
+            "note_count": _note_count(props.get("Note Count", {})),
         }
         items.append(item)
     by_id = {item["id"]: item for item in items}
@@ -252,15 +259,30 @@ def _serialize_block(block: Dict[str, Any]) -> Dict[str, Any]:
     block_type = str(block.get("type") or "unsupported")
     body = block.get(block_type, {}) if isinstance(block.get(block_type), dict) else {}
     rich_text = body.get("rich_text", [])
-    return {
+    source_type = str(body.get("type") or "")
+    source = body.get(source_type, {}) if source_type in {"file", "external"} else {}
+    icon = body.get("icon") if isinstance(body.get("icon"), dict) else {}
+    icon_type = str(icon.get("type") or "")
+    icon_source = icon.get(icon_type, {}) if icon_type in {"file", "external"} else {}
+    result = {
         "id": str(block.get("id") or ""),
         "type": block_type,
         "text": _plain_text(rich_text),
+        "caption": _plain_text(body.get("caption", [])),
         "checked": bool(body.get("checked")) if block_type == "to_do" else None,
         "language": body.get("language") if block_type == "code" else None,
         "editable": block_type in EDITABLE_BLOCK_TYPES,
         "has_children": bool(block.get("has_children")),
+        "url": body.get("url") or source.get("url"),
+        "title": body.get("title") or "",
+        "expression": body.get("expression") or "",
+        "cells": [_plain_text(cell) for cell in body.get("cells", [])] if block_type == "table_row" else [],
+        "icon": icon.get("emoji") or icon_source.get("url") or "",
     }
+    if block_type == "link_to_page":
+        result["linked_page_id"] = body.get(body.get("type"))
+        result["linked_page_type"] = body.get("type")
+    return result
 
 
 def _collect_note_blocks(block_id: str, depth: int = 0, remaining: int = 300) -> List[Dict[str, Any]]:
@@ -285,6 +307,20 @@ def get_note_detail(page_id: str) -> Dict[str, Any]:
     tags = _tag_data()["by_id"]
     note = _serialize_note(page, {tag_id: item["name"] for tag_id, item in tags.items()})
     note["blocks"] = _collect_note_blocks(page_id)
+    for block in note["blocks"]:
+        linked_id = block.get("linked_page_id")
+        if block.get("type") != "link_to_page" or not linked_id:
+            continue
+        try:
+            if block.get("linked_page_type") == "database_id":
+                linked = notion.databases.retrieve(database_id=linked_id)
+                block["title"] = _plain_text(linked.get("title", [])) or "دیتابیس مرتبط"
+            else:
+                linked = notion.pages.retrieve(page_id=linked_id)
+                block["title"] = _title_from_page(linked)
+            block["url"] = str(linked.get("url") or "")
+        except Exception:
+            block["title"] = "صفحه مرتبط"
     sessions: List[Dict[str, str]] = []
     for relation_id in note.get("programming_session_ids", [])[:20]:
         try:

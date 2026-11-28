@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.23.1
+// NotionYar Telegram Mini App v6.23.5
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -1270,7 +1270,7 @@
     "tab-life": ["روزمرگی", "اتفاق‌های کوچک روز را از دست نده", "ثبت‌های روزمره را سریع وارد کن و فاصله‌ها را زیر نظر بگیر.", "ثبت سریع"],
     "tab-spiritual": ["مسیر معنوی", "نماز و تلاوت را با آرامش دنبال کن", "وضعیت روزانه و جزئیات مسیر معنوی در دسترس توست.", "مسیر من"],
     "tab-reports": ["گزارش‌ها", "روندها را روشن و قابل مقایسه ببین", "خلاصه و جزئیات همه بخش‌ها در بازه دلخواه.", "تحلیل"],
-    "tab-notes": ["کتابخانه شخصی", "فکرها و آموخته‌ها را یک‌جا نگه دار", "یادداشت‌ها، موضوعات و تگ‌های سلسله‌مراتبی با Notion همگام‌اند.", "یادداشت‌ها"],
+    "tab-notes": ["کتابخانه شخصی", "فکرها و آموخته‌ها را یک‌جا نگه دار", "یادداشت‌ها، موضوعات و تگ‌های سلسله‌مراتبی با نوشن همگام‌اند.", "یادداشت‌ها"],
     "tab-admin": ["مدیریت", "برنامه را مطابق نیازت تنظیم کن", "خوانایی، همگام‌سازی، ورود وب و یادآورها را از اینجا کنترل کن.", "تنظیمات"],
   };
 
@@ -1767,6 +1767,8 @@
         const display = document.getElementById("editLifeDateDisplay");
         if (isoInput) isoInput.value = isoDate;
         if (display) display.textContent = `📅 ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`;
+      } else if (activeDatePickerTarget === "note") {
+        updateNoteDateControl(isoDate);
       }
 
       document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
@@ -1797,6 +1799,7 @@
     if (target === "spiritual_report_from") currentIso = customSpiritualReportStartDate || currentDateIso;
     if (target === "spiritual_report_to") currentIso = customSpiritualReportEndDate || currentDateIso;
     if (target === "edit_life") currentIso = document.getElementById("editLifeDateIso")?.value || currentDateIso;
+    if (target === "note") currentIso = document.getElementById("noteDate")?.value || currentDateIso;
 
     if (typeof currentIso === "string") {
       currentIso = currentIso.split("T")[0].split(" ")[0].trim();
@@ -1855,6 +1858,7 @@
   document.getElementById("btnHabitAnalyticsTo")?.addEventListener("click", () => openPersianDatePicker("habit_analytics_to"));
   document.getElementById("btnSpReportFrom")?.addEventListener("click", () => openPersianDatePicker("spiritual_report_from"));
   document.getElementById("btnSpReportTo")?.addEventListener("click", () => openPersianDatePicker("spiritual_report_to"));
+  document.getElementById("btnOpenNoteDatePicker")?.addEventListener("click", () => openPersianDatePicker("note"));
 
 
   initPersianDatePickerModal();
@@ -6639,8 +6643,29 @@
   // ==========================================
   let notesLastRequestUrl = "";
 
+  function updateNoteDateControl(value) {
+    const input = document.getElementById("noteDate");
+    const label = document.getElementById("noteDateLabel");
+    const iso = String(value || "").slice(0, 10);
+    if (input) input.value = iso;
+    if (label) label.textContent = iso ? formatIsoToJalaliDisplay(iso) : "انتخاب تاریخ شمسی";
+  }
+
+  function updateNoteChoiceSummary(name) {
+    const inputs = Array.from(document.querySelectorAll(`input[name="${name}"]`));
+    const details = inputs[0]?.closest(".note-choice-dropdown");
+    const label = details?.dataset.label || (name === "note-type" ? "نوع یادداشت" : "نویسنده یا منبع");
+    const count = inputs.filter((input) => input.checked).length;
+    const text = details?.querySelector("summary span");
+    if (text) text.textContent = count ? `${label} (${toPersianDigits(count)})` : label;
+  }
+
   function noteOptionLabel(option) {
     return String(option?.name || "").trim();
+  }
+
+  function localizeNoteLabel(value) {
+    return String(value || "").replace(/\bNotes\b/gi, "یادداشت‌ها").replace(/\bNote\b/gi, "یادداشت");
   }
 
   function fillNotesSelect(selectId, options, emptyLabel) {
@@ -6648,7 +6673,7 @@
     if (!select) return;
     select.innerHTML = `<option value="">${escapeReportText(emptyLabel)}</option>` + (options || []).map((item) => {
       const name = noteOptionLabel(item);
-      return `<option value="${escapeReportText(name)}">${escapeReportText(name)}</option>`;
+      return `<option value="${escapeReportText(name)}">${escapeReportText(localizeNoteLabel(name))}</option>`;
     }).join("");
   }
 
@@ -6657,7 +6682,7 @@
     if (!container) return;
     container.innerHTML = (options || []).map((item) => {
       const name = noteOptionLabel(item);
-      return `<label class="note-inline-choice"><input type="checkbox" name="${inputName}" value="${escapeReportText(name)}"><span>${escapeReportText(name)}</span></label>`;
+      return `<label class="note-inline-choice"><input type="checkbox" name="${inputName}" value="${escapeReportText(name)}"><span>${escapeReportText(localizeNoteLabel(name))}</span></label>`;
     }).join("");
   }
 
@@ -6670,27 +6695,34 @@
     container.innerHTML = tags.map((tag) => `
       <label class="note-tag-choice">
         <input type="checkbox" name="note-tag" value="${escapeReportText(tag.id)}" ${selected.has(tag.id) ? "checked" : ""}>
-        <span>${escapeReportText(tag.name)}</span>
+        <span>${escapeReportText(localizeNoteLabel(tag.name))}</span>
       </label>`).join("") || '<div class="report-empty">تگی مطابق جست‌وجو پیدا نشد.</div>';
   }
 
-  function renderTagTreeNode(node) {
+  function renderTagTreeNode(node, depth = 0) {
     const children = node.children || [];
-    return `<div class="notes-tag-node ${children.length ? "collapsed" : ""}" data-tag-node="${escapeReportText(node.id)}">
+    return `<div class="notes-tag-node ${depth === 0 ? "notes-tag-root" : ""} ${children.length ? "collapsed" : ""}" data-tag-node="${escapeReportText(node.id)}">
       <button type="button" data-note-tag="${escapeReportText(node.id)}" title="${escapeReportText(node.description || node.name)}">
-        <span class="tag-expand" data-tag-expand>${children.length ? "⌄" : "•"}</span>
-        <span class="tag-name">${escapeReportText(node.name)}</span>
-        ${node.note_count ? `<span class="tag-count">${toPersianDigits(node.note_count)}</span>` : ""}
+        <span class="tag-expand" data-tag-expand>${children.length ? '<i data-lucide="chevron-down"></i>' : '<i data-lucide="tag"></i>'}</span>
+        <span class="tag-name">${escapeReportText(localizeNoteLabel(node.name))}</span>
+        ${node.note_count !== null && node.note_count !== undefined ? `<span class="tag-count">${toPersianDigits(node.note_count)} یادداشت</span>` : ""}
       </button>
-      ${children.length ? `<div class="notes-tag-children">${children.map(renderTagTreeNode).join("")}</div>` : ""}
+      ${children.length ? `<div class="notes-tag-children">${children.map((child) => renderTagTreeNode(child, depth + 1)).join("")}</div>` : ""}
     </div>`;
   }
 
   function renderNotesTagTree() {
     const tree = document.getElementById("notesTagTree");
     if (!tree || !notesSchemaData) return;
-    tree.innerHTML = (notesSchemaData.tag_tree || []).map(renderTagTreeNode).join("") || '<div class="report-empty">ساختار تگی یافت نشد.</div>';
+    tree.innerHTML = (notesSchemaData.tag_tree || []).map((node) => renderTagTreeNode(node, 0)).join("") || '<div class="report-empty">ساختار تگی یافت نشد.</div>';
     syncActiveNotesTag();
+    refreshIconography();
+  }
+
+  function syncNotesTopicBrowser() {
+    const browser = document.getElementById("notesTagSidebar");
+    if (!browser) return;
+    browser.hidden = notesCurrentView !== "tags";
   }
 
   function syncActiveNotesTag() {
@@ -6773,14 +6805,16 @@
       renderNotesPagination();
       return;
     }
+    const tagLimit = Number(localStorage.getItem("notionyar_notes_tag_limit") || document.getElementById("notesTagLimit")?.value || 3);
     list.innerHTML = notesItems.map((note) => {
       const icons = [note.favorite ? "star" : "", note.pin ? "pin" : "", note.private ? "lock" : ""].filter(Boolean);
-      const meta = [note.status, ...(note.types || []).slice(0, 2)].filter(Boolean);
+      const meta = [note.status, ...(note.types || []).slice(0, 2)].filter(Boolean).map(localizeNoteLabel);
+      const visibleTags = tagLimit >= 99 ? (note.tags || []) : (note.tags || []).slice(0, Math.max(0, tagLimit));
       return `<button type="button" class="note-list-item" data-note-id="${escapeReportText(note.id)}">
         <span class="note-item-main">
           <span class="note-item-title-row">${icons.map((icon) => `<i data-lucide="${icon}"></i>`).join("")}<strong class="note-item-title">${escapeReportText(note.title)}</strong></span>
           <span class="note-item-meta">${meta.map((value, index) => `<span class="note-meta-badge ${index === 0 ? "note-status-badge" : ""}">${escapeReportText(value)}</span>`).join("")}</span>
-          <span class="note-item-tags">${(note.tags || []).slice(0, 4).map((tag) => `<span class="note-tag-badge"># ${escapeReportText(tag.name)}</span>`).join("")}${(note.tags || []).length > 4 ? `<span class="note-tag-badge">+${toPersianDigits(note.tags.length - 4)}</span>` : ""}</span>
+          ${tagLimit > 0 ? `<span class="note-item-tags">${visibleTags.map((tag) => `<span class="note-tag-badge"><i data-lucide="tag"></i>${escapeReportText(localizeNoteLabel(tag.name))}</span>`).join("")}${(note.tags || []).length > visibleTags.length ? `<span class="note-tag-badge note-tag-more">+${toPersianDigits(note.tags.length - visibleTags.length)}</span>` : ""}</span>` : ""}
         </span>
         <time class="note-item-time" datetime="${escapeReportText(note.last_edited_time || "")}">${formatNoteTime(note.last_edited_time)}</time>
       </button>`;
@@ -6840,20 +6874,65 @@
   function setCheckedValues(name, values) {
     const selected = new Set(values || []);
     document.querySelectorAll(`input[name="${name}"]`).forEach((input) => { input.checked = selected.has(input.value); });
+    updateNoteChoiceSummary(name);
   }
 
   function blockTypeLabel(type) {
-    return ({ paragraph: "پاراگراف", heading_1: "عنوان ۱", heading_2: "عنوان ۲", heading_3: "عنوان ۳", bulleted_list_item: "فهرست", numbered_list_item: "فهرست شماره‌ای", to_do: "کار", quote: "نقل‌قول", callout: "توضیح", code: "کد" })[type] || type;
+    return ({ paragraph: "پاراگراف", heading_1: "عنوان ۱", heading_2: "عنوان ۲", heading_3: "عنوان ۳", bulleted_list_item: "فهرست", numbered_list_item: "فهرست شماره‌ای", to_do: "کار", quote: "نقل‌قول", callout: "توضیح", code: "کد", image: "تصویر", file: "فایل", pdf: "PDF", video: "ویدیو", audio: "صدا", bookmark: "نشانک", embed: "محتوای تعبیه‌شده", link_preview: "پیش‌نمایش لینک", child_database: "دیتابیس", child_page: "صفحه", table: "جدول", table_row: "ردیف جدول", equation: "فرمول", divider: "جداکننده" })[type] || type;
+  }
+
+  function safeNoteAssetUrl(value) {
+    try {
+      const url = new URL(String(value || ""), window.location.origin);
+      return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function renderReadOnlyNoteBlock(block, indent) {
+    const type = String(block.type || "unsupported");
+    const label = escapeReportText(blockTypeLabel(type));
+    const text = escapeReportText(block.text || block.title || block.caption || "");
+    const url = safeNoteAssetUrl(block.url);
+    const style = `style="--note-depth:${indent}px"`;
+    if (type === "image" && url) return `<figure class="note-media-block note-image-block" ${style}><img src="${escapeReportText(url)}" alt="${escapeReportText(block.caption || block.title || "تصویر یادداشت")}" loading="lazy">${block.caption ? `<figcaption>${escapeReportText(block.caption)}</figcaption>` : ""}</figure>`;
+    if (["video", "audio"].includes(type) && url) return `<div class="note-media-block" ${style}>${type === "video" ? `<video controls preload="metadata" src="${escapeReportText(url)}"></video>` : `<audio controls preload="metadata" src="${escapeReportText(url)}"></audio>`}${block.caption ? `<small>${escapeReportText(block.caption)}</small>` : ""}</div>`;
+    if (["file", "pdf"].includes(type) && url) return `<a class="note-asset-link" ${style} href="${escapeReportText(url)}" target="_blank" rel="noopener"><i data-lucide="${type === "pdf" ? "file-text" : "paperclip"}"></i><span>${text || label}</span><i data-lucide="external-link"></i></a>`;
+    if (["bookmark", "embed", "link_preview"].includes(type) && url) return `<a class="note-link-preview" ${style} href="${escapeReportText(url)}" target="_blank" rel="noopener"><i data-lucide="link-2"></i><span><strong>${text || label}</strong><small>${escapeReportText(url)}</small></span><i data-lucide="external-link"></i></a>`;
+    if (["child_database", "child_page", "link_to_page"].includes(type)) {
+      const icon = type === "child_database" ? "database" : "file-text";
+      const content = `<i data-lucide="${icon}"></i><span><small>${type === "link_to_page" ? "صفحه مرتبط" : label}</small><strong>${text || "بدون عنوان"}</strong></span>${url ? '<i data-lucide="external-link"></i>' : ""}`;
+      return url ? `<a class="note-linked-block" ${style} href="${escapeReportText(url)}" target="_blank" rel="noopener">${content}</a>` : `<div class="note-linked-block" ${style}>${content}</div>`;
+    }
+    if (type === "table") return `<div class="note-table-heading" ${style}><i data-lucide="table-2"></i><span>جدول</span></div>`;
+    if (type === "table_row") return `<div class="note-table-row" ${style}>${(block.cells || []).map((cell) => `<span>${escapeReportText(cell)}</span>`).join("")}</div>`;
+    if (type === "equation") return `<div class="note-equation" ${style} dir="ltr">${escapeReportText(block.expression || block.text || "")}</div>`;
+    if (type === "divider") return `<hr class="note-divider" ${style}>`;
+    if (["column", "column_list", "synced_block"].includes(type)) return "";
+    return `<div class="note-block-unsupported" ${style}><i data-lucide="box"></i><span><strong>${label}</strong>${text ? ` — ${text}` : ""}</span></div>`;
   }
 
   function renderNoteBlocks(blocks) {
     const container = document.getElementById("noteBlocksEditor");
     if (!container) return;
     container.innerHTML = (blocks || []).map((block) => {
-      if (!block.editable) return `<div class="note-block-unsupported"><strong>${escapeReportText(blockTypeLabel(block.type))}</strong><span> این Block برای جلوگیری از حذف ناخواسته فقط خواندنی است.</span></div>`;
       const indent = Math.min(48, Number(block.depth || 0) * 12);
-      return `<label class="note-block-editor" style="margin-inline-start:${indent}px"><span>${escapeReportText(blockTypeLabel(block.type))}</span><textarea data-note-block-id="${escapeReportText(block.id)}" data-note-block-type="${escapeReportText(block.type)}">${escapeReportText(block.text || "")}</textarea></label>`;
+      if (!block.editable) return renderReadOnlyNoteBlock(block, indent);
+      const empty = !String(block.text || "").trim();
+      if (empty && ["callout", "heading_1", "heading_2", "heading_3", "code", "quote"].includes(block.type)) return "";
+      const todo = block.type === "to_do" ? `<input class="note-todo-check" type="checkbox" data-note-block-check="${escapeReportText(block.id)}" ${block.checked ? "checked" : ""}>` : "";
+      return `<label class="note-block-editor note-block-${escapeReportText(block.type)} ${empty ? "note-block-empty" : ""}" style="--note-depth:${indent}px"><span>${escapeReportText(blockTypeLabel(block.type))}</span>${todo}<textarea rows="1" aria-label="${escapeReportText(blockTypeLabel(block.type))}" data-note-block-id="${escapeReportText(block.id)}" data-note-block-type="${escapeReportText(block.type)}">${escapeReportText(block.text || "")}</textarea></label>`;
     }).join("");
+    requestAnimationFrame(() => container.querySelectorAll("textarea").forEach(autoSizeNoteTextarea));
+    refreshIconography();
+  }
+
+  function autoSizeNoteTextarea(textarea) {
+    if (!textarea) return;
+    textarea.style.height = "0px";
+    const minimum = textarea.closest(".note-block-empty") ? 18 : 36;
+    textarea.style.height = `${Math.max(minimum, textarea.scrollHeight)}px`;
   }
 
   async function openNoteEditor(noteId = "") {
@@ -6863,18 +6942,20 @@
     const kicker = document.getElementById("noteEditorKicker");
     activeNoteDetail = null;
     document.getElementById("noteEditorForm")?.reset();
+    const propertiesPanel = document.querySelector(".note-properties-panel");
+    if (propertiesPanel) propertiesPanel.open = false;
+    document.querySelectorAll(".note-choice-dropdown").forEach((item) => { item.open = false; });
     document.getElementById("noteEditorId").value = noteId;
     document.getElementById("noteBlocksEditor").innerHTML = noteId ? '<div class="loading-state">در حال باز کردن محتوا...</div>' : "";
     document.getElementById("noteNewBodyField").hidden = Boolean(noteId);
     if (heading) heading.textContent = noteId ? "ویرایش یادداشت" : "نوشتن یادداشت";
-    if (kicker) kicker.textContent = noteId ? "همگام با Notion" : "یادداشت جدید";
+    if (kicker) kicker.textContent = noteId ? "همگام با نوشن" : "یادداشت جدید";
     if (dialog?.showModal) dialog.showModal(); else dialog?.setAttribute("open", "");
     if (!noteId) {
       activeNoteDetail = { tag_ids: notesSelectedTagId ? [notesSelectedTagId] : [], blocks: [] };
       const status = document.getElementById("noteStatus");
-      const date = document.getElementById("noteDate");
       if (status && Array.from(status.options).some((option) => option.value === "Inbox")) status.value = "Inbox";
-      if (date) date.value = currentDateIso || getDateFromOffset(0);
+      updateNoteDateControl(currentDateIso || getDateFromOffset(0));
       renderNoteTagChoices();
       setCheckedValues("note-tag", activeNoteDetail.tag_ids);
       setCheckedValues("note-type", ["📝 Note"]);
@@ -6893,7 +6974,7 @@
       activeNoteDetail = detail;
       document.getElementById("noteTitle").value = detail.title || "";
       document.getElementById("noteStatus").value = detail.status || "";
-      document.getElementById("noteDate").value = String(detail.date || "").slice(0, 10);
+      updateNoteDateControl(detail.date);
       document.getElementById("noteExternalUrl").value = detail.external_url || "";
       document.getElementById("noteMore").value = detail.more || "";
       document.getElementById("noteFavorite").checked = Boolean(detail.favorite);
@@ -6954,7 +7035,7 @@
       more: document.getElementById("noteMore")?.value.trim() || "",
     };
     if (id) {
-      payload.blocks = Array.from(document.querySelectorAll("[data-note-block-id]")).map((textarea) => ({ id: textarea.dataset.noteBlockId, text: textarea.value }));
+      payload.blocks = Array.from(document.querySelectorAll("[data-note-block-id]")).map((textarea) => ({ id: textarea.dataset.noteBlockId, text: textarea.value, checked: Boolean(document.querySelector(`[data-note-block-check="${textarea.dataset.noteBlockId}"]`)?.checked) }));
       payload.append_blocks = Array.from(document.querySelectorAll("[data-note-new-block]")).map((textarea) => textarea.value.trim()).filter(Boolean);
     } else {
       payload.body = document.getElementById("noteNewBody")?.value || "";
@@ -7038,17 +7119,29 @@
     loadNotes({ reset: true, force: true });
   });
   document.getElementById("btnCacheAllNotes")?.addEventListener("click", cacheAllNotesForOffline);
-  document.getElementById("btnToggleTagTree")?.addEventListener("click", () => document.getElementById("notesTagSidebar")?.classList.toggle("open"));
-  document.getElementById("btnCloseTagTree")?.addEventListener("click", () => document.getElementById("notesTagSidebar")?.classList.remove("open"));
+  document.getElementById("btnCloseTagTree")?.addEventListener("click", () => {
+    notesCurrentView = "all";
+    notesSelectedTagId = "";
+    document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item.dataset.notesView === "all"));
+    syncNotesTopicBrowser();
+    loadNotes({ reset: true });
+  });
   document.getElementById("noteTagSearch")?.addEventListener("input", (event) => renderNoteTagChoices(event.target.value));
+  document.getElementById("noteTypeChoices")?.addEventListener("change", () => updateNoteChoiceSummary("note-type"));
+  document.getElementById("noteAuthorChoices")?.addEventListener("change", () => updateNoteChoiceSummary("note-author"));
   document.getElementById("btnAppendNoteBlock")?.addEventListener("click", () => {
     const container = document.getElementById("noteBlocksEditor");
     if (!container) return;
     const label = document.createElement("label");
-    label.className = "note-block-editor";
-    label.innerHTML = '<span>پاراگراف جدید</span><textarea data-note-new-block placeholder="متن جدید..."></textarea>';
+    label.className = "note-block-editor note-block-paragraph note-block-new";
+    label.innerHTML = '<span>پاراگراف جدید</span><textarea rows="1" data-note-new-block placeholder="ادامه یادداشت را بنویس..."></textarea>';
     container.appendChild(label);
-    label.querySelector("textarea")?.focus();
+    const textarea = label.querySelector("textarea");
+    autoSizeNoteTextarea(textarea);
+    textarea?.focus();
+  });
+  document.getElementById("noteBlocksEditor")?.addEventListener("input", (event) => {
+    if (event.target.matches("textarea")) autoSizeNoteTextarea(event.target);
   });
 
   document.getElementById("notesSearch")?.addEventListener("input", () => {
@@ -7058,6 +7151,14 @@
   ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter", "notesSort", "notesPageSize", "notesArchivedFilter"].forEach((id) => {
     document.getElementById(id)?.addEventListener("change", () => loadNotes({ reset: true }));
   });
+  const notesTagLimit = document.getElementById("notesTagLimit");
+  if (notesTagLimit) {
+    notesTagLimit.value = localStorage.getItem("notionyar_notes_tag_limit") || "3";
+    notesTagLimit.addEventListener("change", () => {
+      localStorage.setItem("notionyar_notes_tag_limit", notesTagLimit.value);
+      renderNotesList();
+    });
+  }
   document.getElementById("btnClearNotesFilters")?.addEventListener("click", () => {
     ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
     document.getElementById("notesSort").value = "edited_desc";
@@ -7074,7 +7175,7 @@
         if (statusFilter) statusFilter.value = "";
       }
       document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item === button));
-      if (notesCurrentView === "tags") document.getElementById("notesTagSidebar")?.classList.add("open");
+      syncNotesTopicBrowser();
       loadNotes({ reset: true });
     });
   });
@@ -7091,7 +7192,7 @@
     notesSelectedTagId = button.dataset.noteTag || "";
     notesCurrentView = notesSelectedTagId ? "tags" : "all";
     document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item.dataset.notesView === notesCurrentView));
-    document.getElementById("notesTagSidebar")?.classList.remove("open");
+    syncNotesTopicBrowser();
     loadNotes({ reset: true });
   });
 
