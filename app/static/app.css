@@ -7797,6 +7797,14 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 .notes-list-heading small { color: var(--hint-color); }
 .notes-active-tag { padding: 5px 9px; border-radius: 5px; background: var(--section-soft); color: var(--section-accent); font-weight: 800; }
 .notes-list { display: grid; gap: 8px; padding-top: 10px; }
+.notes-loading-skeleton { display: grid; gap: 8px; }
+.notes-skeleton-row { min-height: 82px; display: grid; align-content: center; gap: 10px; padding: 13px; border: 1px solid var(--card-border); border-radius: var(--surface-radius); background: var(--subtle-surface); }
+.notes-skeleton-row span,
+.notes-skeleton-row small { display: block; border-radius: 4px; background: linear-gradient(90deg, var(--border-color) 20%, color-mix(in srgb, var(--card-bg) 82%, var(--section-soft)) 50%, var(--border-color) 80%); background-size: 220% 100%; animation: notes-skeleton-pulse 1.35s ease-in-out infinite; animation-delay: var(--skeleton-delay, 0ms); }
+.notes-skeleton-row span { width: min(68%, 420px); height: 16px; }
+.notes-skeleton-row small { width: min(38%, 220px); height: 10px; }
+@keyframes notes-skeleton-pulse { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .notes-skeleton-row span, .notes-skeleton-row small { animation: none; } }
 .note-list-item {
   width: 100%;
   display: grid;

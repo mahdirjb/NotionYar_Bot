@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.25.1
+// NotionYar Telegram Mini App v6.26.0
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -10,6 +10,8 @@
   const OFFLINE_CACHE_DB_NAME = "notionyar-offline-cache";
   const OFFLINE_CACHE_DB_VERSION = 1;
   const OFFLINE_CACHE_STORE = "api-responses";
+  const FREQUENT_API_CACHE_KEY = "notionyar_frequent_api_cache_v1";
+  const FREQUENT_API_CACHE_LIMIT = 80;
   let offlineMutationQueued = false;
   let pendingQueueCount = 0;
   let originReachable = navigator.onLine;
@@ -270,6 +272,7 @@
       if (!item) return null;
       const headers = new Headers(item.headers || { "Content-Type": "application/json" });
       headers.set("X-Offline-Cache", "indexeddb");
+      headers.set("X-Offline-Cache-Time", String(item.updatedAt || 0));
       return new Response(item.body, {
         status: item.status || 200,
         statusText: item.statusText || "OK",
@@ -388,6 +391,62 @@
       && request.method === "GET";
   }
 
+  function offlineCacheFreshnessMs(urlValue) {
+    const path = new URL(urlValue, window.location.origin).pathname;
+    if (path === "/api/notes/schema") return 6 * 60 * 60 * 1000;
+    if (/^\/api\/notes\/[^/]+$/.test(path)) return 20 * 60 * 1000;
+    if (path === "/api/notes") return 4 * 60 * 1000;
+    if (path.includes("/day")) return 2 * 60 * 1000;
+    if (path.includes("/report") || path.includes("/analytics") || path.includes("/insights")) return 5 * 60 * 1000;
+    if (path.includes("/history")) return 3 * 60 * 1000;
+    return 3 * 60 * 1000;
+  }
+
+  function isOfflineCachedResponseFresh(response, url) {
+    const cachedAt = Number(response.headers.get("X-Offline-Cache-Time") || 0);
+    return cachedAt > 0 && Date.now() - cachedAt < offlineCacheFreshnessMs(url);
+  }
+
+  function readFrequentApiCache() {
+    try {
+      const cutoff = Date.now() - (45 * 24 * 60 * 60 * 1000);
+      return JSON.parse(localStorage.getItem(FREQUENT_API_CACHE_KEY) || "[]")
+        .filter((item) => item?.url && Number(item.lastAccess || 0) >= cutoff);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function trackFrequentApiRequest(request) {
+    try {
+      const url = new URL(request.url);
+      if (request.method !== "GET" || request.headers.get("X-NotionYar-Prime") === "1" || url.origin !== window.location.origin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/auth/") || url.pathname === "/api/me") return;
+      const path = `${url.pathname}${url.search}`;
+      const entries = readFrequentApiCache();
+      const existing = entries.find((item) => item.url === path);
+      if (existing) {
+        existing.count = Math.min(999, Number(existing.count || 0) + 1);
+        existing.lastAccess = Date.now();
+      } else {
+        entries.push({ url: path, count: 1, lastAccess: Date.now() });
+      }
+      entries.sort((a, b) => Number(b.lastAccess || 0) - Number(a.lastAccess || 0));
+      localStorage.setItem(FREQUENT_API_CACHE_KEY, JSON.stringify(entries.slice(0, FREQUENT_API_CACHE_LIMIT)));
+    } catch (_) {}
+  }
+
+  function frequentApiPrimeUrls(limit = 14) {
+    const now = Date.now();
+    return readFrequentApiCache()
+      .map((item) => ({
+        ...item,
+        score: (Math.log2(Number(item.count || 0) + 1) * 12) + Math.max(0, 12 - ((now - Number(item.lastAccess || 0)) / (24 * 60 * 60 * 1000))),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((item) => item.url);
+  }
+
   function invalidateSpiritualDependentCaches() {
     if (navigator.onLine) networkRefreshUntil = Date.now() + 15000;
     invalidateDataCache("spiritual", "spiritualReports", "reports");
@@ -453,13 +512,17 @@
   window.fetch = async (...args) => {
     const request = new Request(args[0], args[1]);
     const cacheEligible = isOfflineCacheEligibleRequest(request);
+    if (cacheEligible) trackFrequentApiRequest(request);
     const isSessionCheck = new URL(request.url).pathname === "/api/me";
     const forceNetwork = cacheEligible && navigator.onLine && (Date.now() < networkRefreshUntil || isSessionCheck);
     if (cacheEligible && !forceNetwork) {
       const cached = await getOfflineApiResponse(request.url);
       if (cached) {
-        if (navigator.onLine && originReachable) revalidateOfflineApiRequest(request);
-        else updateSyncStatus({ online: false });
+        if (navigator.onLine && originReachable) {
+          if (!isOfflineCachedResponseFresh(cached, request.url)) revalidateOfflineApiRequest(request);
+        } else {
+          updateSyncStatus({ online: false });
+        }
         return cached;
       }
     }
@@ -595,7 +658,11 @@
     if (offlinePrimeStarted || !navigator.onLine) return;
     offlinePrimeStarted = true;
     window.setTimeout(async () => {
-      const urls = [
+      const recentDayUrls = [0, 1, 2].flatMap((offset) => {
+        const date = getDateFromOffset(offset);
+        return [`/api/habits/day?date_iso=${date}`, `/api/spiritual/day?date_iso=${date}`];
+      });
+      const coreUrls = [
         "/api/life-tracker/history",
         "/api/life-tracker/insights",
         "/api/habits/analytics?period=30d",
@@ -608,9 +675,12 @@
         "/api/notes/schema",
         "/api/notes?page_size=100&archived=false&sort=edited_desc",
       ];
+      const adaptiveLimit = navigator.connection?.saveData ? 5 : 14;
+      const urls = [...new Set([...recentDayUrls, ...coreUrls, ...frequentApiPrimeUrls(adaptiveLimit)])];
+      const primeHeaders = { ...getHeaders(), "X-NotionYar-Prime": "1" };
       for (const url of urls) {
         try {
-          await fetch(url, { headers: getHeaders() });
+          await fetch(url, { headers: primeHeaders });
         } catch (_) {
           originReachable = false;
           break;
@@ -4444,6 +4514,7 @@
       : "بدون یادآور";
     const currentScale = normalizeUIFontScale(localStorage.getItem(UI_FONT_SCALE_KEY) || DEFAULT_UI_FONT_SCALE);
     const currentReportScale = normalizeUIFontScale(localStorage.getItem(REPORT_FONT_SCALE_KEY) || currentScale);
+    const frequentCacheCount = readFrequentApiCache().length;
 
     grid.innerHTML = `
       <div class="admin-stat-card ${isOnline ? "is-success" : "is-warning"}">
@@ -4457,6 +4528,10 @@
       <div class="admin-stat-card">
         <span class="admin-stat-val">${toPersianDigits(cacheStats.count)}</span>
         <span class="admin-stat-lbl">📦 پاسخ ذخیره‌شده برای آفلاین</span>
+      </div>
+      <div class="admin-stat-card">
+        <span class="admin-stat-val">${toPersianDigits(frequentCacheCount)}</span>
+        <span class="admin-stat-lbl">⚡ مسیر پرتکرار در کش هوشمند</span>
       </div>
       <div class="admin-stat-card">
         <span class="admin-stat-val admin-stat-text">${toPersianDigits(cacheTime)}</span>
@@ -4479,7 +4554,7 @@
         <span class="admin-stat-lbl">📊 متن داده‌ها و گزارش‌ها</span>
       </div>
       <div class="admin-stat-card">
-        <span class="admin-stat-val admin-stat-text">نسخه ۶.۱۶</span>
+        <span class="admin-stat-val admin-stat-text">نسخه ۶.۲۶</span>
         <span class="admin-stat-lbl">📱 نسخه رابط کاربری</span>
       </div>`;
   }
@@ -6924,6 +6999,40 @@
     if (summary) summary.textContent = active ? `${toPersianDigits(active)} فیلتر فعال` : "بدون فیلتر";
   }
 
+  function notesLoadingSkeleton() {
+    return `<div class="notes-loading-skeleton" aria-label="در حال آماده‌سازی یادداشت‌ها">
+      ${Array.from({ length: 5 }, (_, index) => `<div class="notes-skeleton-row" style="--skeleton-delay:${index * 70}ms"><span></span><small></small></div>`).join("")}
+    </div>`;
+  }
+
+  function applyNotesPageData(data, url) {
+    notesItems = data.items || [];
+    notesNextCursor = data.next_cursor || null;
+    dataCache.notes.set(url, data);
+    updateNotesFilterSummary();
+    syncActiveNotesTag();
+    renderNotesList();
+    scheduleVisibleNotePrefetch(notesItems);
+  }
+
+  function scheduleVisibleNotePrefetch(items) {
+    if (!navigator.onLine) return;
+    const ids = (items || []).map((note) => note.id).filter((id) => id && !String(id).startsWith("offline-note-") && !dataCache.noteDetails.has(id)).slice(0, 5);
+    if (!ids.length) return;
+    const prefetch = async () => {
+      for (const noteId of ids) {
+        try {
+          const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { headers: { ...getHeaders(), "X-NotionYar-Prime": "1" } });
+          if (response.ok) dataCache.noteDetails.set(noteId, await response.json());
+        } catch (_) {
+          break;
+        }
+      }
+    };
+    if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 1800 });
+    else window.setTimeout(prefetch, 500);
+  }
+
   async function loadNotes({ reset = false, force = false } = {}) {
     if (reset) {
       notesCursor = null;
@@ -6931,21 +7040,21 @@
       notesCursorStack = [];
     }
     const list = document.getElementById("notesList");
-    if (list) list.innerHTML = '<div class="loading-state">در حال دریافت یادداشت‌ها...</div>';
+    if (list && !notesSchemaData) list.innerHTML = notesLoadingSkeleton();
     try {
       await loadNotesSchema(force);
       if (force) networkRefreshUntil = Date.now() + 10000;
       const url = buildNotesUrl();
       notesLastRequestUrl = url;
+      if (!force && dataCache.notes.has(url)) {
+        applyNotesPageData(dataCache.notes.get(url), url);
+        return;
+      }
+      if (list) list.innerHTML = notesLoadingSkeleton();
       const response = await fetch(url, { headers: getHeaders() });
       if (!response.ok) throw new Error("دریافت یادداشت‌ها ممکن نشد");
       const data = await response.json();
-      notesItems = data.items || [];
-      notesNextCursor = data.next_cursor || null;
-      dataCache.notes.set(url, data);
-      updateNotesFilterSummary();
-      syncActiveNotesTag();
-      renderNotesList();
+      applyNotesPageData(data, url);
     } catch (error) {
       console.error(error);
       renderRetryState(list, "دریافت یادداشت‌ها ممکن نشد", () => loadNotes({ force: true }));
