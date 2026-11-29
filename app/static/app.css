@@ -9023,6 +9023,120 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-reader-stepper { min-height: 42px; }
 }
 
+/* Notes: themed dropdowns, compact details and selection formatting. */
+.note-new-body { display: none !important; }
+.note-reader-dropdown { position: relative; flex: 0 0 auto; }
+.note-reader-dropdown > summary {
+  width: 142px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 10px;
+  background: var(--md-composer-background, var(--input-bg));
+  color: var(--md-text, var(--text-color));
+  list-style: none;
+  font: 750 12px var(--note-reader-font-family, var(--font-family));
+  cursor: pointer;
+}
+.note-reader-dropdown > summary::-webkit-details-marker { display: none; }
+.note-reader-dropdown > summary .lucide { width: 15px; height: 15px; transition: transform 150ms ease; }
+.note-reader-dropdown[open] > summary { border-color: var(--md-accent, var(--section-accent)); }
+.note-reader-dropdown[open] > summary .lucide { transform: rotate(180deg); }
+.note-reader-dropdown-menu {
+  position: absolute;
+  z-index: 10080;
+  top: calc(100% + 7px);
+  inset-inline: 0;
+  width: 190px;
+  max-height: 280px;
+  display: grid;
+  gap: 3px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 11px;
+  background: var(--md-editor-background, var(--card-bg));
+  box-shadow: 0 18px 48px var(--md-shadow, rgba(0,0,0,.32));
+}
+.note-reader-dropdown-menu button { min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--md-text, var(--text-color)); text-align: start; font: 700 11px var(--note-reader-font-family, var(--font-family)); cursor: pointer; }
+.note-reader-dropdown-menu button:hover,
+.note-reader-dropdown-menu button.active { background: var(--md-elevated-background, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
+.note-reader-theme-menu button > i { width: 17px; height: 17px; flex: 0 0 auto; border: 1px solid var(--md-border, var(--card-border)); border-radius: 50%; background: var(--theme-swatch); box-shadow: inset 0 0 0 2px color-mix(in srgb, #fff 18%, transparent); }
+
+.note-header-controls #btnToggleNoteDetails.active { border-color: var(--md-accent, var(--section-accent)); background: var(--md-elevated-background, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
+.note-editor-dialog[data-note-mode="read"].note-details-visible .note-properties-panel { display: block !important; width: min(100%, var(--note-reader-width, 980px)); margin: 0 auto 18px; background: var(--md-secondary-background, var(--card-bg)); border-color: var(--md-border, var(--card-border)); }
+.note-editor-dialog.note-details-visible .note-properties-panel > summary { min-height: 40px; padding-block: 6px; }
+.note-editor-dialog.note-details-visible .note-properties-body { padding: 0 10px 10px; border-color: var(--md-border, var(--border-color)); }
+.note-editor-dialog.note-details-visible .note-property-grid { gap: 7px; margin-top: 8px; }
+.note-editor-dialog.note-details-visible .note-flag-row { margin-top: 7px; }
+.note-editor-dialog.note-details-visible .note-extra-properties { margin-top: 7px; }
+.note-details-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.note-notion-link { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 8px; background: var(--md-composer-background, var(--input-bg)); color: var(--md-link, var(--link-color)); text-decoration: none; font-weight: 800; }
+.note-notion-link[hidden] { display: none !important; }
+.note-notion-link .lucide { width: 16px; height: 16px; }
+
+.note-selection-toolbar {
+  position: fixed;
+  z-index: 10100;
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--md-editor-background, var(--card-bg)) 94%, transparent);
+  color: var(--md-text, var(--text-color));
+  box-shadow: 0 14px 40px var(--md-shadow, rgba(0,0,0,.38));
+  backdrop-filter: blur(14px);
+}
+.note-selection-toolbar[hidden] { display: none !important; }
+.note-selection-toolbar button,
+.note-selection-toolbar label { position: relative; width: 34px; height: 33px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: inherit; cursor: pointer; }
+.note-selection-toolbar button:hover,
+.note-selection-toolbar label:hover { background: var(--md-elevated-background, var(--section-soft)); }
+.note-selection-toolbar .lucide { width: 16px; height: 16px; }
+.note-selection-toolbar input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.note-reader-save-floating { position: fixed; z-index: 10090; inset-inline-end: 18px; bottom: 18px; min-height: 42px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid var(--md-accent, var(--section-accent)); border-radius: 999px; background: var(--md-accent, var(--section-accent)); color: #fff; box-shadow: 0 12px 32px color-mix(in srgb, var(--md-accent, var(--section-accent)) 34%, transparent); cursor: pointer; }
+.note-reader-save-floating[hidden] { display: none !important; }
+.note-reader-save-floating .lucide { width: 16px; height: 16px; }
+
+/* The interface-size setting also scales controls in Spiritual and Notes. */
+#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template),
+#tab-notes :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.notes-select-trigger),
+.note-editor-dialog :is(.btn-primary,.btn-step,.note-dropdown-trigger) {
+  min-height: calc(36px * var(--ui-font-scale)) !important;
+  font-size: calc(10px * var(--ui-font-scale)) !important;
+}
+#tab-spiritual :is(.btn-icon,.btn-theme-toggle),
+#tab-notes :is(.btn-icon,.btn-theme-toggle),
+.note-editor-dialog .note-header-controls > .btn-icon {
+  width: calc(36px * var(--ui-font-scale)) !important;
+  height: calc(36px * var(--ui-font-scale)) !important;
+  min-height: calc(36px * var(--ui-font-scale)) !important;
+}
+#tab-spiritual button .lucide,
+#tab-notes button .lucide,
+.note-editor-dialog button .lucide { width: calc(15px * var(--ui-font-scale)); height: calc(15px * var(--ui-font-scale)); }
+
+/* The block editor is kept only for backwards-compatible parsing.  The
+   Markdown editor is the single visible source of note content. */
+#noteBlocksEditor.md-legacy-blocks { display: none !important; }
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions > button,
+.note-editor-dialog[data-note-mode="read"] .note-reader-settings > summary { height: calc(50px * var(--ui-font-scale)); min-height: calc(50px * var(--ui-font-scale)); font-size: calc(9px * var(--ui-font-scale)); }
+
+@media (max-width: 760px) {
+  .note-reader-dropdown > summary { width: 128px; min-height: 42px; }
+  .note-reader-dropdown-menu { position: fixed; top: 142px; inset-inline: 10px; width: auto; max-height: min(320px, calc(100dvh - 165px)); }
+  .note-details-actions { align-items: stretch; flex-direction: column; }
+  .note-notion-link { justify-content: center; }
+  .note-selection-toolbar { max-width: calc(100vw - 16px); overflow-x: auto; }
+}
+
 /* Immersive note reader inspired by the supplied desktop reference. */
 .note-editor-dialog {
   width: min(1280px, calc(100vw - 20px));
@@ -9256,4 +9370,27 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-reader-selects select { width: 128px; min-height: 42px; }
   .note-reader-selects label:first-child select { width: 132px; }
   .note-reader-stepper { min-height: 42px; }
+}
+
+.note-reader-settings-panel:has(.note-reader-dropdown[open]) { overflow: visible; }
+.note-editor-dialog[data-note-mode="read"] .note-reader-actions > button,
+.note-editor-dialog[data-note-mode="read"] .note-reader-settings > summary {
+  height: calc(50px * var(--ui-font-scale)) !important;
+  min-height: calc(50px * var(--ui-font-scale)) !important;
+  font-size: calc(9px * var(--ui-font-scale)) !important;
+}
+#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template),
+#tab-notes :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.notes-select-trigger),
+.note-editor-dialog :is(.btn-primary,.btn-step,.note-dropdown-trigger) {
+  min-height: calc(36px * var(--ui-font-scale)) !important;
+  font-size: calc(10px * var(--ui-font-scale)) !important;
+}
+#tab-spiritual button .lucide,
+#tab-notes button .lucide,
+.note-editor-dialog button .lucide { width: calc(15px * var(--ui-font-scale)); height: calc(15px * var(--ui-font-scale)); }
+
+@media (max-width: 760px) {
+  .note-reader-settings-panel:has(.note-reader-dropdown[open]) { overflow-x: auto; overflow-y: visible; }
+  .note-reader-dropdown > summary { width: 128px; min-height: 42px; }
+  .note-reader-dropdown-menu { position: fixed; top: 142px; inset-inline: 10px; width: auto; max-height: min(320px, calc(100dvh - 165px)); }
 }

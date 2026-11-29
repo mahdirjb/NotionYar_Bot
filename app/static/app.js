@@ -7429,6 +7429,14 @@
     if (compact) compact.checked = Boolean(settings.compact);
     if (fontFamily) fontFamily.value = settings.font;
     if (themeSelect) themeSelect.value = settings.theme;
+    const fontNames = { vazirmatn: "وزیرمتن", yekan: "یکان", iransans: "ایران‌سنس", bnazanin: "بی‌نازنین", bzar: "بی‌زر", naskh: "نسخ", tahoma: "Tahoma", inter: "Inter", georgia: "Georgia", merriweather: "Merriweather", monospace: "Monospace" };
+    const themeNames = { paper: "سفید", dawn: "کاغذی", mint: "نعنایی", midnight: "نیمه‌شب", aurora: "شفق", obsidian: "مشکی", cyberpunk: "سایبرپانک", slate: "ذغالی", evergreen: "جنگل", rosepine: "رز", solarized: "اقیانوسی" };
+    const fontLabel = document.getElementById("noteReaderFontLabel");
+    const themeLabel = document.getElementById("noteReaderThemeLabel");
+    if (fontLabel) fontLabel.textContent = fontNames[settings.font] || settings.font;
+    if (themeLabel) themeLabel.textContent = themeNames[settings.theme] || settings.theme;
+    document.querySelectorAll("[data-reader-font]").forEach((button) => button.classList.toggle("active", button.dataset.readerFont === settings.font));
+    document.querySelectorAll("[data-reader-theme]").forEach((button) => button.classList.toggle("active", button.dataset.readerTheme === settings.theme));
     const fontValue = document.getElementById("noteReaderFontValue");
     const lineValue = document.getElementById("noteReaderLineValue");
     const widthValue = document.getElementById("noteReaderWidthValue");
@@ -7466,12 +7474,79 @@
     }
     document.querySelectorAll("#noteBlocksEditor textarea").forEach((textarea) => { textarea.readOnly = activeNoteMode === "read"; });
     document.querySelectorAll("#noteBlocksEditor .note-todo-check").forEach((input) => { input.disabled = activeNoteMode === "read"; });
-    const newBody = document.getElementById("noteNewBody");
-    if (newBody) newBody.readOnly = activeNoteMode === "read";
     const markdownSource = document.getElementById("noteMarkdownSource");
     if (markdownSource) markdownSource.readOnly = activeNoteMode === "read";
     document.getElementById("noteReaderSettings")?.removeAttribute("open");
+    hideNoteSelectionToolbar();
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
+  }
+
+  let noteSelectionSnapshot = null;
+  let noteSelectionFrame = 0;
+
+  function hideNoteSelectionToolbar() {
+    const toolbar = document.getElementById("noteSelectionToolbar");
+    if (toolbar) toolbar.hidden = true;
+  }
+
+  function updateNoteSelectionToolbar() {
+    cancelAnimationFrame(noteSelectionFrame);
+    noteSelectionFrame = requestAnimationFrame(() => {
+      const dialog = document.getElementById("noteEditorDialog");
+      const preview = document.getElementById("noteMarkdownPreview");
+      const toolbar = document.getElementById("noteSelectionToolbar");
+      const selection = window.getSelection();
+      if (!dialog?.open || dialog.dataset.noteMode !== "read" || !preview || !toolbar || !selection || selection.isCollapsed || !selection.rangeCount) {
+        hideNoteSelectionToolbar();
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      if (!preview.contains(range.commonAncestorContainer)) {
+        hideNoteSelectionToolbar();
+        return;
+      }
+      const text = selection.toString();
+      if (!text.trim()) {
+        hideNoteSelectionToolbar();
+        return;
+      }
+      const rect = range.getBoundingClientRect();
+      noteSelectionSnapshot = { text };
+      toolbar.hidden = false;
+      const width = toolbar.offsetWidth || 260;
+      const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + (rect.width - width) / 2));
+      const top = Math.max(8, rect.top - (toolbar.offsetHeight || 44) - 9);
+      toolbar.style.left = `${left}px`;
+      toolbar.style.top = `${top}px`;
+    });
+  }
+
+  function applyNoteSelectionFormat(kind, value = "") {
+    const selected = noteSelectionSnapshot?.text || "";
+    const source = document.getElementById("noteMarkdownSource");
+    if (!selected || !source) return;
+    const start = source.value.indexOf(selected);
+    if (start < 0) {
+      showToast("این انتخاب از چند بخش متفاوت عبور کرده و قابل قالب‌بندی نیست", "warning");
+      hideNoteSelectionToolbar();
+      return;
+    }
+    const wrappers = {
+      bold: ["**", "**"],
+      italic: ["_", "_"],
+      underline: ["<u>", "</u>"],
+      strike: ["~~", "~~"],
+      color: [`<span style="color:${value}">`, "</span>"],
+      highlight: [`<mark style="background-color:${value}">`, "</mark>"],
+    };
+    const [before, after] = wrappers[kind] || ["", ""];
+    source.value = `${source.value.slice(0, start)}${before}${selected}${after}${source.value.slice(start + selected.length)}`;
+    source.dispatchEvent(new Event("input", { bubbles: true }));
+    const saveButton = document.getElementById("btnSaveNoteReading");
+    if (saveButton) saveButton.hidden = false;
+    window.getSelection()?.removeAllRanges();
+    noteSelectionSnapshot = null;
+    hideNoteSelectionToolbar();
   }
 
   function toggleAllNoteSections() {
@@ -7595,11 +7670,18 @@
     document.getElementById("noteEditorForm")?.reset();
     const propertiesPanel = document.querySelector(".note-properties-panel");
     if (propertiesPanel) propertiesPanel.open = false;
+    dialog?.classList.remove("note-details-visible");
+    const detailsButton = document.getElementById("btnToggleNoteDetails");
+    detailsButton?.setAttribute("aria-pressed", "false");
+    const notionLink = document.getElementById("noteNotionUrl");
+    if (notionLink) { notionLink.hidden = true; notionLink.removeAttribute("href"); }
+    const readingSave = document.getElementById("btnSaveNoteReading");
+    if (readingSave) readingSave.hidden = true;
     document.querySelectorAll(".note-choice-dropdown").forEach((item) => { item.open = false; });
     document.getElementById("noteEditorId").value = noteId;
     document.getElementById("btnDeleteNote").hidden = !noteId;
     document.getElementById("noteBlocksEditor").innerHTML = noteId ? '<div class="loading-state">در حال باز کردن محتوا...</div>' : "";
-    document.getElementById("noteNewBodyField").hidden = Boolean(noteId);
+    document.getElementById("noteNewBodyField").hidden = true;
     if (heading) heading.textContent = noteId ? "ویرایش یادداشت" : "نوشتن یادداشت";
     if (kicker) kicker.textContent = noteId ? "همگام با نوشن" : "یادداشت جدید";
     applyNoteReaderSettings();
@@ -7641,6 +7723,10 @@
       document.getElementById("notePin").checked = Boolean(detail.pin);
       document.getElementById("notePrivate").checked = Boolean(detail.private);
       document.getElementById("noteArchived").checked = Boolean(detail.archived);
+      if (notionLink && detail.url) {
+        notionLink.href = detail.url;
+        notionLink.hidden = false;
+      }
       const readonly = document.getElementById("noteReadOnlyMeta");
       if (readonly) {
         const files = (detail.files || []).map((file) => ({ name: file.name || "فایل", url: file.external?.url || file.file?.url || "" }));
@@ -7674,7 +7760,7 @@
     return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((input) => input.value);
   }
 
-  async function saveActiveNote() {
+  async function saveActiveNote({ keepOpen = false } = {}) {
     const id = document.getElementById("noteEditorId")?.value || "";
     const title = document.getElementById("noteTitle")?.value.trim() || "";
     if (!title) {
@@ -7724,7 +7810,9 @@
       if (notesLastRequestUrl) await persistOfflineJson(notesLastRequestUrl, { items: notesItems, has_more: Boolean(notesNextCursor), next_cursor: notesNextCursor });
       renderNotesList();
       window.MarkdownEditor?.markSaved();
-      document.getElementById("noteEditorDialog")?.close();
+      const readingSave = document.getElementById("btnSaveNoteReading");
+      if (readingSave) readingSave.hidden = true;
+      if (!keepOpen) document.getElementById("noteEditorDialog")?.close();
       showToast(queued ? "یادداشت آفلاین ذخیره شد و پس از اتصال همگام می‌شود" : "یادداشت ذخیره شد", "success");
     } catch (error) {
       console.error(error);
@@ -7854,6 +7942,19 @@
   document.querySelectorAll("[data-note-mode]").forEach((button) => button.addEventListener("click", () => setNoteEditorMode(button.dataset.noteMode)));
   document.getElementById("btnNoteToggleAll")?.addEventListener("click", toggleAllNoteSections);
   document.getElementById("btnNoteFullscreen")?.addEventListener("click", toggleNoteFullscreen);
+  document.getElementById("btnToggleNoteDetails")?.addEventListener("click", () => {
+    const dialog = document.getElementById("noteEditorDialog");
+    const panel = document.querySelector(".note-properties-panel");
+    if (!dialog || !panel) return;
+    const visible = dialog.classList.toggle("note-details-visible");
+    panel.open = visible;
+    const button = document.getElementById("btnToggleNoteDetails");
+    button?.setAttribute("aria-pressed", String(visible));
+    button?.classList.toggle("active", visible);
+    if (button) button.title = visible ? "بستن جزئیات یادداشت" : "نمایش جزئیات یادداشت";
+  });
+  document.getElementById("btnSaveNoteDetails")?.addEventListener("click", () => saveActiveNote({ keepOpen: true }));
+  document.getElementById("btnSaveNoteReading")?.addEventListener("click", () => saveActiveNote({ keepOpen: true }));
   document.getElementById("btnToggleNoteToolbar")?.addEventListener("click", () => {
     const dialog = document.getElementById("noteEditorDialog");
     if (!dialog) return;
@@ -7898,6 +7999,14 @@
   }));
   document.getElementById("noteReaderFontFamily")?.addEventListener("change", (event) => applyNoteReaderSettings({ font: event.target.value }, true));
   document.getElementById("noteReaderThemeSelect")?.addEventListener("change", (event) => applyNoteReaderSettings({ theme: event.target.value }, true));
+  document.querySelectorAll("[data-reader-font]").forEach((button) => button.addEventListener("click", () => {
+    applyNoteReaderSettings({ font: button.dataset.readerFont }, true);
+    document.getElementById("noteReaderFontDropdown")?.removeAttribute("open");
+  }));
+  document.querySelectorAll("[data-reader-theme]").forEach((button) => button.addEventListener("click", () => {
+    applyNoteReaderSettings({ theme: button.dataset.readerTheme }, true);
+    document.getElementById("noteReaderThemeDropdown")?.removeAttribute("open");
+  }));
   document.getElementById("btnNoteDirection")?.addEventListener("click", () => applyNoteReaderSettings({ direction: noteReaderSettings().direction === "rtl" ? "ltr" : "rtl" }, true));
   document.getElementById("btnNoteWrap")?.addEventListener("click", () => applyNoteReaderSettings({ wrap: noteReaderSettings().wrap === false }, true));
   document.getElementById("btnNoteFullWidth")?.addEventListener("click", () => applyNoteReaderSettings({ fullWidth: !noteReaderSettings().fullWidth }, true));
@@ -7910,6 +8019,13 @@
     });
   });
   document.getElementById("noteReaderCompact")?.addEventListener("change", (event) => applyNoteReaderSettings({ compact: event.target.checked }, true));
+  document.addEventListener("selectionchange", updateNoteSelectionToolbar);
+  document.getElementById("noteSelectionToolbar")?.addEventListener("pointerdown", (event) => {
+    if (event.target.closest("button")) event.preventDefault();
+  });
+  document.querySelectorAll("[data-selection-format]").forEach((button) => button.addEventListener("click", () => applyNoteSelectionFormat(button.dataset.selectionFormat)));
+  document.getElementById("noteSelectionTextColor")?.addEventListener("change", (event) => applyNoteSelectionFormat("color", event.target.value));
+  document.getElementById("noteSelectionHighlight")?.addEventListener("change", (event) => applyNoteSelectionFormat("highlight", event.target.value));
   document.addEventListener("fullscreenchange", () => {
     const active = document.fullscreenElement === document.getElementById("noteEditorDialog");
     const button = document.getElementById("btnNoteFullscreen");

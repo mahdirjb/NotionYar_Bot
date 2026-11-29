@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.34.1">
+  <link rel="stylesheet" href="/static/app.css?v=6.35.1">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.1">
 </head>
 
@@ -1418,6 +1418,7 @@
           </div>
           <div class="note-header-controls">
             <button type="button" class="btn-icon note-header-more" id="btnToggleNoteToolbar" aria-label="مخفی کردن نوار ابزار" title="مخفی کردن نوار ابزار" aria-expanded="true"><i data-lucide="ellipsis"></i></button>
+            <button type="button" class="btn-icon" id="btnToggleNoteDetails" aria-label="نمایش جزئیات یادداشت" title="نمایش جزئیات یادداشت" aria-pressed="false"><i data-lucide="info"></i></button>
             <button type="button" class="btn-icon" id="btnCloseNoteEditor" aria-label="بستن" title="بستن"><i data-lucide="x"></i></button>
           </div>
         </header>
@@ -1435,8 +1436,18 @@
               <div class="note-reader-settings-panel">
                 <span class="note-reader-live-count" id="noteReaderLiveCount" title="تعداد واژه">۰ واژه</span>
                 <div class="note-reader-selects">
-                  <label title="انتخاب فونت"><span class="sr-only">فونت</span><select id="noteReaderFontFamily" aria-label="فونت"><option value="vazirmatn">وزیرمتن</option><option value="yekan">یکان</option><option value="iransans">ایران‌سنس</option><option value="bnazanin">بی‌نازنین</option><option value="bzar">بی‌زر</option><option value="naskh">نسخ</option><option value="tahoma">Tahoma</option><option value="inter">Inter</option><option value="georgia">Georgia</option><option value="merriweather">Merriweather</option><option value="monospace">Monospace</option></select></label>
-                  <label title="انتخاب تم"><span class="sr-only">تم</span><select id="noteReaderThemeSelect" aria-label="تم"><option value="paper">سفید</option><option value="dawn">کاغذی</option><option value="mint">نعنایی</option><option value="midnight">نیمه‌شب</option><option value="aurora">شفق</option><option value="obsidian">مشکی</option><option value="cyberpunk">سایبرپانک</option><option value="slate">ذغالی</option><option value="evergreen">جنگل</option><option value="rosepine">رز</option><option value="solarized">اقیانوسی</option></select></label>
+                  <details class="note-reader-dropdown" id="noteReaderFontDropdown">
+                    <summary aria-label="انتخاب فونت"><span id="noteReaderFontLabel">وزیرمتن</span><i data-lucide="chevron-down"></i></summary>
+                    <div class="note-reader-dropdown-menu" role="listbox" aria-label="فونت مطالعه">
+                      <button type="button" data-reader-font="vazirmatn">وزیرمتن</button><button type="button" data-reader-font="yekan">یکان</button><button type="button" data-reader-font="iransans">ایران‌سنس</button><button type="button" data-reader-font="bnazanin">بی‌نازنین</button><button type="button" data-reader-font="bzar">بی‌زر</button><button type="button" data-reader-font="naskh">نسخ</button><button type="button" data-reader-font="tahoma">Tahoma</button><button type="button" data-reader-font="inter">Inter</button><button type="button" data-reader-font="georgia">Georgia</button><button type="button" data-reader-font="merriweather">Merriweather</button><button type="button" data-reader-font="monospace">Monospace</button>
+                    </div>
+                  </details>
+                  <details class="note-reader-dropdown" id="noteReaderThemeDropdown">
+                    <summary aria-label="انتخاب تم"><span id="noteReaderThemeLabel">نیمه‌شب</span><i data-lucide="chevron-down"></i></summary>
+                    <div class="note-reader-dropdown-menu note-reader-theme-menu" role="listbox" aria-label="تم مطالعه">
+                      <button type="button" data-reader-theme="paper"><i style="--theme-swatch:#ffffff"></i>سفید</button><button type="button" data-reader-theme="dawn"><i style="--theme-swatch:#fff8ef"></i>کاغذی</button><button type="button" data-reader-theme="mint"><i style="--theme-swatch:#eefaf5"></i>نعنایی</button><button type="button" data-reader-theme="midnight"><i style="--theme-swatch:#0a0d16"></i>نیمه‌شب</button><button type="button" data-reader-theme="aurora"><i style="--theme-swatch:#172036"></i>شفق</button><button type="button" data-reader-theme="obsidian"><i style="--theme-swatch:#000000"></i>مشکی</button><button type="button" data-reader-theme="cyberpunk"><i style="--theme-swatch:#ff0055"></i>سایبرپانک</button><button type="button" data-reader-theme="slate"><i style="--theme-swatch:#1d202d"></i>ذغالی</button><button type="button" data-reader-theme="evergreen"><i style="--theme-swatch:#11231a"></i>جنگل</button><button type="button" data-reader-theme="rosepine"><i style="--theme-swatch:#26233a"></i>رز</button><button type="button" data-reader-theme="solarized"><i style="--theme-swatch:#002b36"></i>اقیانوسی</button>
+                    </div>
+                  </details>
                 </div>
                 <div class="note-reader-steppers">
                   <div class="note-reader-stepper" title="اندازه متن"><i data-lucide="type"></i><button type="button" data-reader-step="fontSize" data-delta="-1" aria-label="کوچک‌تر کردن متن"><i data-lucide="minus"></i></button><output id="noteReaderFontValue">۱۷px</output><button type="button" data-reader-step="fontSize" data-delta="1" aria-label="بزرگ‌تر کردن متن"><i data-lucide="plus"></i></button></div>
@@ -1470,6 +1481,15 @@
           </div>
         </nav>
         <button type="button" class="note-reader-exit-minimal" id="btnExitNoteMinimal" aria-label="نمایش دوباره ابزارها" title="نمایش ابزارها"><i data-lucide="eye"></i></button>
+        <div class="note-selection-toolbar" id="noteSelectionToolbar" hidden role="toolbar" aria-label="قالب‌بندی متن انتخاب‌شده">
+          <button type="button" data-selection-format="bold" title="پررنگ"><strong>B</strong></button>
+          <button type="button" data-selection-format="italic" title="مورب"><em>I</em></button>
+          <button type="button" data-selection-format="underline" title="زیرخط"><u>U</u></button>
+          <button type="button" data-selection-format="strike" title="خط‌خورده"><s>S</s></button>
+          <label title="رنگ متن"><span>A</span><input type="color" id="noteSelectionTextColor" value="#2563eb" aria-label="رنگ متن"></label>
+          <label title="هایلایت"><i data-lucide="highlighter"></i><input type="color" id="noteSelectionHighlight" value="#fde68a" aria-label="رنگ هایلایت"></label>
+        </div>
+        <button type="button" class="note-reader-save-floating" id="btnSaveNoteReading" hidden><i data-lucide="save"></i><span>ذخیره تغییرات</span></button>
         <div class="note-editor-body">
           <input type="hidden" id="noteEditorId">
           <label class="note-title-field"><span>عنوان</span><input id="noteTitle" type="text" maxlength="200" required placeholder="عنوان یادداشت"></label>
@@ -1499,6 +1519,10 @@
                 <label>توضیحات کوتاه<textarea id="noteMore" rows="2"></textarea></label>
                 <div class="note-readonly-meta" id="noteReadOnlyMeta" hidden></div>
               </details>
+              <div class="note-details-actions">
+                <a class="note-notion-link" id="noteNotionUrl" href="#" target="_blank" rel="noopener noreferrer" hidden><i data-lucide="external-link"></i><span>مشاهدهٔ همین صفحه در نوشن</span></a>
+                <button type="button" class="btn-primary" id="btnSaveNoteDetails"><i data-lucide="save"></i><span>ذخیره مشخصات</span></button>
+              </div>
             </div>
           </details>
           <section class="note-content-editor markdown-editor" id="markdownEditor" data-theme="paper">
@@ -1800,6 +1824,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.0"></script>
-  <script src="/static/app.js?v=6.34.1"></script>
+  <script src="/static/app.js?v=6.35.1"></script>
 </body>
 </html>
