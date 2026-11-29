@@ -9101,9 +9101,15 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 .note-selection-toolbar label:hover { background: var(--md-elevated-background, var(--section-soft)); }
 .note-selection-toolbar .lucide { width: 16px; height: 16px; }
 .note-selection-toolbar input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.note-reader-save-floating { position: fixed; z-index: 10090; inset-inline-end: 18px; bottom: 18px; min-height: 42px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid var(--md-accent, var(--section-accent)); border-radius: 999px; background: var(--md-accent, var(--section-accent)); color: #fff; box-shadow: 0 12px 32px color-mix(in srgb, var(--md-accent, var(--section-accent)) 34%, transparent); cursor: pointer; }
-.note-reader-save-floating[hidden] { display: none !important; }
+.note-reader-floating-actions { position: fixed; z-index: 10090; inset-inline-end: 18px; bottom: 18px; display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid var(--md-border, var(--card-border)); border-radius: 999px; background: color-mix(in srgb, var(--md-editor-background, var(--card-bg)) 94%, transparent); color: var(--md-text, var(--text-color)); box-shadow: 0 12px 32px var(--md-shadow, rgba(0,0,0,.3)); backdrop-filter: blur(14px); }
+.note-reader-floating-actions[hidden] { display: none !important; }
+.note-reader-floating-actions button { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 999px; cursor: pointer; }
+.note-reader-save-floating { border: 1px solid var(--md-accent, var(--section-accent)); background: var(--md-accent, var(--section-accent)); color: #fff; }
+.note-reader-cancel-floating { border: 1px solid var(--md-border, var(--card-border)); background: var(--md-elevated-background, var(--section-soft)); color: var(--md-text, var(--text-color)); }
 .note-reader-save-floating .lucide { width: 16px; height: 16px; }
+.note-reader-cancel-floating .lucide { width: 16px; height: 16px; }
+.note-reader-floating-actions small { padding-inline: 5px 8px; color: var(--md-text-muted, var(--hint-color)); white-space: nowrap; font-size: 9px; }
+.note-selection-toolbar button.active { background: var(--md-elevated-background, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
 
 /* The interface-size setting also scales controls in Spiritual and Notes. */
 #tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template),
@@ -9135,6 +9141,8 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-details-actions { align-items: stretch; flex-direction: column; }
   .note-notion-link { justify-content: center; }
   .note-selection-toolbar { max-width: calc(100vw - 16px); overflow-x: auto; }
+  .note-reader-floating-actions { inset-inline: 8px; bottom: 8px; justify-content: center; border-radius: 13px; }
+  .note-reader-floating-actions small { display: none; }
 }
 
 /* Immersive note reader inspired by the supplied desktop reference. */
@@ -9393,4 +9401,136 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-reader-settings-panel:has(.note-reader-dropdown[open]) { overflow-x: auto; overflow-y: visible; }
   .note-reader-dropdown > summary { width: 128px; min-height: 42px; }
   .note-reader-dropdown-menu { position: fixed; top: 142px; inset-inline: 10px; width: auto; max-height: min(320px, calc(100dvh - 165px)); }
+}
+
+/* Note properties inherit the active reader theme and keep a stable layout. */
+.note-editor-dialog .note-properties-panel {
+  color: var(--md-text, var(--text-color));
+  border-color: var(--md-border, var(--card-border));
+  background: var(--md-secondary-background, var(--card-bg));
+  box-shadow: 0 14px 38px color-mix(in srgb, var(--md-shadow, rgba(0,0,0,.26)) 58%, transparent);
+  overflow: visible;
+}
+.note-editor-dialog[data-md-mode="dark"] .note-properties-panel { color-scheme: dark; }
+.note-editor-dialog[data-md-mode="light"] .note-properties-panel { color-scheme: light; }
+.note-editor-dialog .note-properties-panel > summary {
+  min-height: 54px;
+  padding: 10px 14px;
+  color: var(--md-text, var(--text-color));
+}
+.note-editor-dialog .note-properties-panel > summary > span { min-width: 0; gap: 9px; }
+.note-editor-dialog .note-properties-panel > summary strong { font-size: calc(14px * var(--ui-font-scale)); }
+.note-editor-dialog .note-properties-panel > summary small,
+.note-editor-dialog .note-property-grid > label,
+.note-editor-dialog .note-date-field,
+.note-editor-dialog .note-choice-field::before { color: var(--md-text-muted, var(--hint-color)); }
+.note-editor-dialog .note-properties-panel > summary .lucide {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--md-accent, var(--section-accent));
+}
+.note-editor-dialog .note-properties-body {
+  padding: 12px 14px 14px;
+  border-color: var(--md-border, var(--border-color));
+}
+.note-editor-dialog .note-property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 0; align-items: end; }
+.note-editor-dialog .note-property-grid > label,
+.note-editor-dialog .note-date-field,
+.note-editor-dialog .note-choice-field { min-width: 0; gap: 7px; font-size: calc(10px * var(--ui-font-scale)); }
+.note-editor-dialog .note-choice-dropdown > summary,
+.note-editor-dialog .note-dropdown-trigger,
+.note-editor-dialog .notes-select-trigger {
+  min-height: 48px !important;
+  padding: 9px 12px;
+  border-color: var(--md-border, var(--card-border));
+  border-radius: 9px;
+  background: var(--md-composer-background, var(--input-bg));
+  color: var(--md-text, var(--text-color));
+  box-shadow: none;
+}
+.note-editor-dialog .note-choice-dropdown > summary:hover,
+.note-editor-dialog .note-dropdown-trigger:hover,
+.note-editor-dialog .notes-select-trigger:hover { background: var(--md-elevated-background, var(--subtle-surface)); }
+.note-editor-dialog .note-choice-dropdown[open] > summary,
+.note-editor-dialog .notes-custom-select.open .notes-select-trigger {
+  border-color: var(--md-accent, var(--section-accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-accent, var(--section-accent)) 18%, transparent);
+}
+.note-editor-dialog :is(.note-choice-dropdown > summary, .note-dropdown-trigger, .notes-select-trigger) .lucide {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--md-accent, var(--section-accent));
+}
+.note-editor-dialog :is(.note-choice-dropdown > summary, .note-dropdown-trigger, .notes-select-trigger) .lucide:last-child { margin-inline-start: auto; }
+.note-editor-dialog .notes-select-menu,
+.note-editor-dialog .note-inline-choices {
+  border-color: var(--md-accent, var(--section-accent));
+  background: var(--md-editor-background, var(--card-bg));
+  color: var(--md-text, var(--text-color));
+  box-shadow: 0 18px 42px var(--md-shadow, rgba(0,0,0,.32));
+}
+.note-editor-dialog .notes-select-menu button,
+.note-editor-dialog .note-inline-choice { color: var(--md-text, var(--text-color)); }
+.note-editor-dialog .notes-select-menu button:hover,
+.note-editor-dialog .note-inline-choice:hover { background: var(--md-elevated-background, var(--subtle-surface)); }
+.note-editor-dialog .notes-select-menu button[aria-selected="true"],
+.note-editor-dialog .note-inline-choice:has(input:checked) { background: var(--md-surface-tint, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
+.note-editor-dialog .note-tag-picker,
+.note-editor-dialog .note-extra-properties {
+  border-color: var(--md-border, var(--card-border));
+  background: var(--md-composer-background, var(--subtle-surface));
+  color: var(--md-text, var(--text-color));
+}
+.note-editor-dialog .note-tag-picker > summary { min-height: 48px; padding: 9px 12px; }
+.note-editor-dialog .note-tag-picker > summary small { color: var(--md-text-muted, var(--hint-color)); }
+.note-editor-dialog .note-tag-picker > summary .lucide { color: var(--md-accent, var(--section-accent)); }
+.note-editor-dialog .note-tag-picker-body { border-color: var(--md-border, var(--card-border)); }
+.note-editor-dialog .note-tag-picker-body > input,
+.note-editor-dialog .note-extra-properties :is(input, textarea) {
+  border-color: var(--md-border, var(--card-border));
+  background: var(--md-editor-background, var(--input-bg));
+  color: var(--md-text, var(--text-color));
+}
+.note-editor-dialog .note-tag-picker-body > input::placeholder,
+.note-editor-dialog .note-extra-properties :is(input, textarea)::placeholder { color: var(--md-text-muted, var(--hint-color)); }
+.note-editor-dialog .note-tag-choice {
+  border-color: var(--md-border, var(--card-border));
+  background: var(--md-secondary-background, var(--card-bg));
+  color: var(--md-text-secondary, var(--text-color));
+}
+.note-editor-dialog .note-tag-choice:has(input:checked) { border-color: var(--md-accent, var(--section-accent)); background: var(--md-surface-tint, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
+.note-editor-dialog .note-flag-row { gap: 8px; }
+.note-editor-dialog .note-flag-row label {
+  min-width: 0;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-color: var(--md-border, var(--card-border));
+  border-radius: 9px;
+  background: var(--md-composer-background, var(--subtle-surface));
+  color: var(--md-text-secondary, var(--text-color));
+  font-weight: 750;
+}
+.note-editor-dialog .note-flag-row label:hover { background: var(--md-elevated-background, var(--subtle-surface)); color: var(--md-text, var(--text-color)); }
+.note-editor-dialog .note-flag-row label:has(input:checked) { border-color: var(--md-accent, var(--section-accent)); background: var(--md-surface-tint, var(--section-soft)); color: var(--md-text, var(--text-color)); }
+.note-editor-dialog .note-flag-row .lucide { width: 18px; height: 18px; flex: 0 0 18px; }
+.note-editor-dialog .note-flag-favorite .lucide { color: #fb7185; }
+.note-editor-dialog .note-flag-pin .lucide { color: #c084fc; }
+.note-editor-dialog .note-flag-private .lucide { color: #60a5fa; }
+.note-editor-dialog .note-flag-archive .lucide { color: #f59e0b; }
+.note-editor-dialog .note-extra-properties summary { color: var(--md-text, var(--text-color)); }
+.note-editor-dialog .note-readonly-meta { background: var(--md-elevated-background, var(--subtle-surface)); color: var(--md-text-muted, var(--hint-color)); }
+.note-editor-dialog .note-details-actions { margin-top: 12px; }
+.note-editor-dialog #btnSaveNoteDetails { min-width: 170px; justify-content: center; gap: 8px; }
+
+@media (min-width: 761px) {
+  .note-editor-dialog .note-choice-field::before { content: attr(data-label); display: block; min-height: 1.2em; font-weight: 700; }
+}
+
+@media (max-width: 760px) {
+  .note-editor-dialog .note-properties-body { padding: 9px; }
+  .note-editor-dialog .note-property-grid { grid-template-columns: 1fr; gap: 8px; }
+  .note-editor-dialog .note-flag-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .note-editor-dialog .note-flag-row label { min-height: 43px; padding: 0; }
 }

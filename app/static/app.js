@@ -7460,6 +7460,7 @@
   function setNoteEditorMode(mode) {
     const dialog = document.getElementById("noteEditorDialog");
     if (!dialog) return;
+    const previousMode = activeNoteMode;
     activeNoteMode = mode === "edit" ? "edit" : "read";
     dialog.dataset.noteMode = activeNoteMode;
     document.querySelectorAll("[data-note-mode]").forEach((button) => button.classList.toggle("active", button.dataset.noteMode === activeNoteMode));
@@ -7476,6 +7477,12 @@
     document.querySelectorAll("#noteBlocksEditor .note-todo-check").forEach((input) => { input.disabled = activeNoteMode === "read"; });
     const markdownSource = document.getElementById("noteMarkdownSource");
     if (markdownSource) markdownSource.readOnly = activeNoteMode === "read";
+    if (activeNoteMode === "read" && previousMode === "edit" && markdownSource) {
+      noteReadingSessionOriginal = markdownSource.value;
+      noteReadingSessionChanged = false;
+      const readingActions = document.getElementById("noteReadingActions");
+      if (readingActions) readingActions.hidden = true;
+    }
     document.getElementById("noteReaderSettings")?.removeAttribute("open");
     hideNoteSelectionToolbar();
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
@@ -7483,6 +7490,12 @@
 
   let noteSelectionSnapshot = null;
   let noteSelectionFrame = 0;
+  let noteReadingSessionOriginal = "";
+  let noteReadingSessionChanged = false;
+  let noteReadingAutoSaveTimer = 0;
+  let noteReadingAutoSaveInFlight = false;
+  let noteReadingAutoSaveQueued = false;
+  let noteReadingAutoSavePromise = Promise.resolve(true);
 
   function hideNoteSelectionToolbar() {
     const toolbar = document.getElementById("noteSelectionToolbar");
@@ -7511,8 +7524,26 @@
         return;
       }
       const rect = range.getBoundingClientRect();
-      noteSelectionSnapshot = { text };
+      const beforeRange = document.createRange();
+      beforeRange.selectNodeContents(preview);
+      beforeRange.setEnd(range.startContainer, range.startOffset);
+      const prefixText = beforeRange.toString();
+      let occurrence = 0;
+      let searchFrom = 0;
+      while ((searchFrom = prefixText.indexOf(text, searchFrom)) >= 0) { occurrence += 1; searchFrom += Math.max(1, text.length); }
+      noteSelectionSnapshot = { text, occurrence };
       toolbar.hidden = false;
+      const markdown = document.getElementById("noteMarkdownSource")?.value || "";
+      let sourceStart = -1;
+      let from = 0;
+      for (let index = 0; index <= occurrence; index += 1) { sourceStart = markdown.indexOf(text, from); if (sourceStart < 0) break; from = sourceStart + text.length; }
+      const formats = {
+        bold: sourceStart >= 2 && markdown.slice(sourceStart - 2, sourceStart) === "**" && markdown.slice(sourceStart + text.length, sourceStart + text.length + 2) === "**",
+        italic: sourceStart >= 1 && markdown.slice(sourceStart - 1, sourceStart) === "_" && markdown.slice(sourceStart + text.length, sourceStart + text.length + 1) === "_",
+        underline: sourceStart >= 3 && markdown.slice(sourceStart - 3, sourceStart) === "<u>" && markdown.slice(sourceStart + text.length, sourceStart + text.length + 4) === "</u>",
+        strike: sourceStart >= 2 && markdown.slice(sourceStart - 2, sourceStart) === "~~" && markdown.slice(sourceStart + text.length, sourceStart + text.length + 2) === "~~",
+      };
+      toolbar.querySelectorAll("[data-selection-format]").forEach((button) => button.classList.toggle("active", Boolean(formats[button.dataset.selectionFormat])));
       const width = toolbar.offsetWidth || 260;
       const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + (rect.width - width) / 2));
       const top = Math.max(8, rect.top - (toolbar.offsetHeight || 44) - 9);
@@ -7521,11 +7552,55 @@
     });
   }
 
+  function noteSelectionSourceStart(markdown, selected, occurrence = 0) {
+    let start = -1;
+    let from = 0;
+    for (let index = 0; index <= occurrence; index += 1) {
+      start = markdown.indexOf(selected, from);
+      if (start < 0) return -1;
+      from = start + selected.length;
+    }
+    return start;
+  }
+
+  function showNoteReadingActions(message = "ذخیرهٔ خودکار فعال است") {
+    const actions = document.getElementById("noteReadingActions");
+    const state = document.getElementById("noteReadingAutoSaveState");
+    if (actions) actions.hidden = false;
+    if (state) state.textContent = message;
+  }
+
+  function scheduleNoteReadingAutoSave() {
+    clearTimeout(noteReadingAutoSaveTimer);
+    showNoteReadingActions("در انتظار ذخیرهٔ خودکار…");
+    noteReadingAutoSaveTimer = window.setTimeout(async () => {
+      if (noteReadingAutoSaveInFlight) {
+        noteReadingAutoSaveQueued = true;
+        return;
+      }
+      noteReadingAutoSaveInFlight = true;
+      const state = document.getElementById("noteReadingAutoSaveState");
+      if (state) state.textContent = "در حال ذخیرهٔ خودکار…";
+      try {
+        noteReadingAutoSavePromise = saveActiveNote({ keepOpen: true, silent: true, preserveReadingBaseline: true });
+        const saved = await noteReadingAutoSavePromise;
+        if (state) state.textContent = saved ? "خودکار ذخیره شد" : "ذخیره نشد؛ دوباره تلاش کن";
+      } finally {
+        noteReadingAutoSaveInFlight = false;
+        if (noteReadingAutoSaveQueued) {
+          noteReadingAutoSaveQueued = false;
+          scheduleNoteReadingAutoSave();
+        }
+      }
+    }, 900);
+  }
+
   function applyNoteSelectionFormat(kind, value = "") {
     const selected = noteSelectionSnapshot?.text || "";
     const source = document.getElementById("noteMarkdownSource");
     if (!selected || !source) return;
-    const start = source.value.indexOf(selected);
+    const markdown = source.value;
+    const start = noteSelectionSourceStart(markdown, selected, noteSelectionSnapshot?.occurrence || 0);
     if (start < 0) {
       showToast("این انتخاب از چند بخش متفاوت عبور کرده و قابل قالب‌بندی نیست", "warning");
       hideNoteSelectionToolbar();
@@ -7540,13 +7615,51 @@
       highlight: [`<mark style="background-color:${value}">`, "</mark>"],
     };
     const [before, after] = wrappers[kind] || ["", ""];
-    source.value = `${source.value.slice(0, start)}${before}${selected}${after}${source.value.slice(start + selected.length)}`;
+    const end = start + selected.length;
+    let replacement;
+    let replaceStart = start;
+    let replaceEnd = end;
+    if (["bold", "italic", "underline", "strike"].includes(kind) && markdown.slice(start - before.length, start) === before && markdown.slice(end, end + after.length) === after) {
+      replaceStart = start - before.length;
+      replaceEnd = end + after.length;
+      replacement = selected;
+    } else if (kind === "color" || kind === "highlight") {
+      const tag = kind === "color" ? "span" : "mark";
+      const property = kind === "color" ? "color" : "background-color";
+      const prefix = markdown.slice(0, start);
+      const openMatch = new RegExp(`<${tag}\\s+style=["']${property}\\s*:\\s*(#[0-9a-f]{3,8})["']>$`, "i").exec(prefix);
+      const closing = `</${tag}>`;
+      if (openMatch && markdown.slice(end, end + closing.length).toLowerCase() === closing) {
+        replaceStart = start - openMatch[0].length;
+        replaceEnd = end + closing.length;
+        replacement = openMatch[1].toLowerCase() === String(value).toLowerCase() ? selected : `${before}${selected}${after}`;
+      } else replacement = `${before}${selected}${after}`;
+    } else replacement = `${before}${selected}${after}`;
+    source.value = `${markdown.slice(0, replaceStart)}${replacement}${markdown.slice(replaceEnd)}`;
     source.dispatchEvent(new Event("input", { bubbles: true }));
-    const saveButton = document.getElementById("btnSaveNoteReading");
-    if (saveButton) saveButton.hidden = false;
+    noteReadingSessionChanged = source.value !== noteReadingSessionOriginal;
+    showNoteReadingActions();
+    scheduleNoteReadingAutoSave();
     window.getSelection()?.removeAllRanges();
     noteSelectionSnapshot = null;
     hideNoteSelectionToolbar();
+  }
+
+  async function cancelNoteReadingEdits() {
+    clearTimeout(noteReadingAutoSaveTimer);
+    noteReadingAutoSaveQueued = false;
+    if (noteReadingAutoSaveInFlight) await noteReadingAutoSavePromise;
+    const source = document.getElementById("noteMarkdownSource");
+    if (!source || !noteReadingSessionChanged) return;
+    source.value = noteReadingSessionOriginal;
+    source.dispatchEvent(new Event("input", { bubbles: true }));
+    noteReadingSessionChanged = false;
+    hideNoteSelectionToolbar();
+    const saved = await saveActiveNote({ keepOpen: true, silent: true });
+    if (saved) {
+      document.getElementById("noteReadingActions").hidden = true;
+      showToast("ویرایش‌های این نوبت لغو شد", "success");
+    }
   }
 
   function toggleAllNoteSections() {
@@ -7675,8 +7788,11 @@
     detailsButton?.setAttribute("aria-pressed", "false");
     const notionLink = document.getElementById("noteNotionUrl");
     if (notionLink) { notionLink.hidden = true; notionLink.removeAttribute("href"); }
-    const readingSave = document.getElementById("btnSaveNoteReading");
-    if (readingSave) readingSave.hidden = true;
+    clearTimeout(noteReadingAutoSaveTimer);
+    noteReadingSessionOriginal = "";
+    noteReadingSessionChanged = false;
+    const readingActions = document.getElementById("noteReadingActions");
+    if (readingActions) readingActions.hidden = true;
     document.querySelectorAll(".note-choice-dropdown").forEach((item) => { item.open = false; });
     document.getElementById("noteEditorId").value = noteId;
     document.getElementById("btnDeleteNote").hidden = !noteId;
@@ -7697,6 +7813,7 @@
       setCheckedValues("note-type", ["📝 Note"]);
       setCheckedValues("note-author", ["✍️ Me"]);
       window.MarkdownEditor?.load(activeNoteDetail);
+      noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
       refreshIconography();
       return;
     }
@@ -7747,6 +7864,7 @@
       setCheckedValues("note-tag", detail.tag_ids);
       renderNoteBlocks(detail.blocks);
       window.MarkdownEditor?.load(detail);
+      noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
       setNoteEditorMode("read");
       refreshIconography();
     } catch (error) {
@@ -7760,13 +7878,17 @@
     return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((input) => input.value);
   }
 
-  async function saveActiveNote({ keepOpen = false } = {}) {
+  async function saveActiveNote({ keepOpen = false, silent = false, preserveReadingBaseline = false } = {}) {
+    if (!preserveReadingBaseline) {
+      clearTimeout(noteReadingAutoSaveTimer);
+      noteReadingAutoSaveQueued = false;
+    }
     const id = document.getElementById("noteEditorId")?.value || "";
     const title = document.getElementById("noteTitle")?.value.trim() || "";
     if (!title) {
       showToast("عنوان یادداشت را وارد کن", "warning");
       document.getElementById("noteTitle")?.focus();
-      return;
+      return false;
     }
     const payload = {
       title,
@@ -7802,6 +7924,12 @@
         dataCache.noteDetails.set(result.note.id, result.note);
         const index = notesItems.findIndex((note) => note.id === result.note.id);
         if (index >= 0) notesItems[index] = result.note; else notesItems.unshift(result.note);
+        if (!id) {
+          const editorId = document.getElementById("noteEditorId");
+          if (editorId) editorId.value = result.note.id;
+          document.getElementById("btnDeleteNote").hidden = false;
+          activeNoteDetail = result.note;
+        }
       } else if (queued) {
         const optimistic = { ...payload, id: id || `offline-note-${Date.now()}`, title, tags: (notesSchemaData.tags || []).filter((tag) => payload.tag_ids.includes(tag.id)), last_edited_time: new Date().toISOString() };
         const index = notesItems.findIndex((note) => note.id === id);
@@ -7810,13 +7938,19 @@
       if (notesLastRequestUrl) await persistOfflineJson(notesLastRequestUrl, { items: notesItems, has_more: Boolean(notesNextCursor), next_cursor: notesNextCursor });
       renderNotesList();
       window.MarkdownEditor?.markSaved();
-      const readingSave = document.getElementById("btnSaveNoteReading");
-      if (readingSave) readingSave.hidden = true;
+      if (!preserveReadingBaseline) {
+        noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
+        noteReadingSessionChanged = false;
+        const readingActions = document.getElementById("noteReadingActions");
+        if (readingActions) readingActions.hidden = true;
+      }
       if (!keepOpen) document.getElementById("noteEditorDialog")?.close();
-      showToast(queued ? "یادداشت آفلاین ذخیره شد و پس از اتصال همگام می‌شود" : "یادداشت ذخیره شد", "success");
+      if (!silent) showToast(queued ? "یادداشت آفلاین ذخیره شد و پس از اتصال همگام می‌شود" : "یادداشت ذخیره شد", "success");
+      return true;
     } catch (error) {
       console.error(error);
-      showToast(error.message || "ذخیره یادداشت ممکن نشد", "error");
+      if (!silent) showToast(error.message || "ذخیره یادداشت ممکن نشد", "error");
+      return false;
     } finally {
       if (button) { button.disabled = false; button.classList.remove("is-saving"); button.title = "ذخیره یادداشت"; }
     }
@@ -7926,6 +8060,7 @@
 
   document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
   document.getElementById("noteEditorDialog")?.addEventListener("close", () => {
+    clearTimeout(noteReadingAutoSaveTimer);
     document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
   });
   document.getElementById("noteEditorDialog")?.addEventListener("cancel", (event) => {
@@ -7937,7 +8072,7 @@
     document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
     document.getElementById("noteEditorDialog")?.close();
   });
-  document.getElementById("btnSaveNote")?.addEventListener("click", saveActiveNote);
+  document.getElementById("btnSaveNote")?.addEventListener("click", () => saveActiveNote());
   document.getElementById("btnDeleteNote")?.addEventListener("click", archiveActiveNote);
   document.querySelectorAll("[data-note-mode]").forEach((button) => button.addEventListener("click", () => setNoteEditorMode(button.dataset.noteMode)));
   document.getElementById("btnNoteToggleAll")?.addEventListener("click", toggleAllNoteSections);
@@ -7955,6 +8090,7 @@
   });
   document.getElementById("btnSaveNoteDetails")?.addEventListener("click", () => saveActiveNote({ keepOpen: true }));
   document.getElementById("btnSaveNoteReading")?.addEventListener("click", () => saveActiveNote({ keepOpen: true }));
+  document.getElementById("btnCancelNoteReading")?.addEventListener("click", cancelNoteReadingEdits);
   document.getElementById("btnToggleNoteToolbar")?.addEventListener("click", () => {
     const dialog = document.getElementById("noteEditorDialog");
     if (!dialog) return;
@@ -8024,8 +8160,10 @@
     if (event.target.closest("button")) event.preventDefault();
   });
   document.querySelectorAll("[data-selection-format]").forEach((button) => button.addEventListener("click", () => applyNoteSelectionFormat(button.dataset.selectionFormat)));
-  document.getElementById("noteSelectionTextColor")?.addEventListener("change", (event) => applyNoteSelectionFormat("color", event.target.value));
-  document.getElementById("noteSelectionHighlight")?.addEventListener("change", (event) => applyNoteSelectionFormat("highlight", event.target.value));
+  ["input", "change"].forEach((eventName) => {
+    document.getElementById("noteSelectionTextColor")?.addEventListener(eventName, (event) => applyNoteSelectionFormat("color", event.target.value));
+    document.getElementById("noteSelectionHighlight")?.addEventListener(eventName, (event) => applyNoteSelectionFormat("highlight", event.target.value));
+  });
   document.addEventListener("fullscreenchange", () => {
     const active = document.fullscreenElement === document.getElementById("noteEditorDialog");
     const button = document.getElementById("btnNoteFullscreen");

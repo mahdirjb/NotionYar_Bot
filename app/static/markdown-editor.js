@@ -39,7 +39,7 @@
     }).filter(Boolean).join("\n\n");
   }
   function safeHtmlToMarkdown(value) {
-    return value.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,(_,n,t)=>`${"#".repeat(+n)} ${t}\n`).replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi,"**$2**").replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi,"_$2_").replace(/<u[^>]*>([\s\S]*?)<\/u>/gi,"<u>$1</u>").replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,"[$2]($1)").replace(/<(?!\/?(?:u|span|mark)\b)[^>]+>/g,"");
+    return value.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,(_,n,t)=>`${"#".repeat(+n)} ${t}\n`).replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi,"**$2**").replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi,"_$2_").replace(/<u[^>]*>([\s\S]*?)<\/u>/gi,"<u>$1</u>").replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,"[$2]($1)").replace(/<(span|mark)\b([^>]*)>/gi,(_,tag,attrs)=>{const property=tag.toLowerCase()==="span"?"color":"background-color";const match=new RegExp(`${property}\\s*:\\s*(#[0-9a-f]{3,8})`,"i").exec(attrs);return match?`<${tag.toLowerCase()} style="${property}:${match[1]}">`:"";}).replace(/<(?!\/?(?:u|span|mark)\b)[^>]+>/g,"");
   }
   function renderMath(html) {
     if(!window.katex) return html;
@@ -54,7 +54,7 @@
       renderer.code=({text,lang})=>{ const language=String(lang||"text").toLowerCase(); let code=esc(text); if(window.hljs){try{code=hljs.getLanguage(language)?hljs.highlight(text,{language}).value:hljs.highlightAuto(text).value;}catch(_){}} return `<div class="md-code-block"><header><span class="terminal-dots">● ● ●</span><strong>${esc(language)}</strong><button type="button" data-copy-code>Copy</button></header><pre><code class="language-${esc(language)}">${code}</code></pre></div>`; };
       html=marked.parse(raw,{gfm:true,breaks:true,renderer});
     } else html=`<p>${esc(raw).replace(/\n/g,"<br>")}</p>`;
-    html=renderMath(html); preview.innerHTML=window.DOMPurify?DOMPurify.sanitize(html,{ADD_ATTR:["target","rel","data-copy-code"],FORBID_TAGS:["script","style","iframe","object","embed"]}):html;
+    html=renderMath(html); preview.innerHTML=window.DOMPurify?DOMPurify.sanitize(html,{ADD_ATTR:["target","rel","data-copy-code","style"],FORBID_TAGS:["script","style","iframe","object","embed"]}):html;
     preview.querySelectorAll("input[type=checkbox]").forEach(i=>i.disabled=false);
     updateCount();
   }
