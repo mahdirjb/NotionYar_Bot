@@ -29,14 +29,23 @@
   function saveSettings(next) { const value={...settings(),...next}; localStorage.setItem(key("settings"),JSON.stringify(value)); applySettings(value); syncAdmin(); }
   function esc(value) { const div=document.createElement("div"); div.textContent=String(value??""); return div.innerHTML; }
   function blocksToMarkdown(blocks) {
-    return (blocks||[]).map(block=>{
+    const all=(blocks||[]).map(block=>({...block,_children:[]})),byId=new Map(all.map(block=>[block.id,block])),roots=[];
+    all.forEach(block=>{const parent=byId.get(block.parent_id);if(parent)parent._children.push(block);else roots.push(block);});
+    const blockToMarkdown=block=>{
       const text=String(block.text||block.title||"");
-      if(block.type==="heading_1") return `# ${text}`; if(block.type==="heading_2") return `## ${text}`; if(block.type==="heading_3") return `### ${text}`;
-      if(block.type==="bulleted_list_item") return `- ${text}`; if(block.type==="numbered_list_item") return `1. ${text}`; if(block.type==="to_do") return `- [${block.checked?"x":" "}] ${text}`;
-      if(block.type==="quote") return `> ${text}`; if(block.type==="code") return `\`\`\`${block.language||""}\n${text}\n\`\`\``; if(block.type==="equation") return `$$\n${block.expression||text}\n$$`; if(block.type==="divider") return "---";
-      if(block.type==="image"&&block.url) return `![${block.caption||"تصویر"}](${block.url})`; if(["file","pdf"].includes(block.type)&&block.url) return `[${block.title||block.caption||"فایل"}](${block.url})`;
-      if(block.type==="table_row") return `| ${(block.cells||[]).join(" | ")} |`; return text;
-    }).filter(Boolean).join("\n\n");
+      const children=(block._children||[]).map(blockToMarkdown).filter(Boolean).join("\n\n");
+      const headingLevel={heading_1:1,heading_2:2,heading_3:3}[block.type];
+      if(block.type==="toggle"||block.is_toggleable){const kind=headingLevel?`h${headingLevel}`:"plain";return `:::toggle-${kind} ${text}\n${children}\n:::`;}
+      let own="";
+      if(headingLevel) own=`${"#".repeat(headingLevel)} ${text}`;
+      else if(block.type==="bulleted_list_item") own=`- ${text}`; else if(block.type==="numbered_list_item") own=`1. ${text}`; else if(block.type==="to_do") own=`- [${block.checked?"x":" "}] ${text}`;
+      else if(block.type==="quote") own=`> ${text}`; else if(block.type==="code") own=`\`\`\`${block.language||"text"}\n${text}\n\`\`\``; else if(block.type==="equation") own=`$$\n${block.expression||text}\n$$`; else if(block.type==="divider") own="---";
+      else if(block.type==="image"&&block.url) own=`![${block.caption||"تصویر"}](${block.url})`; else if(["file","pdf"].includes(block.type)&&block.url) own=`[${block.title||block.caption||"فایل"}](${block.url})`;
+      else if(block.type==="table"){const rows=block._children||[];if(rows.length){const width=Math.max(1,...rows.map(row=>(row.cells||[]).length));const line=row=>`| ${[...(row.cells||[]),...Array(width).fill("")].slice(0,width).join(" | ")} |`;own=[line(rows[0]),`| ${Array(width).fill("---").join(" | ")} |`,...rows.slice(1).map(line)].join("\n");}return own;}
+      else if(block.type!=="table_row") own=text;
+      return [own,children].filter(Boolean).join("\n\n");
+    };
+    return roots.map(blockToMarkdown).filter(Boolean).join("\n\n");
   }
   function safeHtmlToMarkdown(value) {
     return value.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,(_,n,t)=>`${"#".repeat(+n)} ${t}\n`).replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi,"**$2**").replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi,"_$2_").replace(/<u[^>]*>([\s\S]*?)<\/u>/gi,"<u>$1</u>").replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,"[$2]($1)").replace(/<(span|mark)\b([^>]*)>/gi,(_,tag,attrs)=>{const property=tag.toLowerCase()==="span"?"color":"background-color";const match=new RegExp(`${property}\\s*:\\s*(#[0-9a-f]{3,8})`,"i").exec(attrs);return match?`<${tag.toLowerCase()} style="${property}:${match[1]}">`:"";}).replace(/<(?!\/?(?:u|span|mark)\b)[^>]+>/g,"");
@@ -49,10 +58,13 @@
     if(!source||!preview) return; const raw=safeHtmlToMarkdown(source.value); let html;
     if(window.marked){
       const renderer=new marked.Renderer();
-      renderer.link=function({href,title,tokens}){ const text=this.parser.parseInline(tokens||[]),safe=/^(https?:|mailto:|\/)/i.test(href||"")?href:"#"; return `<a href="${esc(safe)}" ${/^https?:/i.test(safe)?'target="_blank" rel="noreferrer noopener"':""}${title?` title="${esc(title)}"`:""}>${text}</a>`; };
-      renderer.image=({href,title,text})=>{ const safe=String(href||""); if(!/^(https?:|\/)/i.test(safe)) return ""; return `<figure><img src="${esc(safe)}" alt="${esc(text)}" loading="lazy" referrerpolicy="no-referrer">${text?`<figcaption>${esc(text)}</figcaption>`:""}</figure>`; };
-      renderer.code=({text,lang})=>{ const language=String(lang||"text").toLowerCase(); let code=esc(text); if(window.hljs){try{code=hljs.getLanguage(language)?hljs.highlight(text,{language}).value:hljs.highlightAuto(text).value;}catch(_){}} return `<div class="md-code-block"><header><span class="terminal-dots">● ● ●</span><strong>${esc(language)}</strong><button type="button" data-copy-code>Copy</button></header><pre><code class="language-${esc(language)}">${code}</code></pre></div>`; };
-      html=marked.parse(raw,{gfm:true,breaks:true,renderer});
+      renderer.link=function(tokenOrHref,titleArg,textArg){const token=tokenOrHref&&typeof tokenOrHref==="object"?tokenOrHref:{href:tokenOrHref,title:titleArg,text:textArg};const href=String(token.href||""),text=token.tokens&&this.parser?this.parser.parseInline(token.tokens):esc(token.text||textArg||href),safe=/^(https?:|mailto:|\/)/i.test(href)?href:"#";return `<a href="${esc(safe)}" ${/^https?:/i.test(safe)?'target="_blank" rel="noreferrer noopener"':""}${token.title?` title="${esc(token.title)}"`:""}>${text}</a>`;};
+      renderer.image=(tokenOrHref,titleArg,textArg)=>{const token=tokenOrHref&&typeof tokenOrHref==="object"?tokenOrHref:{href:tokenOrHref,title:titleArg,text:textArg};const safe=String(token.href||"");if(!/^(https?:|\/)/i.test(safe))return "";return `<figure><img src="${esc(safe)}" alt="${esc(token.text||"")}" loading="lazy" referrerpolicy="no-referrer">${token.text?`<figcaption>${esc(token.text)}</figcaption>`:""}</figure>`;};
+      renderer.code=(tokenOrCode,infoString)=>{const token=tokenOrCode&&typeof tokenOrCode==="object"?tokenOrCode:{text:tokenOrCode,lang:infoString};const text=String(token.text??""),rawLanguage=String(token.lang||"text").trim().toLowerCase(),language=rawLanguage.split(/\s+/)[0]||"text";let code=esc(text);if(window.hljs){try{code=hljs.getLanguage(language)?hljs.highlight(text,{language}).value:hljs.highlightAuto(text).value;}catch(_){}}return `<div class="md-code-block"><header><span class="terminal-dots">● ● ●</span><strong>${esc(rawLanguage||"text")}</strong><button type="button" data-copy-code>Copy</button></header><pre><code class="hljs language-${esc(language)}">${code}</code></pre></div>`;};
+      const options={gfm:true,breaks:true,renderer};
+      const lines=raw.split("\n");
+      const parseSegment=(start=0,untilClose=false)=>{let index=start,buffer=[],result="",fence="";const flush=()=>{if(buffer.length){result+=marked.parse(buffer.join("\n"),options);buffer=[];}};while(index<lines.length){const line=lines[index],trimmed=line.trim(),fenceMatch=/^(```+|~~~+)/.exec(trimmed);if(fence){buffer.push(line);if(trimmed.startsWith(fence))fence="";index+=1;continue;}if(fenceMatch){fence=fenceMatch[1].slice(0,3);buffer.push(line);index+=1;continue;}const toggle=/^:::toggle-(h1|h2|h3|plain)(?:\s+(.*))?$/.exec(trimmed);if(toggle){flush();const inner=parseSegment(index+1,true),kind=toggle[1],title=toggle[2]||"بدون عنوان";result+=`<details class="md-toggle-heading md-toggle-${kind}"><summary><span>${esc(title)}</span><i aria-hidden="true">⌄</i></summary><div class="md-toggle-content">${inner.html}</div></details>`;index=inner.index;continue;}if(untilClose&&trimmed===":::"){flush();return {html:result,index:index+1};}buffer.push(line);index+=1;}flush();return {html:result,index};};
+      html=parseSegment().html;
     } else html=`<p>${esc(raw).replace(/\n/g,"<br>")}</p>`;
     html=renderMath(html); preview.innerHTML=window.DOMPurify?DOMPurify.sanitize(html,{ADD_ATTR:["target","rel","data-copy-code","style"],FORBID_TAGS:["script","style","iframe","object","embed"]}):html;
     preview.querySelectorAll("input[type=checkbox]").forEach(i=>i.disabled=false);
@@ -81,7 +93,7 @@
     bar.querySelector("#mdThemeSelect").onchange=e=>saveSettings({theme:e.target.value});bar.querySelector("#mdFontSelect").onchange=e=>saveSettings({font:e.target.value});bar.querySelector("#mdTextColor").onchange=e=>insert(`<span style="color:${e.target.value}">`,`</span>`);bar.querySelector("#mdHighlightColor").onchange=e=>insert(`<mark style="background-color:${e.target.value}">`,`</mark>`);
   }
   function applyTheme(name){const custom=JSON.parse(localStorage.getItem(key("themes"))||"{}");const theme=custom[name]||THEMES[name]||THEMES.paper;const scopes=[root,root?.closest(".note-editor-dialog")].filter(Boolean);scopes.forEach(scope=>{scope.dataset.mdTheme=name;scope.dataset.mdMode=theme.mode;Object.entries(theme).forEach(([k,v])=>{if(!["name","mode"].includes(k))scope.style.setProperty(`--md-${k.replace(/[A-Z]/g,m=>`-${m.toLowerCase()}`)}`,v);});});}
-  function applySettings(value=settings()){applyTheme(value.theme);const scopes=[root,root?.closest(".note-editor-dialog")].filter(Boolean);scopes.forEach(scope=>{scope.style.setProperty("--md-font-family",FONTS[value.font]||FONTS.vazirmatn);scope.style.setProperty("--md-font-size",`${value.fontSize}px`);scope.style.setProperty("--md-line-height",value.lineHeight);});root.dataset.direction=value.direction;root.dataset.align=value.align;root.classList.toggle("md-no-wrap",!value.wrap);root.classList.toggle("md-full-width",value.fullWidth);if(source)source.dir=value.direction;}
+  function applySettings(value=settings()){applyTheme(value.theme);const fontFamily=FONTS[value.font]||FONTS.vazirmatn;const scopes=[root,root?.closest(".note-editor-dialog")].filter(Boolean);scopes.forEach(scope=>{scope.style.setProperty("--md-font-family",fontFamily);scope.style.setProperty("--note-reader-font-family",fontFamily);scope.style.setProperty("--md-font-size",`${value.fontSize}px`);scope.style.setProperty("--md-line-height",value.lineHeight);});root.dataset.direction=value.direction;root.dataset.align=value.align;root.classList.toggle("md-no-wrap",!value.wrap);root.classList.toggle("md-full-width",value.fullWidth);if(source)source.dir=value.direction;}
   function toggleLight(){const current=settings().theme;const next=(THEMES[current]||{}).mode==="dark"?"paper":"midnight";saveSettings({theme:next});}
   function handleAction(name){const s=settings();if(name==="copy")navigator.clipboard?.writeText(source.value);if(name==="focus")root.classList.toggle("md-focus-mode");if(name==="wrap")saveSettings({wrap:!s.wrap});if(name==="width")saveSettings({fullWidth:!s.fullWidth});if(name==="direction")saveSettings({direction:s.direction==="rtl"?"ltr":"rtl"});if(name==="theme")toggleLight();if(name==="designer")openDesigner();}
   function themeOptions(){const custom=JSON.parse(localStorage.getItem(key("themes"))||"{}");return {...THEMES,...custom};}

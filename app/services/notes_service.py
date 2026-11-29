@@ -417,8 +417,11 @@ def _markdown_blocks(markdown: str) -> List[Dict[str, Any]]:
     blocks: List[Dict[str, Any]] = []
     paragraph: List[str] = []
 
-    def add(block_type: str, body: Dict[str, Any]) -> None:
-        blocks.append({"object": "block", "type": block_type, block_type: body})
+    def add(block_type: str, body: Dict[str, Any], children: Optional[List[Dict[str, Any]]] = None) -> None:
+        block: Dict[str, Any] = {"object": "block", "type": block_type, block_type: body}
+        if children:
+            block["children"] = children[:100]
+        blocks.append(block)
 
     def flush_paragraph() -> None:
         if paragraph:
@@ -431,7 +434,42 @@ def _markdown_blocks(markdown: str) -> List[Dict[str, Any]]:
     while index < len(lines):
         line = lines[index]
         stripped = line.strip()
-        if stripped.startswith("```"):
+        toggle_match = re.match(r"^:::toggle-(h1|h2|h3|plain)(?:\s+(.*))?$", stripped)
+        if toggle_match:
+            flush_paragraph()
+            depth = 1
+            cursor = index + 1
+            fence = ""
+            while cursor < len(lines):
+                candidate = lines[cursor].strip()
+                fence_match = re.match(r"^(```+|~~~+)", candidate)
+                if fence:
+                    if candidate.startswith(fence):
+                        fence = ""
+                    cursor += 1
+                    continue
+                if fence_match:
+                    fence = fence_match.group(1)[:3]
+                    cursor += 1
+                    continue
+                if re.match(r"^:::toggle-(?:h1|h2|h3|plain)(?:\s+.*)?$", candidate):
+                    depth += 1
+                elif candidate == ":::":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                cursor += 1
+            title = (toggle_match.group(2) or "بدون عنوان").strip()
+            child_markdown = "\n".join(lines[index + 1:cursor])
+            children = _markdown_blocks(child_markdown) if child_markdown.strip() else []
+            kind = toggle_match.group(1)
+            if kind == "plain":
+                add("toggle", {"rich_text": _rich_text(title)}, children)
+            else:
+                level = int(kind[1])
+                add(f"heading_{level}", {"rich_text": _rich_text(title), "is_toggleable": True}, children)
+            index = cursor
+        elif stripped.startswith("```"):
             flush_paragraph()
             language = stripped[3:].strip().lower() or "plain text"
             code: List[str] = []

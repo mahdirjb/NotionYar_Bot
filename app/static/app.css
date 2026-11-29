@@ -9534,3 +9534,155 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-editor-dialog .note-flag-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .note-editor-dialog .note-flag-row label { min-height: 43px; padding: 0; }
 }
+
+/* Note reader mobile reliability and touch formatting */
+.note-editor-dialog .md-preview,
+.note-editor-dialog .md-preview *,
+.note-editor-dialog #noteMarkdownSource {
+  font-family: var(--md-font-family, var(--note-reader-font-family, NotionYarVazir, sans-serif)) !important;
+}
+
+.note-editor-dialog.note-reader-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.note-editor-dialog.is-note-loading .note-content-editor {
+  position: relative;
+  min-height: min(52dvh, 430px);
+}
+.note-editor-dialog.is-note-loading .md-workspace,
+.note-editor-dialog.is-note-loading .md-statusbar { opacity: 0; pointer-events: none; }
+.note-editor-dialog.is-note-loading .note-content-editor::after {
+  content: "در حال بارگذاری یادداشت…";
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 46px;
+  color: var(--md-text-muted, var(--hint-color));
+  font: 800 calc(13px * var(--ui-font-scale, 1)) NotionYarVazir, sans-serif;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--md-elevated-background, var(--subtle-surface)) 70%, transparent) 48%, transparent 76%);
+  background-size: 220% 100%;
+  animation: note-loading-shimmer 1.25s linear infinite;
+}
+@keyframes note-loading-shimmer { to { background-position: -220% 0; } }
+
+.note-selection-color-control { position: relative; display: inline-flex; }
+.note-selection-color-a { text-decoration: underline 3px var(--md-accent, #3b82f6); text-underline-offset: 3px; }
+.note-selection-palette {
+  position: absolute;
+  z-index: 10040;
+  top: calc(100% + 7px);
+  inset-inline-end: 0;
+  width: 152px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--md-border, var(--card-border));
+  border-radius: 9px;
+  background: var(--md-editor-background, var(--card-bg));
+  box-shadow: 0 14px 36px rgba(0,0,0,.28);
+}
+.note-selection-palette[hidden] { display: none !important; }
+.note-selection-palette button {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px;
+  border: 1px solid color-mix(in srgb, var(--selection-swatch) 58%, var(--md-border, #94a3b8)) !important;
+  background: var(--selection-swatch) !important;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.4);
+}
+.note-selection-palette button:active { transform: scale(.9); }
+
+/* Scrollbars inside note appearance controls follow the active reader theme. */
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-accent, var(--section-accent)) var(--md-secondary-background, var(--card-bg));
+}
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu)::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: var(--md-secondary-background, var(--card-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-border, var(--card-border)) 72%, transparent);
+}
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu)::-webkit-scrollbar-thumb {
+  min-width: 34px;
+  min-height: 34px;
+  border: 2px solid var(--md-secondary-background, var(--card-bg));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--md-accent, var(--section-accent)) 76%, var(--md-text-secondary, var(--hint-color)));
+  background-clip: padding-box;
+}
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu)::-webkit-scrollbar-thumb:hover {
+  background: var(--md-accent, var(--section-accent));
+  background-clip: padding-box;
+}
+.note-editor-dialog :is(.note-reader-settings-panel, .note-reader-dropdown-menu)::-webkit-scrollbar-corner {
+  background: var(--md-secondary-background, var(--card-bg));
+}
+
+@media (max-width: 520px) {
+  .note-editor-dialog,
+  .note-editor-dialog[open] {
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+  .note-editor-dialog .note-editor-shell { width: 100%; min-width: 0; }
+  .note-editor-dialog .note-editor-header { min-width: 0; padding: 8px 10px; gap: 8px; }
+  .note-editor-dialog .note-editor-header > div:first-child { min-width: 0; }
+  .note-editor-dialog #noteEditorHeading { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note-editor-dialog .note-header-controls { flex: 0 0 auto; }
+  .note-editor-dialog .note-unified-toolbar { width: 100%; min-width: 0; padding: 6px; }
+  .note-editor-dialog .note-reader-actions { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .note-editor-dialog .note-reader-actions > button,
+  .note-editor-dialog .note-reader-settings > summary { min-width: 0 !important; width: 100%; padding-inline: 3px !important; }
+  .note-editor-dialog .note-reader-actions span { font-size: calc(9px * var(--ui-font-scale, 1)); }
+  .note-editor-dialog .note-reader-settings-panel {
+    position: fixed !important;
+    top: 132px !important;
+    left: 0 !important;
+    right: 0 !important;
+    inset-inline: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 64px !important;
+    min-height: 64px !important;
+    margin: 0 !important;
+    padding: 7px 8px !important;
+    transform: none !important;
+    border-radius: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .note-editor-dialog .note-reader-settings-panel:has(.note-reader-dropdown[open]) {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+  }
+  .note-editor-dialog .note-reader-title { margin: 18px auto 12px; padding-inline: 15px; font-size: clamp(26px, 8vw, 36px); line-height: 1.45; }
+  .note-editor-dialog .note-editor-body { width: 100%; min-width: 0; padding-inline: 10px; }
+  .note-editor-dialog .markdown-editor { width: 100% !important; margin-inline: 0 !important; }
+  .note-editor-dialog .md-preview { padding: 28px 18px; }
+  .note-selection-toolbar { overflow: visible !important; }
+  .note-selection-palette { position: fixed; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); width: 184px; grid-template-columns: repeat(4, 36px); justify-content: center; }
+  .note-selection-palette button { width: 36px !important; height: 36px !important; }
+}

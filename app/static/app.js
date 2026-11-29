@@ -7416,7 +7416,13 @@
     dialog.style.setProperty("--note-reader-line-height", String(settings.lineHeight));
     dialog.style.setProperty("--note-reader-width", settings.fullWidth ? "calc(100vw - 80px)" : `${settings.width}px`);
     const readerFonts = { vazirmatn: "NotionYarVazir, Vazirmatn, sans-serif", yekan: "NotionYarYekan, NotionYarVazir, sans-serif", iransans: "NotionYarIRANSans, NotionYarVazir, sans-serif", bnazanin: "NotionYarBNazanin, serif", bzar: "NotionYarBZar, serif", naskh: "NotionYarNaskh, serif", tahoma: "NotionYarTahoma, Tahoma, sans-serif", inter: "Inter, sans-serif", georgia: "NotionYarGeorgia, Georgia, serif", merriweather: "NotionYarMerriweather, Georgia, serif", monospace: "ui-monospace, Consolas, monospace" };
-    dialog.style.setProperty("--note-reader-font-family", readerFonts[settings.font] || readerFonts.vazirmatn);
+    const readerFontFamily = readerFonts[settings.font] || readerFonts.vazirmatn;
+    // The note reader and Markdown editor used to maintain two independent
+    // font variables. Keep both in sync so neither view can override the
+    // font selected in the other toolbar.
+    dialog.style.setProperty("--note-reader-font-family", readerFontFamily);
+    dialog.style.setProperty("--md-font-family", readerFontFamily);
+    dialog.querySelector(".markdown-editor")?.style.setProperty("--md-font-family", readerFontFamily);
     const font = document.getElementById("noteReaderFontSize");
     const line = document.getElementById("noteReaderLineHeight");
     const width = document.getElementById("noteReaderWidth");
@@ -7684,17 +7690,36 @@
   async function toggleNoteFullscreen() {
     const dialog = document.getElementById("noteEditorDialog");
     if (!dialog) return;
+    const syncButton = (active) => {
+      const button = document.getElementById("btnNoteFullscreen");
+      if (!button) return;
+      button.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i><span>${active ? "خروج" : "تمام‌صفحه"}</span>`;
+      button.title = active ? "خروج از تمام صفحه" : "تمام صفحه";
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", String(active));
+      refreshIconography();
+    };
     try {
-      if (document.fullscreenElement === dialog) await document.exitFullscreen();
-      else if (dialog.requestFullscreen) await dialog.requestFullscreen();
-      else dialog.classList.toggle("note-reader-fullscreen");
+      if (document.fullscreenElement === dialog) {
+        await document.exitFullscreen();
+        return;
+      }
+      if (dialog.dataset.fullscreenMode === "fallback") {
+        delete dialog.dataset.fullscreenMode;
+        dialog.classList.remove("note-reader-fullscreen");
+        syncButton(false);
+        return;
+      }
+      if (!dialog.requestFullscreen) throw new Error("Fullscreen API is unavailable");
+      dialog.dataset.fullscreenMode = "native";
+      await dialog.requestFullscreen();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (document.fullscreenElement !== dialog) throw new Error("Fullscreen request was ignored");
     } catch (_) {
-      dialog.classList.toggle("note-reader-fullscreen");
+      dialog.dataset.fullscreenMode = "fallback";
+      dialog.classList.add("note-reader-fullscreen");
+      syncButton(true);
     }
-    const active = dialog.classList.contains("note-reader-fullscreen") || document.fullscreenElement === dialog;
-    const button = document.getElementById("btnNoteFullscreen");
-    if (button) button.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i>`;
-    refreshIconography();
   }
 
   function renderReadOnlyNoteBlock(block, indent, childrenHtml = "") {
@@ -7772,6 +7797,31 @@
     if (dialog && !dialog.open) {
       if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
     }
+    // Clear the previous note before any network work. On a slow mobile
+    // connection the old note must never look like the note being opened.
+    activeNoteDetail = null;
+    document.getElementById("noteEditorForm")?.reset();
+    const earlyHeading = document.getElementById("noteEditorHeading");
+    const earlyKicker = document.getElementById("noteEditorKicker");
+    const earlyReaderTitle = document.getElementById("noteReaderTitle");
+    if (earlyHeading) earlyHeading.textContent = noteId ? "در حال بارگذاری…" : "نوشتن یادداشت";
+    if (earlyKicker) earlyKicker.textContent = noteId ? "یادداشت" : "یادداشت جدید";
+    if (earlyReaderTitle) { earlyReaderTitle.textContent = ""; earlyReaderTitle.hidden = true; }
+    window.MarkdownEditor?.load({ markdown: "", blocks: [] });
+    dialog?.classList.toggle("is-note-loading", Boolean(noteId));
+    dialog?.setAttribute("aria-busy", String(Boolean(noteId)));
+
+    // Fetch the note and its schema concurrently; schema latency should not
+    // postpone starting the actual note request.
+    const detailPromise = noteId ? (async () => {
+      const cached = dataCache.noteDetails.get(noteId);
+      if (cached) return cached;
+      const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { headers: getHeaders() });
+      if (!response.ok) throw new Error("باز کردن یادداشت ممکن نشد");
+      const detail = await response.json();
+      dataCache.noteDetails.set(noteId, detail);
+      return detail;
+    })() : Promise.resolve(null);
     try {
       await loadNotesSchema();
     } catch (error) {
@@ -7814,18 +7864,13 @@
       setCheckedValues("note-author", ["✍️ Me"]);
       window.MarkdownEditor?.load(activeNoteDetail);
       noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
+      dialog?.classList.remove("is-note-loading");
+      dialog?.setAttribute("aria-busy", "false");
       refreshIconography();
       return;
     }
     try {
-      let detail = dataCache.noteDetails.get(noteId);
-      if (!detail) {
-        const response = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { headers: getHeaders() });
-        if (!response.ok) throw new Error("باز کردن یادداشت ممکن نشد");
-        detail = await response.json();
-        if (generation !== noteOpenGeneration) return;
-        dataCache.noteDetails.set(noteId, detail);
-      }
+      const detail = await detailPromise;
       if (generation !== noteOpenGeneration) return;
       activeNoteDetail = detail;
       document.getElementById("noteTitle").value = detail.title || "";
@@ -7866,9 +7911,13 @@
       window.MarkdownEditor?.load(detail);
       noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
       setNoteEditorMode("read");
+      dialog?.classList.remove("is-note-loading");
+      dialog?.setAttribute("aria-busy", "false");
       refreshIconography();
     } catch (error) {
       console.error(error);
+      dialog?.classList.remove("is-note-loading");
+      dialog?.setAttribute("aria-busy", "false");
       showToast("باز کردن محتوای یادداشت ممکن نشد", "error");
       dialog?.close();
     }
@@ -8061,7 +8110,9 @@
   document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
   document.getElementById("noteEditorDialog")?.addEventListener("close", () => {
     clearTimeout(noteReadingAutoSaveTimer);
-    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
+    const dialog = document.getElementById("noteEditorDialog");
+    dialog?.classList.remove("note-reader-minimal", "note-reader-fullscreen", "is-note-loading");
+    if (dialog) delete dialog.dataset.fullscreenMode;
   });
   document.getElementById("noteEditorDialog")?.addEventListener("cancel", (event) => {
     if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) event.preventDefault();
@@ -8069,8 +8120,10 @@
   document.getElementById("btnCloseNoteEditor")?.addEventListener("click", async () => {
     if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) return;
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    document.getElementById("noteEditorDialog")?.classList.remove("note-reader-minimal", "note-reader-fullscreen");
-    document.getElementById("noteEditorDialog")?.close();
+    const dialog = document.getElementById("noteEditorDialog");
+    dialog?.classList.remove("note-reader-minimal", "note-reader-fullscreen", "is-note-loading");
+    if (dialog) delete dialog.dataset.fullscreenMode;
+    dialog?.close();
   });
   document.getElementById("btnSaveNote")?.addEventListener("click", () => saveActiveNote());
   document.getElementById("btnDeleteNote")?.addEventListener("click", archiveActiveNote);
@@ -8160,17 +8213,37 @@
     if (event.target.closest("button")) event.preventDefault();
   });
   document.querySelectorAll("[data-selection-format]").forEach((button) => button.addEventListener("click", () => applyNoteSelectionFormat(button.dataset.selectionFormat)));
-  ["input", "change"].forEach((eventName) => {
-    document.getElementById("noteSelectionTextColor")?.addEventListener(eventName, (event) => applyNoteSelectionFormat("color", event.target.value));
-    document.getElementById("noteSelectionHighlight")?.addEventListener(eventName, (event) => applyNoteSelectionFormat("highlight", event.target.value));
+  document.querySelectorAll("[data-selection-palette-toggle]").forEach((button) => button.addEventListener("click", () => {
+    const palette = document.querySelector(`[data-selection-palette="${button.dataset.selectionPaletteToggle}"]`);
+    const willOpen = Boolean(palette?.hidden);
+    document.querySelectorAll("[data-selection-palette]").forEach((item) => { item.hidden = true; });
+    document.querySelectorAll("[data-selection-palette-toggle]").forEach((item) => item.setAttribute("aria-expanded", "false"));
+    if (palette) palette.hidden = !willOpen;
+    button.setAttribute("aria-expanded", String(willOpen));
+  }));
+  document.querySelectorAll("[data-selection-color]").forEach((button) => {
+    button.addEventListener("click", () => applyNoteSelectionFormat("color", button.dataset.selectionColor));
+  });
+  document.querySelectorAll("[data-selection-highlight]").forEach((button) => {
+    button.addEventListener("click", () => applyNoteSelectionFormat("highlight", button.dataset.selectionHighlight));
   });
   document.addEventListener("fullscreenchange", () => {
-    const active = document.fullscreenElement === document.getElementById("noteEditorDialog");
+    const dialog = document.getElementById("noteEditorDialog");
+    const active = document.fullscreenElement === dialog;
     const button = document.getElementById("btnNoteFullscreen");
-    document.getElementById("noteEditorDialog")?.classList.toggle("note-reader-fullscreen", active);
+    if (active) {
+      dialog?.classList.add("note-reader-fullscreen");
+      if (dialog) dialog.dataset.fullscreenMode = "native";
+    } else if (dialog?.dataset.fullscreenMode === "native") {
+      dialog.classList.remove("note-reader-fullscreen");
+      delete dialog.dataset.fullscreenMode;
+    }
+    const visualActive = active || dialog?.dataset.fullscreenMode === "fallback";
     if (button) {
-      button.innerHTML = `<i data-lucide="${active ? "minimize" : "maximize-2"}"></i>`;
-      button.title = active ? "خروج از تمام صفحه" : "تمام صفحه";
+      button.innerHTML = `<i data-lucide="${visualActive ? "minimize" : "maximize-2"}"></i><span>${visualActive ? "خروج" : "تمام‌صفحه"}</span>`;
+      button.title = visualActive ? "خروج از تمام صفحه" : "تمام صفحه";
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", String(visualActive));
       refreshIconography();
     }
   });
