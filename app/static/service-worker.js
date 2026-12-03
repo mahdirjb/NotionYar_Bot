@@ -1,4 +1,4 @@
-const SHELL_CACHE = "notionyar-shell-v6.36.8";
+const SHELL_CACHE = "notionyar-shell-v6.36.10";
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
 const DB_VERSION = 1;
@@ -7,11 +7,11 @@ const QUEUE_STORE = "mutation-queue";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
-  "/static/app.css?v=6.36.6",
+  "/static/app.css?v=6.36.8",
   "/static/markdown-editor.css?v=1.3.4",
   "/static/vendor/lucide.min.js?v=1.72.0",
   "/static/markdown-editor.js?v=1.3.3",
-  "/static/app.js?v=6.36.4",
+  "/static/app.js?v=6.36.7",
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",
@@ -259,17 +259,10 @@ async function refreshApiCache(request, cache) {
 
 async function handleApiGet(request, event) {
   const cache = await caches.open(API_CACHE);
-  if (request.headers.get("X-NotionYar-Network-Only") === "1") {
-    const response = await refreshApiCache(request, cache);
-    if (response) return response;
-  }
-  const cached = await cache.match(request, { ignoreVary: true });
-  if (cached) {
-    event.waitUntil(refreshApiCache(request, cache));
-    return withOfflineCacheHeader(cached);
-  }
-
   const response = await refreshApiCache(request, cache);
+  if (response?.ok || (response && ![408, 425, 429, 502, 503, 504, 520, 521, 522, 523, 524].includes(response.status))) return response;
+  const cached = await cache.match(request, { ignoreVary: true });
+  if (cached) return withOfflineCacheHeader(cached);
   if (response) return response;
   return new Response(JSON.stringify({ detail: "این اطلاعات هنوز برای استفاده آفلاین ذخیره نشده‌اند." }), {
     status: 503,

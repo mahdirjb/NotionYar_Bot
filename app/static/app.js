@@ -45,6 +45,7 @@
   let spiritualCachePatchQueue = Promise.resolve();
   const spiritualReportPrayers = new Set(["sobh", "zohr", "asr", "maghreb", "eshsa"]);
   let lifeHistorySearchTimer = null;
+  const recentLifeEntries = [];
   let notesSchemaData = null;
   let notesItems = [];
   let notesCursor = null;
@@ -571,24 +572,17 @@
     }
   }
 
-  window.fetch = async (...args) => {
+  async function fetchWithOfflineSupport(...args) {
     const request = new Request(args[0], args[1]);
     const cacheEligible = isOfflineCacheEligibleRequest(request);
     const isPrimeRequest = request.headers.get("X-NotionYar-Prime") === "1";
     if (cacheEligible) trackFrequentApiRequest(request);
     const isSessionCheck = new URL(request.url).pathname === "/api/me";
     const forceNetwork = cacheEligible && navigator.onLine && !isPrimeRequest && (Date.now() < networkRefreshUntil || isSessionCheck);
-    if (cacheEligible && !forceNetwork) {
+    if (cacheEligible && !forceNetwork && !navigator.onLine) {
       const cached = await getOfflineApiResponse(request.url);
       if (cached) {
-        if (navigator.onLine && originReachable) {
-          if (!isOfflineCachedResponseFresh(cached, request.url)) {
-            if (isPrimeRequest) await revalidateOfflineApiRequest(request);
-            else revalidateOfflineApiRequest(request);
-          }
-        } else {
-          updateSyncStatus({ online: false });
-        }
+        updateSyncStatus({ online: false });
         return cached;
       }
     }
@@ -602,6 +596,7 @@
       } else {
         response = await nativeFetch(...args);
       }
+      if (response.ok && !response.headers.has("X-Offline-Cache")) originReachable = true;
       const queued = response.headers.get("X-Offline-Queued") === "1";
       if (response.ok && isOfflineCacheEligibleRequest(request)) {
         await cacheOfflineApiResponse(request, response);
@@ -615,7 +610,7 @@
         offlineMutationQueued = true;
         return await enqueueOfflineMutation(args[0], args[1]);
       }
-      if (!response.ok && isOfflineCacheEligibleRequest(request)) {
+      if (isTransientNetworkStatus(response.status) && isOfflineCacheEligibleRequest(request)) {
         const cached = await getOfflineApiResponse(request.url);
         if (cached) {
           updateSyncStatus({ online: false });
@@ -644,6 +639,30 @@
           return cached;
         }
       }
+      throw error;
+    }
+  }
+
+  window.fetch = async (...args) => {
+    const request = new Request(args[0], args[1]);
+    if (!isOfflineEligibleRequest(request)) return fetchWithOfflineSupport(...args);
+    const toastSequence = showToast.sequence || 0;
+    const loadingTimer = window.setTimeout(() => {
+      if ((showToast.sequence || 0) === toastSequence) showToast("در حال انجام عملیات…", "loading", 0);
+    }, 350);
+    try {
+      const response = await fetchWithOfflineSupport(...args);
+      clearTimeout(loadingTimer);
+      window.setTimeout(() => {
+        const toast = document.getElementById(document.getElementById("noteEditorDialog")?.open ? "noteToast" : "toast");
+        if ((showToast.sequence || 0) !== toastSequence && !toast?.classList.contains("loading")) return;
+        const queued = response.headers.get("X-Offline-Queued") === "1";
+        showToast(queued ? "در صف همگام‌سازی ذخیره شد" : response.ok ? "عملیات انجام شد" : "عملیات انجام نشد", response.ok ? "success" : "error");
+      }, 0);
+      return response;
+    } catch (error) {
+      clearTimeout(loadingTimer);
+      showToast(error.message || "ارتباط با سرور برقرار نشد", "error");
       throw error;
     }
   };
@@ -1237,9 +1256,12 @@
   }
 
   // Toast Helper
-  function showToast(message, type = "info") {
-    const toast = document.getElementById("toast");
+  function showToast(message, type = "info", duration = 2800) {
+    showToast.sequence = (showToast.sequence || 0) + 1;
+    const noteDialog = document.getElementById("noteEditorDialog");
+    const toast = document.getElementById(noteDialog?.open ? "noteToast" : "toast");
     if (!toast) return;
+    document.getElementById(toast.id === "toast" ? "noteToast" : "toast")?.classList.remove("show");
 
     if (type === "success" && offlineMutationQueued) {
       message = "آفلاین ذخیره شد؛ بعد از اتصال همگام می‌شود";
@@ -1247,9 +1269,9 @@
       offlineMutationQueued = false;
     }
 
-    toast.className = `toast ${type} show`;
-    toast.style.setProperty("--toast-duration", "2800ms");
-    const icon = type === "success" ? "✅ " : type === "error" ? "❌ " : "ℹ️ ";
+    toast.className = `toast ${type} show${toast.id === "noteToast" ? " note-dialog-toast" : ""}`;
+    toast.style.setProperty("--toast-duration", `${duration}ms`);
+    const icon = type === "success" ? "✅ " : type === "error" ? "❌ " : type === "warning" ? "⚠️ " : type === "loading" ? "⏳ " : "ℹ️ ";
     toast.textContent = icon + toPersianDigits(message);
     toast.setAttribute("aria-label", toPersianDigits(message));
 
@@ -1257,16 +1279,30 @@
     if (type === "error") haptic("error");
 
     clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => {
-      toast.classList.remove("show");
-      toast.style.removeProperty("--toast-duration");
-    }, 2800);
+    if (duration > 0) {
+      showToast.timer = setTimeout(() => {
+        toast.classList.remove("show");
+        toast.style.removeProperty("--toast-duration");
+      }, duration);
+    }
   }
 
   function renderRetryState(container, message, retry) {
     if (!container) return;
-    container.innerHTML = `<div class="empty-state"><strong>⚠️ ${message}</strong><span>اطلاعات دریافت نشد.</span><button type="button" class="btn-step retry-action">🔄 تلاش دوباره</button></div>`;
+    container.innerHTML = '<div class="empty-state"><strong></strong><span>اطلاعات دریافت نشد.</span><button type="button" class="btn-step retry-action">🔄 تلاش دوباره</button></div>';
+    container.querySelector("strong").textContent = `⚠️ ${message}`;
     container.querySelector(".retry-action")?.addEventListener("click", () => retry(), { once: true });
+  }
+
+  async function loadResponseError(response, fallback) {
+    if (response.status === 401 || response.status === 403) return new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
+    const body = await response.json().catch(() => ({}));
+    return new Error(typeof body.detail === "string" ? body.detail : `${fallback} (HTTP ${response.status})`);
+  }
+
+  function loadRequestError(error, fallback) {
+    if (error instanceof TypeError) return "اتصال به سرور برقرار نشد؛ اینترنت یا سرور را بررسی کنید.";
+    return error?.message || fallback;
   }
 
   document.addEventListener("keydown", (event) => {
@@ -2052,12 +2088,13 @@
   async function loadLifeTrackerOptions() {
     try {
       const res = await fetch("/api/life-tracker/options", { headers: getHeaders() });
-      if (!res.ok) return;
+      if (!res.ok) throw await loadResponseError(res, "بارگذاری روزمرگی‌ها ممکن نشد");
       lifeOptionsData = await res.json();
       renderLifeGroups();
       populateHistoryFilter();
     } catch (e) {
       console.error(e);
+      renderRetryState(document.getElementById("lifeGroupsContainer"), loadRequestError(e, "بارگذاری روزمرگی‌ها ممکن نشد"), loadLifeTrackerOptions);
     }
   }
 
@@ -2206,36 +2243,35 @@
       if (!res.ok) throw new Error(data.detail || "خطا در ثبت لاگ");
 
       const queued = data.queued === true || res.headers.get("X-Offline-Queued") === "1";
-      if (queued) {
-        const localEntry = {
-          id: `offline-life-${Date.now()}`,
+      const localEntry = {
+          id: queued ? `offline-life-${Date.now()}` : data.page_id,
           type: selectedLifeType,
           mode: selectedLifeModes.join("، "),
           modes: [...selectedLifeModes],
           notes: notes || "",
           date_iso: selectedLifeDate,
           date: formatIsoToJalaliDisplay(selectedLifeDate),
-          offline_pending: true,
-        };
-        if (Array.isArray(dataCache.lifeHistory)) {
-          dataCache.lifeHistory.unshift(localEntry);
-          allLifeEntriesCache = dataCache.lifeHistory;
-        } else {
-          await updateOfflineJson("/api/life-tracker/history", (cached) => {
-            cached.entries = [localEntry, ...(Array.isArray(cached.entries) ? cached.entries : [])];
-            return cached;
-          });
-        }
-        document.getElementById("lifeNotes").value = "";
+          offline_pending: queued,
+          local_just_created: true,
+      };
+      recentLifeEntries.unshift(localEntry);
+      updateOfflineJson("/api/life-tracker/history", (cached) => {
+        cached.entries = [localEntry, ...(Array.isArray(cached.entries) ? cached.entries.filter((item) => item.id !== localEntry.id) : [])];
+        return cached;
+      }).catch(console.error);
+      if (Array.isArray(dataCache.lifeHistory)) {
+        allLifeEntriesCache = [localEntry, ...dataCache.lifeHistory.filter((item) => item.id !== localEntry.id)];
+        dataCache.lifeHistory = allLifeEntriesCache;
+        populateHistoryModeFilter();
         renderFilteredLifeHistory();
-        showToast(`لاگ «${selectedLifeType}» ذخیره شد`, "success");
-        return;
+      } else if (queued) {
+        allLifeEntriesCache = [localEntry];
+        dataCache.lifeHistory = allLifeEntriesCache;
+        renderFilteredLifeHistory();
       }
-
-      showToast(`لاگ «${selectedLifeType}» با موفقیت ذخیره شد! 🌿`, "success");
-      invalidateDataCache("lifeHistory", "lifeRadar");
+      showToast(queued ? `لاگ «${selectedLifeType}» در صف همگام‌سازی ذخیره شد` : `لاگ «${selectedLifeType}» ذخیره شد`, "success");
+      invalidateDataCache("lifeRadar", "reports");
       document.getElementById("lifeNotes").value = "";
-      if (typeof loadLifeHistory === "function") loadLifeHistory();
       if (typeof loadLifeRadar === "function") loadLifeRadar();
     } catch (err) {
       showToast(err.message, "error");
@@ -2907,14 +2943,17 @@
     lifeHistoryLoadPromise = (async () => {
       try {
         const res = await fetch("/api/life-tracker/history", { headers: getHeaders() });
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw await loadResponseError(res, "بارگذاری تاریخچه ممکن نشد");
         const data = await res.json();
-        allLifeEntriesCache = Array.isArray(data.entries) ? data.entries : [];
+        if (data.error) throw new Error("دریافت تاریخچهٔ روزمرگی از Notion ممکن نشد.");
+        const serverEntries = Array.isArray(data.entries) ? data.entries : [];
+        const recentLocalEntries = recentLifeEntries.filter((item) => !serverEntries.some((serverItem) => serverItem.id === item.id));
+        allLifeEntriesCache = [...recentLocalEntries, ...serverEntries];
         dataCache.lifeHistory = allLifeEntriesCache;
         populateHistoryModeFilter();
         renderFilteredLifeHistory();
       } catch (e) {
-        renderRetryState(list, "خطا در بارگذاری تاریخچه", () => loadLifeHistory());
+        renderRetryState(list, loadRequestError(e, "خطا در بارگذاری تاریخچه"), () => loadLifeHistory());
         throw e;
       } finally {
         lifeHistoryLoadPromise = null;
@@ -4939,8 +4978,9 @@
       let data = dataCache.spiritual.get(dateIso);
       if (!data) {
         const res = await fetch(`/api/spiritual/day?date_iso=${dateIso}`, { headers: getHeaders() });
-        if (!res.ok) throw new Error("خطا در بارگذاری روز نماز");
+        if (!res.ok) throw await loadResponseError(res, "خطا در بارگذاری روز نماز");
         data = await res.json();
+        if (data.error) throw new Error("دریافت نمازهای این روز از Notion ممکن نشد.");
         dataCache.spiritual.set(dateIso, data);
       }
       spiritualDayData = data;
@@ -4978,7 +5018,7 @@
       maybeApplyPrayerTemplate(dateIso, data);
     } catch (err) {
       console.error(err);
-      renderRetryState(container, "خطا در بارگذاری نمازها", () => loadSpiritualDay(dateIso));
+      renderRetryState(container, loadRequestError(err, "خطا در بارگذاری نمازها"), () => loadSpiritualDay(dateIso));
     }
   }
 
@@ -7484,10 +7524,9 @@
     const markdownSource = document.getElementById("noteMarkdownSource");
     if (markdownSource) markdownSource.readOnly = activeNoteMode === "read";
     if (activeNoteMode === "read" && previousMode === "edit" && markdownSource) {
-      noteReadingSessionOriginal = markdownSource.value;
-      noteReadingSessionChanged = false;
+      noteReadingSessionChanged = markdownSource.value !== noteReadingSessionOriginal;
       const readingActions = document.getElementById("noteReadingActions");
-      if (readingActions) readingActions.hidden = true;
+      if (readingActions) readingActions.hidden = !noteReadingSessionChanged;
     }
     document.getElementById("noteReaderSettings")?.removeAttribute("open");
     hideNoteSelectionToolbar();
@@ -7498,10 +7537,7 @@
   let noteSelectionFrame = 0;
   let noteReadingSessionOriginal = "";
   let noteReadingSessionChanged = false;
-  let noteReadingAutoSaveTimer = 0;
-  let noteReadingAutoSaveInFlight = false;
-  let noteReadingAutoSaveQueued = false;
-  let noteReadingAutoSavePromise = Promise.resolve(true);
+  let noteSaveInFlight = false;
 
   function hideNoteSelectionToolbar() {
     const toolbar = document.getElementById("noteSelectionToolbar");
@@ -7569,36 +7605,11 @@
     return start;
   }
 
-  function showNoteReadingActions(message = "ذخیرهٔ خودکار فعال است") {
+  function showNoteReadingActions(message = "تغییرات ذخیره نشده‌اند") {
     const actions = document.getElementById("noteReadingActions");
-    const state = document.getElementById("noteReadingAutoSaveState");
+    const state = document.getElementById("noteReadingSaveState");
     if (actions) actions.hidden = false;
     if (state) state.textContent = message;
-  }
-
-  function scheduleNoteReadingAutoSave() {
-    clearTimeout(noteReadingAutoSaveTimer);
-    showNoteReadingActions("در انتظار ذخیرهٔ خودکار…");
-    noteReadingAutoSaveTimer = window.setTimeout(async () => {
-      if (noteReadingAutoSaveInFlight) {
-        noteReadingAutoSaveQueued = true;
-        return;
-      }
-      noteReadingAutoSaveInFlight = true;
-      const state = document.getElementById("noteReadingAutoSaveState");
-      if (state) state.textContent = "در حال ذخیرهٔ خودکار…";
-      try {
-        noteReadingAutoSavePromise = saveActiveNote({ keepOpen: true, silent: true, preserveReadingBaseline: true });
-        const saved = await noteReadingAutoSavePromise;
-        if (state) state.textContent = saved ? "خودکار ذخیره شد" : "ذخیره نشد؛ دوباره تلاش کن";
-      } finally {
-        noteReadingAutoSaveInFlight = false;
-        if (noteReadingAutoSaveQueued) {
-          noteReadingAutoSaveQueued = false;
-          scheduleNoteReadingAutoSave();
-        }
-      }
-    }, 900);
   }
 
   function applyNoteSelectionFormat(kind, value = "") {
@@ -7645,27 +7656,21 @@
     source.dispatchEvent(new Event("input", { bubbles: true }));
     noteReadingSessionChanged = source.value !== noteReadingSessionOriginal;
     showNoteReadingActions();
-    scheduleNoteReadingAutoSave();
     window.getSelection()?.removeAllRanges();
     noteSelectionSnapshot = null;
     hideNoteSelectionToolbar();
   }
 
-  async function cancelNoteReadingEdits() {
-    clearTimeout(noteReadingAutoSaveTimer);
-    noteReadingAutoSaveQueued = false;
-    if (noteReadingAutoSaveInFlight) await noteReadingAutoSavePromise;
+  function cancelNoteReadingEdits() {
+    if (noteSaveInFlight) return;
     const source = document.getElementById("noteMarkdownSource");
     if (!source || !noteReadingSessionChanged) return;
     source.value = noteReadingSessionOriginal;
     source.dispatchEvent(new Event("input", { bubbles: true }));
     noteReadingSessionChanged = false;
     hideNoteSelectionToolbar();
-    const saved = await saveActiveNote({ keepOpen: true, silent: true });
-    if (saved) {
-      document.getElementById("noteReadingActions").hidden = true;
-      showToast("ویرایش‌های این نوبت لغو شد", "success");
-    }
+    document.getElementById("noteReadingActions").hidden = true;
+    showToast("ویرایش‌های این نوبت لغو شد", "success");
   }
 
   function toggleAllNoteSections() {
@@ -7838,7 +7843,6 @@
     detailsButton?.setAttribute("aria-pressed", "false");
     const notionLink = document.getElementById("noteNotionUrl");
     if (notionLink) { notionLink.hidden = true; notionLink.removeAttribute("href"); }
-    clearTimeout(noteReadingAutoSaveTimer);
     noteReadingSessionOriginal = "";
     noteReadingSessionChanged = false;
     const readingActions = document.getElementById("noteReadingActions");
@@ -7927,11 +7931,8 @@
     return Array.from(document.querySelectorAll(`input[name="${name}"]:checked`)).map((input) => input.value);
   }
 
-  async function saveActiveNote({ keepOpen = false, silent = false, preserveReadingBaseline = false } = {}) {
-    if (!preserveReadingBaseline) {
-      clearTimeout(noteReadingAutoSaveTimer);
-      noteReadingAutoSaveQueued = false;
-    }
+  async function saveActiveNote({ keepOpen = false, silent = false } = {}) {
+    if (noteSaveInFlight) return false;
     const id = document.getElementById("noteEditorId")?.value || "";
     const title = document.getElementById("noteTitle")?.value.trim() || "";
     if (!title) {
@@ -7956,7 +7957,14 @@
     if (!id || window.MarkdownEditor?.isDirty()) payload.markdown = window.MarkdownEditor?.getMarkdown() || "";
     if (!id) payload.body = payload.markdown;
     const button = document.getElementById("btnSaveNote");
+    const readingSaveButton = document.getElementById("btnSaveNoteReading");
+    const readingCancelButton = document.getElementById("btnCancelNoteReading");
+    const readingState = document.getElementById("noteReadingSaveState");
+    noteSaveInFlight = true;
     if (button) { button.disabled = true; button.classList.add("is-saving"); button.title = "در حال ذخیره…"; }
+    if (readingSaveButton) readingSaveButton.disabled = true;
+    if (readingCancelButton) readingCancelButton.disabled = true;
+    if (readingState && !document.getElementById("noteReadingActions")?.hidden) readingState.textContent = "در حال ذخیره…";
     try {
       const response = await fetch(id ? `/api/notes/${encodeURIComponent(id)}` : "/api/notes", {
         method: id ? "PATCH" : "POST",
@@ -7984,24 +7992,26 @@
         const index = notesItems.findIndex((note) => note.id === id);
         if (index >= 0) notesItems[index] = { ...notesItems[index], ...optimistic }; else notesItems.unshift(optimistic);
       }
-      if (notesLastRequestUrl) await persistOfflineJson(notesLastRequestUrl, { items: notesItems, has_more: Boolean(notesNextCursor), next_cursor: notesNextCursor });
       renderNotesList();
       window.MarkdownEditor?.markSaved();
-      if (!preserveReadingBaseline) {
-        noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
-        noteReadingSessionChanged = false;
-        const readingActions = document.getElementById("noteReadingActions");
-        if (readingActions) readingActions.hidden = true;
-      }
+      noteReadingSessionOriginal = window.MarkdownEditor?.getMarkdown() || "";
+      noteReadingSessionChanged = false;
+      const readingActions = document.getElementById("noteReadingActions");
+      if (readingActions) readingActions.hidden = true;
       if (!keepOpen) document.getElementById("noteEditorDialog")?.close();
       if (!silent) showToast(queued ? "یادداشت آفلاین ذخیره شد و پس از اتصال همگام می‌شود" : "یادداشت ذخیره شد", "success");
+      if (notesLastRequestUrl) persistOfflineJson(notesLastRequestUrl, { items: notesItems, has_more: Boolean(notesNextCursor), next_cursor: notesNextCursor }).catch(console.error);
       return true;
     } catch (error) {
       console.error(error);
+      if (readingState && !document.getElementById("noteReadingActions")?.hidden) readingState.textContent = "ذخیره نشد؛ دوباره تلاش کن";
       if (!silent) showToast(error.message || "ذخیره یادداشت ممکن نشد", "error");
       return false;
     } finally {
+      noteSaveInFlight = false;
       if (button) { button.disabled = false; button.classList.remove("is-saving"); button.title = "ذخیره یادداشت"; }
+      if (readingSaveButton) readingSaveButton.disabled = false;
+      if (readingCancelButton) readingCancelButton.disabled = false;
     }
   }
 
@@ -8109,7 +8119,6 @@
 
   document.getElementById("btnNewNote")?.addEventListener("click", () => openNoteEditor());
   document.getElementById("noteEditorDialog")?.addEventListener("close", () => {
-    clearTimeout(noteReadingAutoSaveTimer);
     const dialog = document.getElementById("noteEditorDialog");
     dialog?.classList.remove("note-reader-minimal", "note-reader-fullscreen", "is-note-loading");
     if (dialog) delete dialog.dataset.fullscreenMode;

@@ -3823,8 +3823,11 @@ input:focus, select:focus, textarea:focus {
   background: var(--success-color);
 }
 .toast.error::after { background: var(--danger-color); }
+.toast.warning::after { background: #eab308; }
 .toast.show::after { animation: toast-progress var(--toast-duration, 2800ms) linear forwards; }
+.toast.loading.show::after { background: var(--section-accent); animation: toast-loading 1.2s ease-in-out infinite alternate; }
 @keyframes toast-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes toast-loading { from { transform: scaleX(.15); } to { transform: scaleX(.85); } }
 
 .stealth-active .workspace-intro,
 .stealth-active .hero-top-row { filter: blur(8px); }
@@ -9109,6 +9112,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 .note-reader-save-floating .lucide { width: 16px; height: 16px; }
 .note-reader-cancel-floating .lucide { width: 16px; height: 16px; }
 .note-reader-floating-actions small { padding-inline: 5px 8px; color: var(--md-text-muted, var(--hint-color)); white-space: nowrap; font-size: 9px; }
+.note-dialog-toast { bottom: 76px; z-index: 10100; max-width: calc(100vw - 32px); }
 .note-selection-toolbar button.active { background: var(--md-elevated-background, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
 
 /* The interface-size setting also scales controls in Spiritual and Notes. */

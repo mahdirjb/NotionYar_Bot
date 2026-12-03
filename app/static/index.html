@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.36.6">
+  <link rel="stylesheet" href="/static/app.css?v=6.36.8">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
 </head>
 
@@ -1516,8 +1516,9 @@
         <div class="note-reader-floating-actions" id="noteReadingActions" hidden>
           <button type="button" class="note-reader-cancel-floating" id="btnCancelNoteReading" title="لغو همهٔ ویرایش‌های این نوبت"><i data-lucide="undo-2"></i><span>لغو ویرایش‌ها</span></button>
           <button type="button" class="note-reader-save-floating" id="btnSaveNoteReading"><i data-lucide="save"></i><span>ذخیره تغییرات</span></button>
-          <small id="noteReadingAutoSaveState" aria-live="polite">ذخیرهٔ خودکار فعال است</small>
+          <small id="noteReadingSaveState" aria-live="polite">تغییرات ذخیره نشده‌اند</small>
         </div>
+        <div id="noteToast" class="toast note-dialog-toast" role="status" aria-live="polite" aria-atomic="true"></div>
         <div class="note-editor-body">
           <input type="hidden" id="noteEditorId">
           <label class="note-title-field"><span>عنوان</span><input id="noteTitle" type="text" maxlength="200" required placeholder="عنوان یادداشت"></label>
@@ -1852,6 +1853,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.36.4"></script>
+  <script src="/static/app.js?v=6.36.7"></script>
 </body>
 </html>

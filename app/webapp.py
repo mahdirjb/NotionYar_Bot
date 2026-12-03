@@ -970,8 +970,9 @@ async def get_life_tracker_history(
             })
 
         return {"entries": results}
-    except Exception as e:
-        return {"entries": [], "error": str(e)}
+    except Exception:
+        logger.exception("Could not load life tracker history")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ روزمرگی از Notion ممکن نشد.")
 
 
 @app.delete("/api/life-tracker/delete/{page_id}")
@@ -1483,17 +1484,9 @@ async def get_spiritual_day(
 
     try:
         page_data = await asyncio.to_thread(get_or_create_salah_day, date_iso, f"Salah - {date_iso}")
-    except Exception as e:
-        page_data = {
-            "id": "",
-            "progress": 0.0,
-            "prayers": {},
-            "completed_count": 0,
-            "ada_count": 0,
-            "qaza_count": 0,
-            "notes": "",
-            "error": str(e)
-        }
+    except Exception:
+        logger.exception("Could not load Salah day %s", date_iso)
+        raise HTTPException(status_code=503, detail="دریافت نمازهای این روز از Notion ممکن نشد.")
 
     return {
         "page_id": page_data.get("id", ""),
