@@ -1038,7 +1038,7 @@ def query_habit_history(limit_count: Optional[int] = 60) -> List[Dict[str, Any]]
         return [parse_habit_page(page) for page in results]
     except Exception as e:
         print(f"Error querying habit history from Notion: {e}")
-        return []
+        raise
 
 def update_habit_book_detail(page_id: str, detail_text: str) -> bool:
     """Updates the rich_text Book Detail property for a habit day."""
@@ -1461,7 +1461,7 @@ def query_salah_entries(
 ) -> List[Dict[str, Any]]:
     """Queries history of Salah days."""
     if not NOTION_DBID_SALAH:
-        return []
+        raise ValueError("NOTION_DBID_SALAH is not defined in environment variables.")
 
     ds_id = get_salah_data_source_id()
     and_filters: List[Dict[str, Any]] = []
@@ -1498,7 +1498,7 @@ def query_salah_entries(
         return [parse_salah_page(p) for p in results]
     except Exception as e:
         print(f"Error querying salah entries: {e}")
-        return []
+        raise
 
 
 def parse_quran_page(page: Dict[str, Any]) -> Dict[str, Any]:
@@ -1559,7 +1559,7 @@ def query_quran_entries(
 ) -> List[Dict[str, Any]]:
     """Queries recent Quran reading sessions."""
     if not NOTION_DBID_QURAN:
-        return []
+        raise ValueError("NOTION_DBID_QURAN is not defined in environment variables.")
 
     ds_id = get_quran_data_source_id()
     and_filters: List[Dict[str, Any]] = []
@@ -1596,7 +1596,7 @@ def query_quran_entries(
         return [parse_quran_page(p) for p in results]
     except Exception as e:
         print(f"Error querying quran entries: {e}")
-        return []
+        raise
 
 
 def get_spiritual_report(start_date_iso: str, end_date_iso: str) -> Dict[str, Any]:

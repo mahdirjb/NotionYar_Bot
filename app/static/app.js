@@ -20,8 +20,6 @@
   let offlineMutationQueued = false;
   let pendingQueueCount = 0;
   let originReachable = navigator.onLine;
-  let offlinePrimeStarted = false;
-  let offlinePrimeTimer = null;
   let networkRefreshUntil = 0;
   let currentReportPeriod = "7d";
   let currentReportData = null;
@@ -748,10 +746,8 @@
   }
 
   function offlinePrimeUrls() {
-    const recentDayUrls = [0, 1, 2].flatMap((offset) => {
-      const date = getDateFromOffset(offset);
-      return [`/api/habits/day?date_iso=${date}`, `/api/spiritual/day?date_iso=${date}`];
-    });
+    const today = getDateFromOffset(0);
+    const recentDayUrls = [`/api/habits/day?date_iso=${today}`, `/api/spiritual/day?date_iso=${today}`];
     const coreUrls = [
       "/api/life-tracker/options",
       "/api/life-tracker/history",
@@ -760,9 +756,11 @@
       "/api/spiritual/quran/history",
       "/api/spiritual/report?period=7d",
       "/api/spiritual/report?period=month",
+      "/api/spiritual/report?period=year",
       "/api/spiritual/report?period=30d",
       "/api/reports/dashboard?period=30d",
       "/api/reports/dashboard?period=90d",
+      "/api/reports/dashboard?period=year",
       "/api/notes/schema",
       "/api/notes?page_size=100&archived=false&sort=edited_desc",
     ];
@@ -770,9 +768,8 @@
     return [...new Set([...recentDayUrls, ...coreUrls, ...frequentApiPrimeUrls(adaptiveLimit)])];
   }
 
-  async function primeOfflineData({ force = false, onProgress = null } = {}) {
-    if (!navigator.onLine || (!force && offlinePrimeStarted)) return { completed: 0, total: 0 };
-    offlinePrimeStarted = true;
+  async function primeOfflineData({ onProgress = null } = {}) {
+    if (!navigator.onLine) return { completed: 0, total: 0 };
     const urls = offlinePrimeUrls();
     const primeHeaders = { ...getHeaders(), "X-NotionYar-Prime": "1" };
     let cursor = 0;
@@ -792,26 +789,14 @@
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => worker()));
+    await Promise.all(Array.from({ length: Math.min(2, urls.length) }, () => worker()));
     await pruneOfflineApiCache();
     return { completed, total: urls.length };
   }
 
-  function scheduleOfflineDataPrime() {
-    if (offlinePrimeStarted || offlinePrimeTimer || !navigator.onLine) return;
-    offlinePrimeTimer = window.setTimeout(async () => {
-      offlinePrimeTimer = null;
-      await primeOfflineData();
-    }, 700);
-  }
-
   window.addEventListener("online", () => {
     originReachable = true;
-    offlinePrimeStarted = false;
-    if (offlinePrimeTimer) window.clearTimeout(offlinePrimeTimer);
-    offlinePrimeTimer = null;
     networkRefreshUntil = Date.now() + 10000;
-    scheduleOfflineDataPrime();
     if (pendingQueueCount > 0) {
       updateSyncStatus({ online: true, count: pendingQueueCount, syncing: true });
       flushOfflineQueueDirectly();
@@ -1350,7 +1335,6 @@
       loadHabitsForDate(currentHabitDateIso),
       loadSpiritualDay(currentSpiritualDateIso),
     ]);
-    scheduleOfflineDataPrime();
     const activePanel = document.querySelector(".tab-panel.active");
     const activeSubtab = activePanel?.querySelector(".subtab-content.active")?.id;
     if (activeSubtab === "life-sub-radar") loadLifeRadar();
@@ -1429,7 +1413,6 @@
         loadHabitsForDate(currentHabitDateIso),
         loadSpiritualDay(currentSpiritualDateIso),
       ]);
-      scheduleOfflineDataPrime();
 
       const activePanel = document.querySelector(".tab-panel.active");
       const activeSubtab = activePanel?.querySelector(".subtab-content.active")?.id;
@@ -1716,7 +1699,6 @@
     haptic("medium");
     showToast("در حال بروزرسانی اطلاعات...", "info");
     networkRefreshUntil = Date.now() + 15000;
-    offlinePrimeStarted = false;
     invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports");
     await initApp();
     showToast("داده‌ها بروز شدند", "success");
@@ -3238,7 +3220,7 @@
 
     try {
       const res = await fetch(`/api/habits/day?date_iso=${dateIso}`, { headers: getHeaders() });
-      if (!res.ok) throw new Error("خطا در دریافت اطلاعات عادات");
+      if (!res.ok) throw await loadResponseError(res, "خطا در دریافت اطلاعات عادات");
 
       habitDayData = await res.json();
       dataCache.habits.set(dateIso, habitDayData);
@@ -3297,7 +3279,7 @@
       renderGroupedHabits(habitDayData.categories);
       autoExpandTextareas();
     } catch (err) {
-      renderRetryState(container, err.message || "خطا در بارگذاری عادات", () => loadHabitsForDate(dateIso));
+      renderRetryState(container, loadRequestError(err, "خطا در بارگذاری عادات"), () => loadHabitsForDate(dateIso));
     }
   }
 
@@ -4771,7 +4753,6 @@
     button.disabled = true;
     try {
       const result = await primeOfflineData({
-        force: true,
         onProgress: (completed, total) => {
           if (label) label.textContent = `${toPersianDigits(completed)} از ${toPersianDigits(total)}`;
         },
@@ -5581,8 +5562,9 @@
       let data = dataCache.quranHistory;
       if (!data) {
         const res = await fetch("/api/spiritual/quran/history", { headers: getHeaders() });
-        if (!res.ok) return;
+        if (!res.ok) throw await loadResponseError(res, "دریافت تاریخچهٔ تلاوت ممکن نشد");
         data = await res.json();
+        if (data.error) throw new Error("دریافت تاریخچهٔ تلاوت از Notion ممکن نشد.");
         dataCache.quranHistory = data;
       }
       const entries = data.entries || [];
@@ -5620,7 +5602,7 @@
       });
     } catch (err) {
       console.error(err);
-      renderRetryState(container, "خطا در دریافت لیست جلسات", loadQuranHistory);
+      renderRetryState(container, loadRequestError(err, "خطا در دریافت لیست جلسات"), loadQuranHistory);
     }
   }
 
@@ -5854,6 +5836,20 @@
     renderSpiritualPrayerTimeline();
   }
 
+  function renderQazaDays(container, days, prayerKeys = Object.keys(PRAYER_DISPLAY_META)) {
+    if (!container) return;
+    const rows = (days || []).map((day) => ({
+      date: String(day.date_iso || ""),
+      prayers: prayerKeys.filter((key) => day.prayers?.[key]?.status === "qaza"),
+    })).filter((row) => row.date && row.prayers.length).sort((a, b) => b.date.localeCompare(a.date));
+    container.innerHTML = rows.length ? rows.map((row) => `
+      <div class="qaza-report-row">
+        <strong>${escapeReportText(formatIsoToJalaliDisplay(row.date))}</strong>
+        <span>${row.prayers.map((key) => escapeReportText(PRAYER_DISPLAY_META[key]?.name || key)).join("، ")}</span>
+      </div>
+    `).join("") : '<div class="report-empty">در این بازه نماز قضایی ثبت نشده است.</div>';
+  }
+
   function renderSpiritualReportAnalytics() {
     const report = spiritualReportPayload;
     const summaryGrid = document.getElementById("spiritualReportSummaryGrid");
@@ -5861,7 +5857,7 @@
     if (!report || !summaryGrid || !barsContainer) return;
 
     const prayerKeys = selectedSpiritualPrayerKeys();
-    container.style.setProperty("--prayer-count", String(prayerKeys.length));
+    document.getElementById("spiritualPrayerTimeline")?.style.setProperty("--prayer-count", String(prayerKeys.length));
     const pStats = report.prayer_stats || {};
     const totalDays = Number(report.total_days || 0);
     const totalAda = prayerKeys.reduce((sum, key) => sum + Number(pStats[key]?.ada || 0), 0);
@@ -5891,6 +5887,7 @@
         <span class="sp-stat-label">مجموع نمازهای قضاء</span>
       </div>
     `;
+    renderQazaDays(document.getElementById("spiritualQazaDays"), report.daily_salah, prayerKeys);
 
     barsContainer.innerHTML = prayerKeys.map((key) => {
       const item = pStats[key] || {};
@@ -6292,6 +6289,8 @@
     summaryGrid.innerHTML = '<div class="loading-state">در حال محاسبه آمار معنوی...</div>';
     barsContainer.innerHTML = '<div class="loading-state">در حال بارگذاری تفکیک نمازها...</div>';
     timeline.innerHTML = '<div class="loading-state">در حال آماده‌سازی نمای نمازها...</div>';
+    const qazaDays = document.getElementById("spiritualQazaDays");
+    if (qazaDays) qazaDays.innerHTML = '<div class="loading-state">در حال دریافت نمازهای قضا...</div>';
 
     try {
       const query = new URLSearchParams({ period });
@@ -6305,8 +6304,9 @@
       let data = dataCache.spiritualReports.get(cacheKey);
       if (!data) {
         const res = await fetch(`/api/spiritual/report?${cacheKey}`, { headers: getHeaders() });
-        if (!res.ok) throw new Error("خطا در بارگذاری گزارش");
+        if (!res.ok) throw await loadResponseError(res, "خطا در بارگذاری گزارش");
         data = await res.json();
+        if (data.error) throw new Error("دریافت گزارش معنوی از Notion ممکن نشد.");
         dataCache.spiritualReports.set(cacheKey, data);
       }
       const rep = data.report || {};
@@ -6318,9 +6318,9 @@
       spiritualReportPayload = null;
       document.getElementById("spiritualReportPagination")?.setAttribute("hidden", "");
       document.getElementById("spiritualReportPaginationTop")?.setAttribute("hidden", "");
-      renderRetryState(summaryGrid, "خطا در بارگذاری گزارش معنوی", () => loadSpiritualReport(period));
-      barsContainer.innerHTML = '<div class="report-empty">برای نمایش تفکیک نمازها دوباره تلاش کنید.</div>';
-      timeline.innerHTML = '<div class="report-empty">نمای روزانه نمازها پس از دریافت دوباره گزارش نمایش داده می‌شود.</div>';
+      const message = loadRequestError(err, "خطا در بارگذاری گزارش معنوی");
+      [summaryGrid, barsContainer, timeline].forEach((panel) => renderRetryState(panel, message, () => loadSpiritualReport(period)));
+      renderRetryState(qazaDays, message, () => loadSpiritualReport(period));
     }
   }
 
@@ -6907,6 +6907,7 @@
         </div>`;
       }).join("") : '<div class="report-empty">برای این بازه گزارش نماز موجود نیست.</div>';
     }
+    renderQazaDays(document.getElementById("reportsQazaDays"), spiritual.daily_salah);
 
     configureAdvancedReportFilters(false);
   }
@@ -6921,13 +6922,15 @@
     if (kpis) kpis.innerHTML = '<div class="loading-state">در حال آماده‌سازی گزارش یکپارچه...</div>';
     try {
       const response = await fetch(`/api/reports/dashboard?period=${encodeURIComponent(period)}`, { headers: getHeaders() });
-      if (!response.ok) throw new Error("گزارش دریافت نشد");
+      if (!response.ok) throw await loadResponseError(response, "گزارش دریافت نشد");
       const data = await response.json();
       dataCache.reports.set(period, data);
       renderReportsDashboard(data);
     } catch (error) {
       console.error(error);
-      renderRetryState(kpis, "دریافت گزارش ممکن نشد", () => loadReportsDashboard(period));
+      const message = loadRequestError(error, "دریافت گزارش ممکن نشد");
+      [kpis, ...["reportsDailyChart", "reportsHabitStats", "reportsHabitRanking", "reportsLifeBreakdown", "reportsSpiritualStats", "reportsPrayerBreakdown", "reportsQazaDays"].map((id) => document.getElementById(id))]
+        .forEach((panel) => renderRetryState(panel, message, () => loadReportsDashboard(period)));
     }
   }
 

@@ -63,6 +63,7 @@ def get_preset_date_range(preset: str) -> tuple[str, str, str]:
     - 'last_14_days' / '14d'
     - 'last_30_days' / '30d'
     - 'this_month' / 'month' (start of current Jalali month to today)
+    - 'this_year' / 'year' (start of current Jalali year to today)
     """
     tz = timezone(timedelta(hours=3, minutes=30))
     g_today = datetime.now(tz).date()
@@ -112,6 +113,14 @@ def get_preset_date_range(preset: str) -> tuple[str, str, str]:
             g_month_start.isoformat(),
             g_today.isoformat(),
             f"ماه جاری ({j_today.strftime('%B %Y')})"
+        )
+
+    elif preset in ("this_year", "year"):
+        g_year_start = jdatetime.date(j_today.year, 1, 1).togregorian()
+        return (
+            g_year_start.isoformat(),
+            g_today.isoformat(),
+            f"سال جاری ({j_today.year})"
         )
 
     # Fallback to today

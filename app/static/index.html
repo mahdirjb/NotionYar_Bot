@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.36.8">
+  <link rel="stylesheet" href="/static/app.css?v=6.36.9">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
 </head>
 
@@ -678,13 +678,14 @@
               <button type="button" class="seg-btn" data-sp-analysis-section="rates"><i data-lucide="chart-no-axes-column-increasing"></i><span>نرخ هر نماز</span></button>
             </nav>
 
-            <div class="report-period-selector" data-sp-analysis-panel="timeline">
+            <div class="report-period-selector" aria-label="بازه گزارش معنوی">
               <button type="button" class="btn-pill active" data-sp-report-period="7d">۷ روز اخیر</button>
               <button type="button" class="btn-pill" data-sp-report-period="month">ماه جاری</button>
+              <button type="button" class="btn-pill" data-sp-report-period="year">سال جاری</button>
               <button type="button" class="btn-pill" data-sp-report-period="30d">۳۰ روز اخیر</button>
               <button type="button" class="btn-pill" data-sp-report-period="custom">📅 بازه دلخواه</button>
             </div>
-            <div class="analytics-custom-range" id="spiritualReportCustomRange" data-sp-analysis-panel="timeline" hidden>
+            <div class="analytics-custom-range" id="spiritualReportCustomRange" hidden>
               <button type="button" class="btn-range-date-select" id="btnSpReportFrom">📅 از تاریخ</button>
               <button type="button" class="btn-range-date-select" id="btnSpReportTo">📅 تا تاریخ</button>
             </div>
@@ -771,6 +772,10 @@
             <div class="spiritual-report-grid" id="spiritualReportSummaryGrid" data-sp-analysis-panel="summary" hidden>
               <div class="loading-state">در حال محاسبه آمار معنوی...</div>
             </div>
+            <details class="qaza-report-list" data-sp-analysis-panel="summary">
+              <summary>نمازهای قضا در این بازه</summary>
+              <div id="spiritualQazaDays"></div>
+            </details>
 
             <!-- Prayer Breakdown Bars -->
             <div class="analytics-section-title" data-sp-analysis-panel="rates" hidden>🕌 نرخ ادای به‌موقع هر نماز</div>
@@ -913,6 +918,7 @@
         <div class="report-period-selector reports-periods" aria-label="انتخاب بازه گزارش">
           <button type="button" class="btn-pill active" data-report-period="7d">۷ روز اخیر</button>
           <button type="button" class="btn-pill" data-report-period="month">ماه جاری</button>
+          <button type="button" class="btn-pill" data-report-period="year">سال جاری</button>
           <button type="button" class="btn-pill" data-report-period="30d">۳۰ روز اخیر</button>
           <button type="button" class="btn-pill" data-report-period="90d">۹۰ روز اخیر</button>
         </div>
@@ -955,6 +961,10 @@
             </div>
             <div class="report-inline-stats" id="reportsSpiritualStats"></div>
             <div class="prayer-report-grid" id="reportsPrayerBreakdown"></div>
+            <details class="qaza-report-list">
+              <summary>نمازهای قضا در این بازه</summary>
+              <div id="reportsQazaDays"></div>
+            </details>
           </section>
 
           <section class="report-panel report-panel-wide" data-report-section="metrics" hidden aria-labelledby="metricsReportTitle">
@@ -1853,6 +1863,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.36.7"></script>
+  <script src="/static/app.js?v=6.36.8"></script>
 </body>
 </html>

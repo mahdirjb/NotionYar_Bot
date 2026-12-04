@@ -1032,8 +1032,9 @@ async def get_habits_day(
     try:
         # get_or_create_habit_day returns parse_habit_page(page) directly!
         parsed = await asyncio.to_thread(get_or_create_habit_day, date_iso, jalali_title)
-    except Exception as e:
-        parsed = {"id": "", "progress": 0.0, "habits": {}, "cheerleader": "روز خوبی بساز! 🌟"}
+    except Exception:
+        logger.exception("Could not load habit day %s", date_iso)
+        raise HTTPException(status_code=503, detail="دریافت عادت‌های این روز از Notion ممکن نشد.")
 
     page_id = parsed.get("id") or ""
 
@@ -1183,7 +1184,8 @@ async def get_habits_analytics(
     try:
         history = await asyncio.to_thread(query_habit_history, None)
     except Exception:
-        history = []
+        logger.exception("Could not load habit history for analytics")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ عادت‌ها از Notion ممکن نشد.")
 
     try:
         streaks = await asyncio.to_thread(calculate_habit_streaks, history, 0)
@@ -1696,8 +1698,9 @@ async def api_get_quran_history(user: Dict[str, Any] = Depends(get_current_user)
     try:
         entries = await asyncio.to_thread(query_quran_entries)
         return {"entries": entries}
-    except Exception as e:
-        return {"entries": [], "error": str(e)}
+    except Exception:
+        logger.exception("Could not load Quran history")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ تلاوت از Notion ممکن نشد.")
 
 
 @app.delete("/api/spiritual/quran/delete/{page_id}")
@@ -1733,6 +1736,8 @@ async def api_get_spiritual_report(
         s_iso, e_iso, _ = get_preset_date_range("last_7_days")
     elif period == "month":
         s_iso, e_iso, _ = get_preset_date_range("this_month")
+    elif period == "year":
+        s_iso, e_iso, _ = get_preset_date_range("this_year")
     else:  # 30d
         s_d = today_d - timedelta(days=29)
         s_iso, e_iso = s_d.isoformat(), today_d.isoformat()
@@ -1740,8 +1745,9 @@ async def api_get_spiritual_report(
     try:
         report = await asyncio.to_thread(get_spiritual_report, s_iso, e_iso)
         return {"report": report}
-    except Exception as e:
-        return {"report": {}, "error": str(e)}
+    except Exception:
+        logger.exception("Could not load spiritual report for %s to %s", s_iso, e_iso)
+        raise HTTPException(status_code=503, detail="دریافت گزارش معنوی از Notion ممکن نشد.")
 
 
 @app.get("/api/reports/dashboard")
@@ -1755,6 +1761,9 @@ async def api_get_reports_dashboard(
     if period == "month":
         start_iso, end_iso, _ = get_preset_date_range("this_month")
         period_label = "ماه جاری"
+    elif period == "year":
+        start_iso, end_iso, _ = get_preset_date_range("this_year")
+        period_label = "سال جاری"
     elif period == "90d":
         start_iso = (today_d - timedelta(days=89)).isoformat()
         end_iso = today_d.isoformat()
@@ -1795,7 +1804,8 @@ async def api_get_reports_dashboard(
 
     if NOTION_DBID_HABITS:
         try:
-            habit_history = await asyncio.to_thread(query_habit_history, 100)
+            habit_limit = min(400, (today_d - datetime.strptime(start_iso, "%Y-%m-%d").date()).days + 1)
+            habit_history = await asyncio.to_thread(query_habit_history, max(100, habit_limit))
         except Exception:
             warnings.append("داده‌های عادت‌ها دریافت نشد.")
     else:
