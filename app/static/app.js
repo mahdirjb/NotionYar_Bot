@@ -655,7 +655,7 @@
         const toast = document.getElementById(document.getElementById("noteEditorDialog")?.open ? "noteToast" : "toast");
         if ((showToast.sequence || 0) !== toastSequence && !toast?.classList.contains("loading")) return;
         const queued = response.headers.get("X-Offline-Queued") === "1";
-        showToast(queued ? "در صف همگام‌سازی ذخیره شد" : response.ok ? "عملیات انجام شد" : "عملیات انجام نشد", response.ok ? "success" : "error");
+        showToast(queued ? "در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده" : response.ok ? "عملیات انجام شد" : "عملیات انجام نشد", queued ? "warning" : response.ok ? "success" : "error");
       }, 0);
       return response;
     } catch (error) {
@@ -5086,6 +5086,14 @@
     );
   }
 
+  let prayerWriteQueue = Promise.resolve();
+
+  function enqueuePrayerWrite(action) {
+    const pending = prayerWriteQueue.then(action);
+    prayerWriteQueue = pending.catch(() => {});
+    return pending;
+  }
+
   async function changePrayerStatus(prayerKey, targetStatus) {
     if (!spiritualDayData || !spiritualDayData.page_id) {
       showToast("شناسه روز مشخص نیست", "error");
@@ -5095,31 +5103,38 @@
       showToast("این روز قفل است؛ ابتدا قفل را باز کن", "warning");
       return;
     }
+    const dateIso = currentSpiritualDateIso;
+    const pageId = spiritualDayData.page_id;
 
     haptic("light");
 
+    return enqueuePrayerWrite(async () => {
     try {
       const res = await fetch("/api/spiritual/toggle-prayer", {
         method: "POST",
         headers: getHeaders(),
         body: JSON.stringify({
-          page_id: spiritualDayData.page_id,
+          page_id: pageId,
           prayer_key: prayerKey,
           target_status: targetStatus
         })
       });
 
-      if (!res.ok) throw new Error("خطا در به‌روزرسانی نماز");
+      if (!res.ok) throw await loadResponseError(res, "خطا در به‌روزرسانی نماز");
 
       const pName = PRAYER_DISPLAY_META[prayerKey]?.name || prayerKey;
       const statusTitle = { ada: "اداء", qaza: "قضاء", none: "نخوانده", unlogged: "ثبت‌نشده" }[targetStatus] || targetStatus;
       const queued = res.headers.get("X-Offline-Queued") === "1";
       invalidateSpiritualDependentCaches();
-      applyLocalPrayerStatus(prayerKey, targetStatus);
-      showToast(`نماز ${pName}: ${statusTitle} ${queued ? "ذخیره شد" : "ثبت شد"}`, "success");
+      dataCache.spiritual.delete(dateIso);
+      if (currentSpiritualDateIso === dateIso && spiritualDayData?.page_id === pageId) {
+        applyLocalPrayerStatus(prayerKey, targetStatus);
+      }
+      showToast(`نماز ${pName}: ${statusTitle} ${queued ? "در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده" : "در نوشن ثبت شد"}`, queued ? "warning" : "success");
     } catch (err) {
-      showToast(err.message, "error");
+      showToast(err.message || "خطا در ثبت نماز", "error");
     }
+    });
   }
 
   // Bulk Ada button (single day)

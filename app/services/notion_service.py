@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional, cast
+from threading import RLock
 from notion_client import Client
 from app.config import (
     NOTION_TOKEN,
@@ -1071,6 +1072,7 @@ SALAH_LOCK_MARKER = "قفل روز"
 
 _cached_salah_ds_id: Optional[str] = None
 _cached_quran_ds_id: Optional[str] = None
+_salah_write_lock = RLock()
 
 
 def get_salah_data_source_id() -> str:
@@ -1199,6 +1201,11 @@ def get_or_create_salah_day(date_iso: str, day_title: str = "New Salah") -> Dict
     """
     Finds an existing Salah page or creates a blank daily row.
     """
+    with _salah_write_lock:
+        return _get_or_create_salah_day_locked(date_iso, day_title)
+
+
+def _get_or_create_salah_day_locked(date_iso: str, day_title: str) -> Dict[str, Any]:
     if not NOTION_DBID_SALAH:
         raise ValueError("NOTION_DBID_SALAH is not defined in environment variables.")
 
@@ -1251,9 +1258,14 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
     - target_status = 'unlogged': checkbox=False, explicitly not registered
     - If target_status is None: cycles (ada -> qaza -> none -> ada)
     """
-    if prayer_key not in PRAYER_META:
+    if prayer_key not in PRAYER_META or (target_status is not None and target_status not in {"ada", "qaza", "none", "unlogged"}):
         return False
 
+    with _salah_write_lock:
+        return _update_salah_prayer_status_locked(page_id, prayer_key, target_status)
+
+
+def _update_salah_prayer_status_locked(page_id: str, prayer_key: str, target_status: Optional[str]) -> bool:
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
@@ -1298,14 +1310,14 @@ def update_salah_prayer_status(page_id: str, prayer_key: str, target_status: Opt
             if ada_name in current_ada_names:
                 current_ada_names.remove(ada_name)
 
-        notion.pages.update(
+        updated = notion.pages.update(
             page_id=page_id,
             properties={
                 prop_name: {"checkbox": new_chk},
                 "Ada?": {"multi_select": [{"name": n} for n in current_ada_names]}
             }
         )
-        return True
+        return parse_salah_page(cast(Dict[str, Any], updated))["prayers"][prayer_key]["status"] == target_status
     except Exception as e:
         print(f"Error updating salah prayer status: {e}")
         return False
@@ -1321,6 +1333,11 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
     if not normalized:
         return None
 
+    with _salah_write_lock:
+        return _bulk_update_salah_prayer_statuses_locked(page_id, normalized)
+
+
+def _bulk_update_salah_prayer_statuses_locked(page_id: str, normalized: Dict[str, str]) -> Optional[Dict[str, Any]]:
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
@@ -1344,7 +1361,10 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
             "multi_select": [{"name": name} for name in sorted(current_ada_names)]
         }
         updated = notion.pages.update(page_id=page_id, properties=properties)
-        return parse_salah_page(cast(Dict[str, Any], updated))
+        result = parse_salah_page(cast(Dict[str, Any], updated))
+        if any(result["prayers"][key]["status"] != status for key, status in normalized.items()):
+            return None
+        return result
     except Exception as e:
         print(f"Error bulk updating salah prayer statuses: {e}")
         return None
@@ -1362,6 +1382,11 @@ def bulk_mark_salah_reset(page_id: str) -> bool:
 
 def set_salah_day_locked(page_id: str, locked: bool) -> Optional[Dict[str, Any]]:
     """Locks or unlocks a Salah day using the existing multi-select property."""
+    with _salah_write_lock:
+        return _set_salah_day_locked(page_id, locked)
+
+
+def _set_salah_day_locked(page_id: str, locked: bool) -> Optional[Dict[str, Any]]:
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
@@ -1374,7 +1399,8 @@ def set_salah_day_locked(page_id: str, locked: bool) -> Optional[Dict[str, Any]]
             page_id=page_id,
             properties={"Ada?": {"multi_select": [{"name": name} for name in sorted(names)]}},
         )
-        return parse_salah_page(cast(Dict[str, Any], updated))
+        result = parse_salah_page(cast(Dict[str, Any], updated))
+        return result if result["locked"] == locked else None
     except Exception as e:
         print(f"Error changing Salah day lock: {e}")
         return None
@@ -1411,6 +1437,7 @@ def bulk_mark_salah_range_ada(start_date_iso: str, end_date_iso: str) -> Dict[st
     updated_count = 0
     created_count = 0
     already_ada_count = 0
+    failed_dates: List[str] = []
 
     for d_iso in dates_list:
         if d_iso in existing_by_date:
@@ -1418,12 +1445,19 @@ def bulk_mark_salah_range_ada(start_date_iso: str, end_date_iso: str) -> Dict[st
             if p.get("ada_count", 0) < 5 or p.get("completed_count", 0) < 5:
                 if bulk_mark_salah_ada(p["id"]):
                     updated_count += 1
+                else:
+                    failed_dates.append(d_iso)
             else:
                 already_ada_count += 1
         else:
             created = get_or_create_salah_day(d_iso, f"Salah - {d_iso}")
             if created.get("id") and bulk_mark_salah_ada(created["id"]):
                 created_count += 1
+            else:
+                failed_dates.append(d_iso)
+
+    if failed_dates:
+        raise RuntimeError(f"ثبت نماز برای این تاریخ‌ها انجام نشد: {', '.join(failed_dates)}")
 
     return {
         "start_date": start_d.isoformat(),

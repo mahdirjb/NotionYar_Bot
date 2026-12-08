@@ -182,10 +182,10 @@ async def handle_toggle_prayer(callback: CallbackQuery, state: FSMContext):
     page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
     page_id = page_data.get("id")
 
-    if page_id:
-        await asyncio.to_thread(update_salah_prayer_status, page_id, prayer_key, None)
-        # Re-fetch
-        page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
+    if not page_id or not await asyncio.to_thread(update_salah_prayer_status, page_id, prayer_key, None):
+        await callback.answer("❌ تغییر وضعیت ثبت نشد. دوباره تلاش کنید.", show_alert=True)
+        return
+    page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
 
     hub_text = render_spiritual_hub_text(page_data, full_jalali, rel_label, stealth=stealth)
     kb = build_spiritual_hub_keyboard(page_data, offset_days=offset_days, stealth=stealth)
@@ -209,9 +209,10 @@ async def handle_set_prayer_direct(callback: CallbackQuery, state: FSMContext):
     page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
     page_id = page_data.get("id")
 
-    if page_id:
-        await asyncio.to_thread(update_salah_prayer_status, page_id, prayer_key, target_status)
-        page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
+    if not page_id or not await asyncio.to_thread(update_salah_prayer_status, page_id, prayer_key, target_status):
+        await callback.answer("❌ به‌روزرسانی ثبت نشد. دوباره تلاش کنید.", show_alert=True)
+        return
+    page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
 
     hub_text = render_spiritual_hub_text(page_data, full_jalali, rel_label, stealth=stealth)
     kb = build_spiritual_hub_keyboard(page_data, offset_days=offset_days, stealth=stealth)
@@ -231,9 +232,10 @@ async def handle_bulk_ada(callback: CallbackQuery, state: FSMContext):
     page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
     page_id = page_data.get("id")
 
-    if page_id:
-        await asyncio.to_thread(bulk_mark_salah_ada, page_id)
-        page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
+    if not page_id or not await asyncio.to_thread(bulk_mark_salah_ada, page_id):
+        await callback.answer("❌ ثبت گروهی انجام نشد. دوباره تلاش کنید.", show_alert=True)
+        return
+    page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
 
     hub_text = render_spiritual_hub_text(page_data, full_jalali, rel_label, stealth=stealth)
     kb = build_spiritual_hub_keyboard(page_data, offset_days=offset_days, stealth=stealth)
