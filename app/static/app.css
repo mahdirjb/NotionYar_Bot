@@ -7085,6 +7085,24 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 .app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .app-update-actions button { min-height: 42px; }
 .app-update-actions [hidden] { display: none !important; }
+.mutation-status-banner {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1005;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-color);
+  background: var(--card-bg);
+  color: var(--text-color);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.mutation-status-banner[hidden] { display: none; }
+.mutation-status-banner.is-error { border-color: var(--danger-color, #d9534f); }
+.mutation-status-banner button { border: 0; background: transparent; color: inherit; font-size: 24px; cursor: pointer; }
 
 .admin-section-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .admin-section-tabs [hidden],

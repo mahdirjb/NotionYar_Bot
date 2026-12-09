@@ -1,4 +1,4 @@
-const SHELL_CACHE = "notionyar-shell-v6.36.14";
+const SHELL_CACHE = "notionyar-shell-v6.36.15";
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
 const DB_VERSION = 1;
@@ -7,11 +7,11 @@ const QUEUE_STORE = "mutation-queue";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
-  "/static/app.css?v=6.36.14",
+  "/static/app.css?v=6.36.15",
   "/static/markdown-editor.css?v=1.3.4",
   "/static/vendor/lucide.min.js?v=1.72.0",
   "/static/markdown-editor.js?v=1.3.3",
-  "/static/app.js?v=6.36.14",
+  "/static/app.js?v=6.36.15",
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",
@@ -173,6 +173,8 @@ async function flushQueue() {
   const items = await getQueuedItems();
   let synced = 0;
   let failedStatus = null;
+  let failedDetail = "";
+  let failedPath = "";
 
   if (items.length) await notifyClients({ type: "SYNC_STARTED", count: items.length });
 
@@ -191,6 +193,9 @@ async function flushQueue() {
       }
       if (!response.ok) {
         failedStatus = response.status;
+        failedPath = new URL(item.url).pathname;
+        const body = await response.clone().json().catch(() => ({}));
+        failedDetail = typeof body.detail === "string" ? body.detail : "";
         break;
       }
 
@@ -203,7 +208,7 @@ async function flushQueue() {
 
   await broadcastQueueCount();
   if (synced > 0) await notifyClients({ type: "SYNC_COMPLETE", count: synced });
-  if (failedStatus) await notifyClients({ type: "SYNC_FAILED", status: failedStatus });
+  if (failedStatus) await notifyClients({ type: "SYNC_FAILED", status: failedStatus, detail: failedDetail, path: failedPath });
 }
 
 async function handleMutation(request) {
@@ -213,7 +218,9 @@ async function handleMutation(request) {
     if (transientStatuses.includes(response.status)) {
       await queueMutation(request);
       await notifyClients({ type: "NETWORK_UNAVAILABLE" });
-      return new Response(JSON.stringify({ success: true, queued: true }), {
+      const body = await response.clone().json().catch(() => ({}));
+      const reason = typeof body.detail === "string" ? body.detail : `خطای موقت سرور (HTTP ${response.status})`;
+      return new Response(JSON.stringify({ success: false, queued: true, reason }), {
         status: 202,
         headers: {
           "Content-Type": "application/json",
@@ -225,7 +232,7 @@ async function handleMutation(request) {
   } catch (_) {
     await queueMutation(request);
     await notifyClients({ type: "NETWORK_UNAVAILABLE" });
-    return new Response(JSON.stringify({ success: true, queued: true }), {
+    return new Response(JSON.stringify({ success: false, queued: true, reason: "ارتباط با سرور برقرار نشد" }), {
       status: 202,
       headers: {
         "Content-Type": "application/json",

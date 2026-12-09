@@ -1,9 +1,11 @@
 # app/handlers/life_tracker.py
 
+import asyncio
 from typing import Any, Dict
+from html import escape
 from aiogram import Router, F, Bot
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from app.states.life_tracker_state import LifeTrackerCard, LifeTrackerReportState
 from app.keyboards.inline import (
@@ -507,18 +509,20 @@ async def submit_card_handler(callback: CallbackQuery, state: FSMContext):
     modes = data.get("modes", [])
     notes = data.get("notes", "")
 
-    await state.clear()
     if isinstance(callback.message, Message):
         await callback.message.edit_text("⏳ در حال ثبت اطلاعات در دیتابیس روزمرگی نوشن...")
 
         try:
-            res = add_life_tracker_entry(
+            res = await asyncio.to_thread(add_life_tracker_entry,
                 name=name,
                 type_val=t_val,
                 date_iso=date_iso,
                 mode_list=modes,
                 notes=notes
             )
+            if not isinstance(res, dict) or not res.get("id"):
+                raise RuntimeError("Notion شناسهٔ رکورد ذخیره‌شده را برنگرداند.")
+            await state.clear()
             page_url = res.get("url", "") if isinstance(res, dict) else ""
             t_emoji = TYPE_EMOJIS.get(t_val, "🏷")
             mode_display = " | ".join([f"{MODE_EMOJIS.get(m, '✨')} {m}" for m in modes]) if modes else "بدون حالت"
@@ -543,8 +547,11 @@ async def submit_card_handler(callback: CallbackQuery, state: FSMContext):
             )
         except Exception as e:
             await callback.message.edit_text(
-                f"❌ خطا در ثبت نوشن:\n<code>{e}</code>",
-                reply_markup=build_life_tracker_hub_keyboard(),
+                f"❌ ثبت روزمرگی انجام نشد. اطلاعات فرم حفظ شد.\n<code>{escape(str(e))}</code>",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🔄 تلاش دوباره", callback_data="lt_submit_card")],
+                    [InlineKeyboardButton(text="❌ انصراف", callback_data="lt_cancel_card")],
+                ]),
                 parse_mode="HTML"
             )
     await callback.answer()

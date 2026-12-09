@@ -578,7 +578,7 @@ def create_note(payload: Dict[str, Any]) -> Dict[str, Any]:
     body = str(payload.get("markdown") if payload.get("markdown") is not None else payload.get("body") or "").strip()
     children = _markdown_blocks(body)
     page = notion.pages.create(
-        parent={"database_id": _schema()["database_id"]},
+        parent={"data_source_id": _schema()["source_id"]},
         properties=properties,
         children=children[:100],
     )

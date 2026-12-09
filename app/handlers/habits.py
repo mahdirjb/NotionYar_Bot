@@ -705,7 +705,9 @@ async def cb_set_habit_level(call: CallbackQuery, state: FSMContext) -> None:
     page_data = get_or_create_habit_day(g_iso, day_title=full_jalali)
 
     select_val = HABIT_LEVELS.get(lvl_str) if lvl_str != "0" else None
-    update_habit_entry(page_data["id"], h_info["prop"], select_val)
+    if not update_habit_entry(page_data["id"], h_info["prop"], select_val):
+        await call.answer("❌ ثبت عادت در Notion انجام نشد. دوباره تلاش کنید.", show_alert=True)
+        return
 
     updated_page = get_or_create_habit_day(g_iso, day_title=full_jalali)
     streaks_data = calculate_habit_streaks()
@@ -1324,7 +1326,9 @@ async def cb_do_bulk_fill(call: CallbackQuery, state: FSMContext) -> None:
     g_iso, full_jalali, rel_label = _calculate_date_from_offset(offset_days)
     page_data = get_or_create_habit_day(g_iso, day_title=full_jalali)
 
-    bulk_update_all_habits(page_data["id"], "2-🏃‍♂️ نیمه‌کامل")
+    if not bulk_update_all_habits(page_data["id"], "2-🏃‍♂️ نیمه‌کامل"):
+        await call.answer("❌ ثبت گروهی عادت‌ها در Notion انجام نشد.", show_alert=True)
+        return
 
     updated_page = get_or_create_habit_day(g_iso, day_title=full_jalali)
     streaks_data = calculate_habit_streaks()

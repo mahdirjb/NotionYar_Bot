@@ -327,7 +327,7 @@
     db.close();
     const count = await getOfflineQueueCount();
     updateSyncStatus({ online: false, count });
-    return new Response(JSON.stringify({ success: true, queued: true }), {
+    return new Response(JSON.stringify({ success: false, queued: true, reason: "ارتباط با سرور برقرار نشد" }), {
       status: 202,
       headers: { "Content-Type": "application/json", "X-Offline-Queued": "1" },
     });
@@ -368,7 +368,12 @@
           showToast("برای همگام‌سازی دوباره وارد حساب وب شوید", "warning");
           break;
         }
-        if (!response.ok) break;
+        if (!response.ok) {
+          const detail = await mutationErrorDetail(response);
+          setMutationStatus("error", new URL(item.url).pathname, `همگام‌سازی انجام نشد: ${detail}`);
+          showToast(`همگام‌سازی انجام نشد: ${detail}`, "error", 8000);
+          break;
+        }
         await deleteOfflineQueueItem(item.id);
         synced += 1;
       } catch (_) {
@@ -379,6 +384,7 @@
     updateSyncStatus({ online: true, count: remaining });
     if (synced) {
       localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
+      if (remaining === 0) recentLifeEntries.splice(0, recentLifeEntries.length, ...recentLifeEntries.filter((item) => !item.offline_pending));
       showToast(`${synced} مورد آفلاین با موفقیت همگام شد`, "success");
       initApp();
     }
@@ -641,6 +647,48 @@
     }
   }
 
+  let mutationStatusPath = "";
+  let mutationStatusKind = "";
+
+  function mutationLabel(path) {
+    if (path.startsWith("/api/life-tracker/")) return "روزمرگی";
+    if (path.startsWith("/api/habits/")) return "عادات";
+    if (path.startsWith("/api/spiritual/")) return "بخش معنوی";
+    if (path.startsWith("/api/notes")) return "یادداشت‌ها";
+    if (path.startsWith("/api/reminders")) return "یادآورها";
+    return "ثبت اطلاعات";
+  }
+
+  function setMutationStatus(kind, path, message) {
+    const banner = document.getElementById("mutationStatusBanner");
+    const text = document.getElementById("mutationStatusText");
+    if (!banner || !text) return;
+    mutationStatusPath = path;
+    mutationStatusKind = kind;
+    banner.hidden = false;
+    banner.classList.toggle("is-error", kind === "error");
+    text.textContent = `${kind === "error" ? "❌" : "⏳"} ${mutationLabel(path)}: ${message}`;
+  }
+
+  function clearMutationStatus(path = "") {
+    if (path && path !== mutationStatusPath) return;
+    const banner = document.getElementById("mutationStatusBanner");
+    if (banner) banner.hidden = true;
+    mutationStatusPath = "";
+    mutationStatusKind = "";
+  }
+
+  async function mutationErrorDetail(response) {
+    const body = await response.clone().json().catch(() => ({}));
+    if (typeof body.detail === "string" && body.detail.trim()) return body.detail.trim();
+    if (Array.isArray(body.detail) && body.detail.length) {
+      return body.detail.map((item) => `${item.loc?.slice(-1)?.[0] || "فیلد"}: ${item.msg || "نامعتبر"}`).join("؛ ");
+    }
+    return `درخواست با کد HTTP ${response.status} رد شد.`;
+  }
+
+  document.getElementById("btnDismissMutationStatus")?.addEventListener("click", () => clearMutationStatus());
+
   window.fetch = async (...args) => {
     const request = new Request(args[0], args[1]);
     if (!isOfflineEligibleRequest(request)) return fetchWithOfflineSupport(...args);
@@ -651,15 +699,28 @@
     try {
       const response = await fetchWithOfflineSupport(...args);
       clearTimeout(loadingTimer);
+      const path = new URL(request.url).pathname;
+      const queued = response.headers.get("X-Offline-Queued") === "1";
+      if (queued) {
+        const body = await response.clone().json().catch(() => ({}));
+        const reason = body.reason ? ` علت: ${body.reason}.` : "";
+        setMutationStatus("pending", path, `در صف همگام‌سازی است و هنوز در Notion ثبت نشده.${reason}`);
+      } else if (!response.ok) {
+        const detail = await mutationErrorDetail(response);
+        setMutationStatus("error", path, `${detail} (HTTP ${response.status})`);
+        showToast(`${mutationLabel(path)} ثبت نشد: ${detail}`, "error", 8000);
+      } else if (mutationStatusKind === "error" && path === mutationStatusPath) {
+        clearMutationStatus(path);
+      }
       window.setTimeout(() => {
         const toast = document.getElementById(document.getElementById("noteEditorDialog")?.open ? "noteToast" : "toast");
         if ((showToast.sequence || 0) !== toastSequence && !toast?.classList.contains("loading")) return;
-        const queued = response.headers.get("X-Offline-Queued") === "1";
         showToast(queued ? "در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده" : response.ok ? "عملیات انجام شد" : "عملیات انجام نشد", queued ? "warning" : response.ok ? "success" : "error");
       }, 0);
       return response;
     } catch (error) {
       clearTimeout(loadingTimer);
+      setMutationStatus("error", new URL(request.url).pathname, `ارتباط برقرار نشد: ${error.message || "خطای شبکه"}`);
       showToast(error.message || "ارتباط با سرور برقرار نشد", "error");
       throw error;
     }
@@ -721,11 +782,13 @@
       const data = event.data || {};
       if (data.type === "QUEUE_STATUS") {
         updateSyncStatus({ count: Number(data.count || 0) });
+        if (!data.count && mutationStatusKind === "pending") clearMutationStatus();
       } else if (data.type === "SYNC_STARTED") {
         updateSyncStatus({ online: true, count: Number(data.count || pendingQueueCount), syncing: true });
       } else if (data.type === "SYNC_COMPLETE") {
         localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
         updateSyncStatus({ online: true, count: pendingQueueCount });
+        if (pendingQueueCount === 0) recentLifeEntries.splice(0, recentLifeEntries.length, ...recentLifeEntries.filter((item) => !item.offline_pending));
         showToast(`${data.count} مورد آفلاین با موفقیت همگام شد`, "success");
         networkRefreshUntil = Date.now() + 15000;
         invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
@@ -733,7 +796,9 @@
         initApp();
       } else if (data.type === "SYNC_FAILED") {
         updateSyncStatus({ online: true, count: pendingQueueCount });
-        showToast("بعضی موارد هنوز همگام نشده‌اند؛ دوباره تلاش کن", "warning");
+        const detail = data.detail || `سرور درخواست را با HTTP ${data.status} رد کرد`;
+        setMutationStatus("error", data.path || "", `همگام‌سازی انجام نشد: ${detail}`);
+        showToast(`همگام‌سازی انجام نشد: ${detail}`, "error", 8000);
       } else if (data.type === "SYNC_AUTH_REQUIRED") {
         updateSyncStatus({ count: 1 });
         showToast("برای ادامه همگام‌سازی دوباره وارد حساب وب شوید", "warning");
@@ -1233,6 +1298,12 @@
     return new Intl.DateTimeFormat("fa-IR", { weekday: "long", timeZone: "UTC" }).format(date);
   }
 
+  function formatIsoToJalaliWithWeekday(isoStr) {
+    const weekday = formatIsoToPersianWeekday(isoStr);
+    const date = formatIsoToJalaliDisplay(isoStr);
+    return weekday ? `${weekday} ${date}` : date;
+  }
+
   function updateAnalyticsCustomRangeLabels(kind) {
     const isHabit = kind === "habit";
     const start = isHabit ? customHabitAnalyticsStartDate : customSpiritualReportStartDate;
@@ -1244,9 +1315,14 @@
   }
 
   function getDateFromOffset(offset) {
-    const d = new Date();
-    d.setDate(d.getDate() - offset);
-    return d.toISOString().split("T")[0];
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    const value = (type) => parts.find((part) => part.type === type)?.value;
+    const tehranToday = `${value("year")}-${value("month")}-${value("day")}`;
+    const d = new Date(`${tehranToday}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - offset);
+    return d.toISOString().slice(0, 10);
   }
 
   // Auto-expand Textareas (no ugly resize handle, matches content height)
@@ -1339,8 +1415,8 @@
     document.getElementById(toast.id === "toast" ? "noteToast" : "toast")?.classList.remove("show");
 
     if (type === "success" && offlineMutationQueued) {
-      message = "آفلاین ذخیره شد؛ بعد از اتصال همگام می‌شود";
-      type = "info";
+      message = "در صف همگام‌سازی است؛ هنوز در Notion ثبت نشده";
+      type = "warning";
       offlineMutationQueued = false;
     }
 
@@ -1532,10 +1608,10 @@
 
   function updateDateBadge(target, offset = null, customIso = null) {
     let text = "";
-    if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
-    else if (offset === 1) text = `دیروز (${formatIsoToJalaliDisplay(getDateFromOffset(1))})`;
-    else if (offset === 2) text = `پریروز (${formatIsoToJalaliDisplay(getDateFromOffset(2))})`;
-    else if (customIso) text = formatIsoToJalaliDisplay(customIso);
+    if (offset === 0) text = `امروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(0))})`;
+    else if (offset === 1) text = `دیروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(1))})`;
+    else if (offset === 2) text = `پریروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(2))})`;
+    else if (customIso) text = formatIsoToJalaliWithWeekday(customIso);
 
     if (target === "life") {
       const badge = document.getElementById("lifeSelectedDateBadge");
@@ -2312,7 +2388,7 @@
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "خطا در ثبت لاگ");
+      if (!res.ok) throw new Error(data.detail || `ثبت روزمرگی انجام نشد (HTTP ${res.status})`);
 
       const queued = data.queued === true || res.headers.get("X-Offline-Queued") === "1";
       const localEntry = {
@@ -2341,10 +2417,10 @@
         dataCache.lifeHistory = allLifeEntriesCache;
         renderFilteredLifeHistory();
       }
-      showToast(queued ? `لاگ «${selectedLifeType}» در صف همگام‌سازی ذخیره شد` : `لاگ «${selectedLifeType}» ذخیره شد`, "success");
+      showToast(queued ? `لاگ «${selectedLifeType}» در صف همگام‌سازی است؛ هنوز در Notion ثبت نشده` : `لاگ «${selectedLifeType}» در Notion ثبت شد`, queued ? "warning" : "success");
       invalidateDataCache("lifeRadar", "reports");
       document.getElementById("lifeNotes").value = "";
-      if (typeof loadLifeRadar === "function") loadLifeRadar();
+      if (document.getElementById("life-sub-radar")?.classList.contains("active")) loadLifeRadar();
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -2364,7 +2440,7 @@
 
     try {
       const res = await fetch("/api/life-tracker/insights", { headers: getHeaders() });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw await loadResponseError(res, "دریافت گزارش رادار انجام نشد");
       const data = await res.json();
       dataCache.lifeRadar = data;
       renderLifeRadar(data);
@@ -3324,9 +3400,8 @@
         const customPresets = getCustomPresets();
         const autoPreset = customPresets.find((p) => p.id === autoPresetId);
         if (autoPreset && autoPreset.habits && Object.keys(autoPreset.habits).length > 0) {
-          localStorage.setItem("notionyar_last_auto_applied_date", todayIso);
           try {
-            await fetch("/api/habits/batch-update", {
+            const response = await fetch("/api/habits/batch-update", {
               method: "POST",
               headers: getHeaders(),
               body: JSON.stringify({
@@ -3334,16 +3409,22 @@
                 updates: autoPreset.habits
               })
             });
-            showToast(`⭐ قالب خودکار «${autoPreset.title}» برای امروز اعمال شد`, "success");
-            const refreshedRes = await fetch(`/api/habits/day?date_iso=${dateIso}`, { headers: getHeaders() });
-            if (refreshedRes.ok) habitDayData = await refreshedRes.json();
+            if (!response.ok) throw await loadResponseError(response, "اعمال قالب عادات انجام نشد");
+            const queued = response.headers.get("X-Offline-Queued") === "1";
+            localStorage.setItem("notionyar_last_auto_applied_date", todayIso);
+            showToast(queued ? `قالب «${autoPreset.title}» در صف همگام‌سازی است` : `⭐ قالب خودکار «${autoPreset.title}» برای امروز اعمال شد`, queued ? "warning" : "success");
+            if (!queued) {
+              const refreshedRes = await fetch(`/api/habits/day?date_iso=${dateIso}`, { headers: getHeaders() });
+              if (refreshedRes.ok) habitDayData = await refreshedRes.json();
+            }
           } catch (e) {
             console.error("Auto apply preset error:", e);
+            showToast(e.message || "اعمال قالب عادات انجام نشد", "error", 8000);
           }
         }
       }
 
-      document.getElementById("habitDateTitle").textContent = toPersianDigits(habitDayData.jalali_title);
+      document.getElementById("habitDateTitle").textContent = formatIsoToJalaliWithWeekday(dateIso);
       document.getElementById("habitPercent").textContent = `${toPersianDigits(habitDayData.progress_percent)}٪`;
       document.getElementById("habitCountDisplay").textContent = `${toPersianDigits(habitDayData.completed_count)} از ${toPersianDigits(habitDayData.total_habits)}`;
 
@@ -3374,7 +3455,7 @@
   }
 
   function renderHabitDay(habitDayData) {
-      document.getElementById("habitDateTitle").textContent = toPersianDigits(habitDayData.jalali_title);
+      document.getElementById("habitDateTitle").textContent = formatIsoToJalaliWithWeekday(habitDayData.date_iso || currentHabitDateIso);
       document.getElementById("habitPercent").textContent = `${toPersianDigits(habitDayData.progress_percent)}٪`;
       document.getElementById("habitCountDisplay").textContent = `${toPersianDigits(habitDayData.completed_count)} از ${toPersianDigits(habitDayData.total_habits)}`;
       document.getElementById("habitCheerleader").textContent = habitDayData.cheerleader;
@@ -5024,8 +5105,8 @@
 
   function updateSpiritualDateBadge(offset = null, customIso = null) {
     let text = "";
-    if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
-    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliDisplay(customIso)})` : formatIsoToJalaliDisplay(customIso);
+    if (offset === 0) text = `امروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(0))})`;
+    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliWithWeekday(customIso)})` : formatIsoToJalaliWithWeekday(customIso);
 
     const badge = document.getElementById("spiritualSelectedDateBadge");
     if (badge) badge.textContent = `📅 تاریخ: ${text}`;
@@ -5033,9 +5114,9 @@
 
   function updateQuranDateBadge(offset = null, customIso = null) {
     let text = "";
-    if (offset === 0) text = `امروز (${formatIsoToJalaliDisplay(getDateFromOffset(0))})`;
-    else if (offset === 1) text = `دیروز (${formatIsoToJalaliDisplay(getDateFromOffset(1))})`;
-    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliDisplay(customIso)})` : formatIsoToJalaliDisplay(customIso);
+    if (offset === 0) text = `امروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(0))})`;
+    else if (offset === 1) text = `دیروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(1))})`;
+    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliWithWeekday(customIso)})` : formatIsoToJalaliWithWeekday(customIso);
 
     const badge = document.getElementById("quranSelectedDateBadge");
     if (badge) badge.textContent = `📅 تاریخ: ${text}`;

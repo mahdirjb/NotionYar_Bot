@@ -1,8 +1,11 @@
 # app/services/notion_service.py
 
 from datetime import datetime, timezone, timedelta
+import copy
+import time
+from contextvars import ContextVar
 from typing import List, Dict, Any, Optional, cast
-from threading import RLock
+from threading import Lock, RLock
 from notion_client import Client
 from app.config import (
     NOTION_TOKEN,
@@ -17,6 +20,13 @@ from app.config import (
 
 
 notion = Client(auth=NOTION_TOKEN)
+_notion_failure_scope: ContextVar[Optional[Dict[str, Exception]]] = ContextVar("notion_failure_scope", default=None)
+
+
+def record_notion_failure(error: Exception) -> None:
+    scope = _notion_failure_scope.get()
+    if scope is not None:
+        scope["error"] = error
 
 
 def _query_all_pages(
@@ -223,7 +233,7 @@ def add_time_tracker_entry(
         }
 
     return notion.pages.create(
-        parent={"database_id": NOTION_DBID_TIME_TRACKER},
+        parent={"data_source_id": get_time_tracker_data_source_id()},
         properties=properties
     )
 
@@ -378,6 +388,19 @@ def get_time_tracker_entry(page_id: str) -> Optional[Dict[str, Any]]:
 # ==========================================
 
 _cached_life_tracker_ds_id: Optional[str] = None
+_life_entries_cache: Optional[List[Dict[str, Any]]] = None
+_life_entries_cache_at = 0.0
+_life_entries_cache_lock = RLock()
+_life_entries_refresh_lock = Lock()
+_life_entries_generation = 0
+
+
+def invalidate_life_entries_cache() -> None:
+    global _life_entries_cache, _life_entries_cache_at, _life_entries_generation
+    with _life_entries_cache_lock:
+        _life_entries_cache = None
+        _life_entries_cache_at = 0.0
+        _life_entries_generation += 1
 
 def get_life_tracker_data_source_id() -> str:
     """Retrieves and caches the data_source_id of the Life Tracker database."""
@@ -441,10 +464,12 @@ def add_life_tracker_entry(
             "rich_text": [{"text": {"content": notes}}]
         }
 
-    return notion.pages.create(
-        parent={"database_id": NOTION_DBID_LIFE_TRACKER},
+    created = notion.pages.create(
+        parent={"data_source_id": get_life_tracker_data_source_id()},
         properties=properties
     )
+    invalidate_life_entries_cache()
+    return created
 
 
 def update_life_tracker_entry(
@@ -471,7 +496,10 @@ def update_life_tracker_entry(
     if notes is not None:
         properties["Notes"] = {"rich_text": [{"text": {"content": notes}}]}
 
-    return update_notion_page_properties(page_id, properties)
+    updated = update_notion_page_properties(page_id, properties)
+    if updated:
+        invalidate_life_entries_cache()
+    return updated
 
 
 def query_life_tracker_entries(
@@ -483,6 +511,32 @@ def query_life_tracker_entries(
     """
     Queries life tracker entries from Notion with date range, Type and Mode filters.
     """
+    if any((start_date_iso, end_date_iso, type_val, mode_val)):
+        return _query_life_tracker_entries_uncached(start_date_iso, end_date_iso, type_val, mode_val)
+
+    global _life_entries_cache, _life_entries_cache_at
+    with _life_entries_cache_lock:
+        if _life_entries_cache is not None and time.monotonic() - _life_entries_cache_at <= 45:
+            return copy.deepcopy(_life_entries_cache)
+    with _life_entries_refresh_lock:
+        with _life_entries_cache_lock:
+            if _life_entries_cache is not None and time.monotonic() - _life_entries_cache_at <= 45:
+                return copy.deepcopy(_life_entries_cache)
+            generation = _life_entries_generation
+        entries = _query_life_tracker_entries_uncached(None, None, None, None)
+        with _life_entries_cache_lock:
+            if generation == _life_entries_generation:
+                _life_entries_cache = entries
+                _life_entries_cache_at = time.monotonic()
+        return copy.deepcopy(entries)
+
+
+def _query_life_tracker_entries_uncached(
+    start_date_iso: Optional[str],
+    end_date_iso: Optional[str],
+    type_val: Optional[str],
+    mode_val: Optional[str],
+) -> List[Dict[str, Any]]:
     ds_id = get_life_tracker_data_source_id()
     and_filters: List[Dict[str, Any]] = []
 
@@ -634,8 +688,10 @@ def archive_notion_page(
                 raise PermissionError("Page does not belong to the expected database.")
 
         notion.pages.update(page_id=page_id, archived=True)
+        invalidate_life_entries_cache()
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error archiving Notion page {page_id}: {e}")
         return False
 
@@ -644,8 +700,10 @@ def update_notion_page_properties(page_id: str, properties: Dict[str, Any]) -> b
     """Updates specific properties of an existing page in Notion."""
     try:
         notion.pages.update(page_id=page_id, properties=properties)
+        invalidate_life_entries_cache()
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating Notion page {page_id}: {e}")
         return False
 
@@ -850,7 +908,7 @@ def get_or_create_habit_day(date_iso: str, day_title: str = "New Habit") -> Dict
             "Date_": {"date": {"start": date_iso}}
         }
         raw_created = notion.pages.create(
-            parent={"database_id": NOTION_DBID_HABITS},
+            parent={"data_source_id": ds_id},
             properties=create_props
         )
         page = cast(Dict[str, Any], raw_created)
@@ -913,6 +971,7 @@ def update_habit_entry(page_id: str, habit_prop_name: str, select_val: Optional[
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating habit {habit_prop_name}: {e}")
         return False
 
@@ -928,6 +987,7 @@ def bulk_update_all_habits(page_id: str, select_val: Optional[str]) -> bool:
         notion.pages.update(page_id=page_id, properties=update_props)
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error bulk updating habits: {e}")
         return False
 
@@ -948,6 +1008,7 @@ def batch_update_habit_dict(page_id: str, habit_dict: Dict[str, Optional[str]]) 
             notion.pages.update(page_id=page_id, properties=update_props)
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error batch updating habits: {e}")
         return False
 
@@ -962,6 +1023,7 @@ def update_habit_notes(page_id: str, notes: str) -> bool:
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating habit notes: {e}")
         return False
 
@@ -976,6 +1038,7 @@ def update_habit_gratitude(page_id: str, gratitude_text: str) -> bool:
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating habit gratitude log: {e}")
         return False
 
@@ -990,6 +1053,7 @@ def update_habit_quran_detail(page_id: str, detail_text: str) -> bool:
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating habit quran detail: {e}")
         return False
 
@@ -1009,6 +1073,7 @@ def reset_habit_day(page_id: str) -> bool:
         notion.pages.update(page_id=page_id, properties=reset_props)
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error resetting habit day: {e}")
         return False
 
@@ -1051,6 +1116,7 @@ def update_habit_book_detail(page_id: str, detail_text: str) -> bool:
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating habit book detail: {e}")
         return False
 
@@ -1241,7 +1307,7 @@ def _get_or_create_salah_day_locked(date_iso: str, day_title: str) -> Dict[str, 
             "Notes": {"rich_text": []}
         }
         raw_created = notion.pages.create(
-            parent={"database_id": NOTION_DBID_SALAH},
+            parent={"data_source_id": ds_id},
             properties=create_props
         )
         page = cast(Dict[str, Any], raw_created)
@@ -1319,6 +1385,7 @@ def _update_salah_prayer_status_locked(page_id: str, prayer_key: str, target_sta
         )
         return parse_salah_page(cast(Dict[str, Any], updated))["prayers"][prayer_key]["status"] == target_status
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating salah prayer status: {e}")
         return False
 
@@ -1366,6 +1433,7 @@ def _bulk_update_salah_prayer_statuses_locked(page_id: str, normalized: Dict[str
             return None
         return result
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error bulk updating salah prayer statuses: {e}")
         return None
 
@@ -1402,6 +1470,7 @@ def _set_salah_day_locked(page_id: str, locked: bool) -> Optional[Dict[str, Any]
         result = parse_salah_page(cast(Dict[str, Any], updated))
         return result if result["locked"] == locked else None
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error changing Salah day lock: {e}")
         return None
 
@@ -1484,6 +1553,7 @@ def update_salah_notes(page_id: str, notes_text: str) -> bool:
         )
         return True
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error updating salah notes: {e}")
         return False
 
@@ -1577,11 +1647,12 @@ def add_quran_reading_entry(
             "Page(s)": {"rich_text": [{"text": {"content": pages_text}}] if pages_text else []}
         }
         res = notion.pages.create(
-            parent={"database_id": NOTION_DBID_QURAN},
+            parent={"data_source_id": get_quran_data_source_id()},
             properties=create_props
         )
         return cast(Dict[str, Any], res)
     except Exception as e:
+        record_notion_failure(e)
         print(f"Error adding quran entry: {e}")
         return None
 

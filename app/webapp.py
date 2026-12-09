@@ -20,6 +20,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+from notion_client.errors import APIResponseError, RequestTimeoutError
 
 from app.config import (
     BOT_TOKEN,
@@ -49,6 +50,7 @@ from app.services.auth_service import (
     PERM_ADMIN
 )
 from app.services.notion_service import (
+    _notion_failure_scope,
     LIFE_TRACKER_TYPES,
     TYPE_MODE_MAPPING,
     TYPE_EMOJIS,
@@ -125,6 +127,43 @@ app.add_middleware(
 )
 if ALLOWED_HOSTS:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+
+
+def _mutation_error_info(error: Exception) -> tuple[int, str]:
+    if isinstance(error, APIResponseError):
+        detail = f"Notion درخواست را رد کرد: {str(error)[:280]} (کد {error.code})"
+        status_code = 503 if error.status == 429 or error.status >= 500 else 424 if error.status in {401, 403, 404} else 422
+    elif isinstance(error, RequestTimeoutError):
+        detail = "پاسخ Notion به‌موقع نرسید؛ درخواست هنوز تأیید نشده است."
+        status_code = 503
+    else:
+        detail = f"خطای {type(error).__name__}: {str(error)[:220] or 'علت در گزارش سرور ثبت شد.'}"
+        status_code = 500
+    return status_code, detail
+
+
+def _mutation_error_response(error: Exception) -> JSONResponse:
+    status_code, detail = _mutation_error_info(error)
+    return JSONResponse({"detail": detail}, status_code=status_code)
+
+
+@app.middleware("http")
+async def explain_mutation_failures(request: Request, call_next):
+    failure_scope: Dict[str, Exception] = {}
+    token = _notion_failure_scope.set(failure_scope)
+    try:
+        response = await call_next(request)
+        if failure_scope.get("error") and response.status_code >= 400 and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            logger.error("Notion mutation failed: %s %s: %s", request.method, request.url.path, failure_scope["error"])
+            return _mutation_error_response(failure_scope["error"])
+        return response
+    except Exception as error:
+        if not request.url.path.startswith("/api/") or request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            raise
+        logger.exception("Mutation failed: %s %s", request.method, request.url.path)
+        return _mutation_error_response(error)
+    finally:
+        _notion_failure_scope.reset(token)
 
 
 # ==========================================
@@ -751,7 +790,8 @@ async def notes_schema_options(
         raise HTTPException(status_code=400, detail=str(error)) from error
     except Exception as error:
         logger.exception("Could not update notes schema options")
-        raise HTTPException(status_code=502, detail="ویرایش گزینه‌های دیتابیس ممکن نشد.") from error
+        status_code, detail = _mutation_error_info(error)
+        raise HTTPException(status_code=status_code, detail=detail) from error
 
 
 @app.get("/api/notes")
@@ -807,7 +847,8 @@ async def note_create(payload: NoteCreateRequest, user: Dict[str, Any] = Depends
         raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
         logger.exception("Could not create note")
-        raise HTTPException(status_code=502, detail="ساخت یادداشت ممکن نشد.") from error
+        status_code, detail = _mutation_error_info(error)
+        raise HTTPException(status_code=status_code, detail=detail) from error
 
 
 @app.patch("/api/notes/{page_id}")
@@ -825,7 +866,8 @@ async def note_update(
         raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
         logger.exception("Could not update note %s", page_id)
-        raise HTTPException(status_code=502, detail="ذخیره تغییرات یادداشت ممکن نشد.") from error
+        status_code, detail = _mutation_error_info(error)
+        raise HTTPException(status_code=status_code, detail=detail) from error
 
 
 @app.delete("/api/notes/{page_id}")
@@ -835,7 +877,8 @@ async def note_archive(page_id: str, user: Dict[str, Any] = Depends(get_current_
         return {"success": True}
     except Exception as error:
         logger.exception("Could not archive note %s", page_id)
-        raise HTTPException(status_code=502, detail="انتقال یادداشت به بایگانی ممکن نشد.") from error
+        status_code, detail = _mutation_error_info(error)
+        raise HTTPException(status_code=status_code, detail=detail) from error
 
 
 @app.patch("/api/notes/tags/{tag_id}")
@@ -851,7 +894,8 @@ async def note_tag_update(
         raise HTTPException(status_code=422, detail=str(error)) from error
     except Exception as error:
         logger.exception("Could not update note tag %s", tag_id)
-        raise HTTPException(status_code=502, detail="ویرایش موضوع ممکن نشد.") from error
+        status_code, detail = _mutation_error_info(error)
+        raise HTTPException(status_code=status_code, detail=detail) from error
 
 
 # ==========================================
@@ -921,8 +965,8 @@ async def create_life_tracker_entry(
         notes=payload.notes or ""
     )
 
-    if not res:
-        raise HTTPException(status_code=500, detail="خطا در ذخیره رکورد در روزمرگی نوشن.")
+    if not isinstance(res, dict) or not res.get("id"):
+        raise HTTPException(status_code=502, detail="Notion ذخیرهٔ روزمرگی را تأیید نکرد و شناسهٔ رکورد برنگشت.")
 
     return {"success": True, "page_id": res.get("id")}
 
@@ -1789,9 +1833,16 @@ async def api_get_reports_dashboard(
     async def load_spiritual() -> Dict[str, Any]:
         return await asyncio.to_thread(get_spiritual_report, start_iso, end_iso)
 
-    life_result, spiritual_result = await asyncio.gather(
+    async def load_habits() -> List[Dict[str, Any]]:
+        if not NOTION_DBID_HABITS:
+            return []
+        habit_limit = min(400, (today_d - datetime.strptime(start_iso, "%Y-%m-%d").date()).days + 1)
+        return await asyncio.to_thread(query_habit_history, max(100, habit_limit))
+
+    life_result, spiritual_result, habit_result = await asyncio.gather(
         load_life(),
         load_spiritual(),
+        load_habits(),
         return_exceptions=True,
     )
     if isinstance(life_result, Exception):
@@ -1804,11 +1855,10 @@ async def api_get_reports_dashboard(
         spiritual_report = spiritual_result
 
     if NOTION_DBID_HABITS:
-        try:
-            habit_limit = min(400, (today_d - datetime.strptime(start_iso, "%Y-%m-%d").date()).days + 1)
-            habit_history = await asyncio.to_thread(query_habit_history, max(100, habit_limit))
-        except Exception:
+        if isinstance(habit_result, Exception):
             warnings.append("داده‌های عادت‌ها دریافت نشد.")
+        else:
+            habit_history = habit_result
     else:
         warnings.append("شناسه دیتابیس عادت‌ها در تنظیمات سرور وارد نشده است.")
 
