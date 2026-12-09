@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#087f8c">
+  <meta name="app-version" content="6.36.14">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -19,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.36.9">
+  <link rel="stylesheet" href="/static/app.css?v=6.36.14">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
 </head>
 
@@ -1104,6 +1105,19 @@
           <div class="admin-stats-grid" id="adminStatsGrid">
             <div class="loading-state">در حال بررسی وضعیت برنامه...</div>
           </div>
+          <section class="app-update-manager" aria-labelledby="appUpdateTitle">
+            <div class="setting-group-heading">
+              <div>
+                <strong id="appUpdateTitle">نسخه برنامه</strong>
+                <span id="appUpdateStatus" role="status" aria-live="polite">در حال بررسی نسخه...</span>
+              </div>
+            </div>
+            <label class="settings-toggle"><input type="checkbox" id="autoAppUpdates" checked><span>به‌روزرسانی خودکار هنگام انتشار نسخه جدید</span></label>
+            <div class="app-update-actions">
+              <button type="button" class="btn-step" id="btnCheckAppUpdate"><i data-lucide="refresh-cw"></i><span>بررسی نسخه</span></button>
+              <button type="button" class="btn-primary" id="btnApplyAppUpdate" hidden><i data-lucide="download"></i><span>اعمال نسخه جدید</span></button>
+            </div>
+          </section>
           <section class="offline-cache-manager" aria-labelledby="offlineCacheTitle">
             <div class="offline-cache-heading">
               <div>
@@ -1786,7 +1800,7 @@
           </button>
         </div>
       </div>
-    </dialog>
+    </div>
 
     <div id="prayerTemplateModal" class="modal-backdrop" style="display: none;">
       <div class="modal-card prayer-template-card">
@@ -1863,6 +1877,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.36.12"></script>
+  <script src="/static/app.js?v=6.36.14"></script>
 </body>
 </html>

@@ -7071,6 +7071,21 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 .spiritual-bulk-summary span { color: var(--hint-color); font-size: 10px; }
 #btnConfirmSpiritualBulkRange { width: 100%; border-radius: var(--control-radius); }
 
+#prayerTemplateModal { z-index: 1100; }
+#prayerTemplateModal .modal-card { max-height: min(80dvh, 680px); }
+.app-update-manager {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--surface-radius);
+  background: var(--subtle-surface);
+}
+.app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-update-actions button { min-height: 42px; }
+.app-update-actions [hidden] { display: none !important; }
+
 .admin-section-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .admin-section-tabs [hidden],
 .admin-section-card[hidden] { display: none !important; }

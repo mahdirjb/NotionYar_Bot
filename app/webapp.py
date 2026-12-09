@@ -1,6 +1,7 @@
 # app/webapp.py
 
 import os
+import re
 import asyncio
 import logging
 import base64
@@ -1930,6 +1931,16 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 @app.get("/health", include_in_schema=False)
 async def health_check():
     return {"status": "ok", "service": "notionyar"}
+
+
+@app.get("/api/app-version", include_in_schema=False)
+async def get_app_version():
+    with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as index_file:
+        index_html = index_file.read()
+    match = re.search(r'<meta name="app-version" content="([^"]+)"', index_html)
+    if not match:
+        raise HTTPException(status_code=503, detail="نسخه برنامه مشخص نیست.")
+    return JSONResponse({"version": match.group(1)}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/manifest.webmanifest", include_in_schema=False)

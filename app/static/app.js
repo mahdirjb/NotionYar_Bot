@@ -745,6 +745,96 @@
     });
   }
 
+  const CURRENT_APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || "";
+  const AUTO_APP_UPDATE_KEY = "notionyar_auto_app_updates";
+  let latestAppVersion = "";
+  let checkingAppVersion = false;
+  let applyingAppVersion = false;
+
+  function autoAppUpdatesEnabled() {
+    return localStorage.getItem(AUTO_APP_UPDATE_KEY) !== "false";
+  }
+
+  function setAppUpdateStatus(message, available = false) {
+    const status = document.getElementById("appUpdateStatus");
+    const applyButton = document.getElementById("btnApplyAppUpdate");
+    if (status) status.textContent = message;
+    if (applyButton) applyButton.hidden = !available;
+  }
+
+  async function applyAppUpdate() {
+    if (applyingAppVersion || !latestAppVersion) return;
+    applyingAppVersion = true;
+    const button = document.getElementById("btnApplyAppUpdate");
+    if (button) button.disabled = true;
+    setAppUpdateStatus("در حال دریافت و اعمال نسخه جدید...");
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration?.();
+      if (registration) {
+        try {
+          await registration.update();
+          registration.waiting?.postMessage({ type: "SKIP_WAITING" });
+        } catch (error) {
+          console.warn("Service worker update failed; trying a fresh page load", error);
+        }
+      }
+      const response = await nativeFetch(`/?app-update=${encodeURIComponent(latestAppVersion)}&t=${Date.now()}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("دریافت نسخه جدید ممکن نشد.");
+      const html = await response.text();
+      if (!html.includes(`name="app-version" content="${latestAppVersion}"`)) {
+        throw new Error("نسخه جدید هنوز از سرور دریافت نشده است. چند لحظه بعد دوباره تلاش کنید.");
+      }
+      sessionStorage.setItem("notionyar_update_attempted", latestAppVersion);
+      window.location.replace(`/?app-update=${encodeURIComponent(latestAppVersion)}`);
+    } catch (error) {
+      setAppUpdateStatus(error.message || "اعمال نسخه جدید ممکن نشد.", true);
+      showToast(error.message || "اعمال نسخه جدید ممکن نشد", "error");
+      applyingAppVersion = false;
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function checkForAppUpdate({ automatic = false } = {}) {
+    if (checkingAppVersion || applyingAppVersion) return;
+    checkingAppVersion = true;
+    setAppUpdateStatus(`نسخه فعلی ${CURRENT_APP_VERSION || "نامشخص"}؛ در حال بررسی...`);
+    try {
+      const response = await nativeFetch(`/api/app-version?t=${Date.now()}`, { cache: "no-store" });
+      if (!response.ok || response.headers.get("X-Offline-Cache") === "1") throw new Error("اتصال به سرور برای بررسی نسخه برقرار نیست.");
+      const data = await response.json();
+      if (typeof data.version !== "string" || !data.version) throw new Error("نسخه سرور مشخص نیست.");
+      latestAppVersion = data.version;
+      const available = latestAppVersion !== CURRENT_APP_VERSION;
+      setAppUpdateStatus(available
+        ? `نسخه فعلی ${CURRENT_APP_VERSION || "نامشخص"}؛ نسخه جدید ${latestAppVersion} آماده است.`
+        : `نسخه ${CURRENT_APP_VERSION} نصب است و به‌روز است.`, available);
+      if (!available) sessionStorage.removeItem("notionyar_update_attempted");
+      if (available && automatic && autoAppUpdatesEnabled()
+          && sessionStorage.getItem("notionyar_update_attempted") !== latestAppVersion) {
+        await applyAppUpdate();
+      }
+    } catch (error) {
+      setAppUpdateStatus(error.message || "بررسی نسخه ممکن نشد.", Boolean(latestAppVersion && latestAppVersion !== CURRENT_APP_VERSION));
+      if (!automatic) showToast(error.message || "بررسی نسخه ممکن نشد", "error");
+    } finally {
+      checkingAppVersion = false;
+    }
+  }
+
+  const autoAppUpdatesInput = document.getElementById("autoAppUpdates");
+  if (autoAppUpdatesInput) {
+    autoAppUpdatesInput.checked = autoAppUpdatesEnabled();
+    autoAppUpdatesInput.addEventListener("change", () => {
+      localStorage.setItem(AUTO_APP_UPDATE_KEY, String(autoAppUpdatesInput.checked));
+      if (autoAppUpdatesInput.checked) {
+        if (latestAppVersion && latestAppVersion !== CURRENT_APP_VERSION) applyAppUpdate();
+        else checkForAppUpdate({ automatic: true });
+      }
+    });
+  }
+  document.getElementById("btnCheckAppUpdate")?.addEventListener("click", () => checkForAppUpdate());
+  document.getElementById("btnApplyAppUpdate")?.addEventListener("click", applyAppUpdate);
+
   function offlinePrimeUrls() {
     const today = getDateFromOffset(0);
     const recentDayUrls = [`/api/habits/day?date_iso=${today}`, `/api/spiritual/day?date_iso=${today}`];
@@ -4695,7 +4785,7 @@
         <span class="admin-stat-lbl">📊 متن داده‌ها و گزارش‌ها</span>
       </div>
       <div class="admin-stat-card">
-        <span class="admin-stat-val admin-stat-text">نسخه ۶.۲۷</span>
+        <span class="admin-stat-val admin-stat-text">نسخه ${toPersianDigits(CURRENT_APP_VERSION)}</span>
         <span class="admin-stat-lbl">📱 نسخه رابط کاربری</span>
       </div>`;
 
@@ -4738,7 +4828,7 @@
 
   document.getElementById("btnRefreshAdminOverview")?.addEventListener("click", async () => {
     networkRefreshUntil = Date.now() + 10000;
-    await loadAdminStats();
+    await Promise.all([loadAdminStats(), checkForAppUpdate()]);
     showToast("وضعیت برنامه به‌روز شد", "success");
   });
 
@@ -5242,13 +5332,14 @@
   }
 
   document.getElementById("btnOpenPrayerTemplate")?.addEventListener("click", () => {
-    renderPrayerTemplateModal();
     const modal = document.getElementById("prayerTemplateModal");
     if (modal) {
+      if (modal.parentElement !== document.body) document.body.appendChild(modal);
+      renderPrayerTemplateModal();
       modal.style.display = "flex";
       modal.classList.add("is-open");
       modal.setAttribute("aria-hidden", "false");
-      requestAnimationFrame(() => modal.querySelector("select, input, button")?.focus());
+      requestAnimationFrame(() => modal.querySelector("#btnPrayerTemplateClose")?.focus());
     }
   });
   document.getElementById("btnPrayerTemplateClose")?.addEventListener("click", () => {
@@ -8499,5 +8590,6 @@
   // ==========================================
   initAdvancedReportExplorer();
   setupOfflineSupport();
+  checkForAppUpdate({ automatic: true });
   initApp();
 })();
