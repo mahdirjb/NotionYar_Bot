@@ -1494,11 +1494,7 @@
     ]);
     const activePanel = document.querySelector(".tab-panel.active");
     const activeSubtab = activePanel?.querySelector(".subtab-content.active")?.id;
-    if (activeSubtab === "life-sub-radar") loadLifeRadar();
-    if (activeSubtab === "life-sub-history") loadLifeHistory();
-    if (activeSubtab === "habit-sub-analytics") loadHabitsAnalytics();
-    if (activeSubtab === "spiritual-sub-quran") loadQuranHistory();
-    if (activeSubtab === "spiritual-sub-report") loadSpiritualReport(spiritualReportPeriod);
+    if (activeSubtab !== "spiritual-sub-salah") loadWorkspaceSubtab(activeSubtab);
     applyRequestedInitialTab();
   }
 
@@ -1573,11 +1569,7 @@
 
       const activePanel = document.querySelector(".tab-panel.active");
       const activeSubtab = activePanel?.querySelector(".subtab-content.active")?.id;
-      if (activeSubtab === "life-sub-radar") loadLifeRadar();
-      if (activeSubtab === "life-sub-history") loadLifeHistory();
-      if (activeSubtab === "habit-sub-analytics") loadHabitsAnalytics();
-      if (activeSubtab === "spiritual-sub-quran") loadQuranHistory();
-      if (activeSubtab === "spiritual-sub-report") loadSpiritualReport(spiritualReportPeriod);
+      if (activeSubtab !== "spiritual-sub-salah") loadWorkspaceSubtab(activeSubtab);
       applyRequestedInitialTab();
 
     } catch (err) {
@@ -1633,7 +1625,7 @@
     const mark = document.getElementById("workspaceMark");
     if (kicker) kicker.textContent = copy[0];
     if (title) title.textContent = copy[1];
-    if (mobileTitle) mobileTitle.textContent = copy[0];
+    if (mobileTitle) mobileTitle.textContent = targetTabId === "tab-habits" ? "عادت‌ها" : copy[0];
     if (description) description.textContent = copy[2];
     if (mark) mark.textContent = copy[3];
     document.body.classList.toggle("reports-view", targetTabId === "tab-reports");
@@ -1651,7 +1643,7 @@
   function loadWorkspaceSubtab(subtabId) {
     switch (subtabId) {
       case "life-sub-radar": return loadLifeRadar();
-      case "life-sub-history": return loadLifeHistory();
+      case "life-sub-history": return loadLifeHistory().catch(() => {});
       case "habit-sub-analytics": return loadHabitsAnalytics();
       case "spiritual-sub-salah": return loadSpiritualDay(currentSpiritualDateIso);
       case "spiritual-sub-quran": return loadQuranHistory();
@@ -2017,9 +2009,7 @@
   function initPersianDatePickerModal() {
     const modal = document.getElementById("persianDateModal");
     const days = document.getElementById("shamsiCalendarDays");
-    const title = document.getElementById("shamsiMonthTitle");
     const preview = document.getElementById("shamsiDatePreview");
-    const monthToggle = document.getElementById("shamsiMonthToggle");
     const monthControls = document.getElementById("shamsiMonthControls");
     const monthSelect = document.getElementById("shamsiMonthSelect");
     const yearSelect = document.getElementById("shamsiYearSelect");
@@ -2030,25 +2020,26 @@
     let todayIso;
     let year;
     let month;
+    let preferredDay;
 
     PERSIAN_MONTH_NAMES.forEach((name, index) => monthSelect.add(new Option(name, index + 1)));
 
-    function showMonthControls(show) {
-      monthControls.hidden = !show;
-      monthToggle.setAttribute("aria-expanded", String(show));
-    }
-
-    function renderMonth(focusIso = selectedIso) {
+    function renderMonth() {
       const [firstYear, firstMonth, firstDate] = jalaliToGregorian(year, month, 1);
       const firstDay = new Date(Date.UTC(firstYear, firstMonth - 1, firstDate));
       const nextMonth = month === 12 ? [year + 1, 1] : [year, month + 1];
       const [nextYear, nextGregorianMonth, nextDay] = jalaliToGregorian(...nextMonth, 1);
       const nextFirstDay = new Date(Date.UTC(nextYear, nextGregorianMonth - 1, nextDay));
+      const monthLength = (nextFirstDay - firstDay) / 86_400_000;
+      const selectedDay = new Date(firstDay);
+      selectedDay.setUTCDate(selectedDay.getUTCDate() + Math.min(preferredDay, monthLength) - 1);
+      selectedIso = selectedDay.toISOString().slice(0, 10);
+      preview.textContent = formatIsoToJalaliWithWeekday(selectedIso);
+
       const leadingDays = (firstDay.getUTCDay() + 1) % 7;
       const cursor = new Date(firstDay);
       cursor.setUTCDate(cursor.getUTCDate() - leadingDays);
 
-      title.textContent = `${PERSIAN_MONTH_NAMES[month - 1]} ${toPersianDigits(year)}`;
       monthSelect.value = month;
       if (!Array.from(yearSelect.options).some((option) => Number(option.value) === year)) {
         yearSelect.replaceChildren();
@@ -2059,9 +2050,8 @@
       yearSelect.value = year;
       days.replaceChildren();
 
-      let firstButton;
-      let focusButton;
-      while (cursor < nextFirstDay) {
+      let selectedButton;
+      for (let week = 0; week < 6; week++) {
         const row = days.insertRow();
         for (let column = 0; column < 7; column++) {
           const iso = cursor.toISOString().slice(0, 10);
@@ -2072,31 +2062,23 @@
           button.className = "persian-calendar-day";
           button.dataset.date = iso;
           button.classList.toggle("is-adjacent", !inMonth);
-          button.tabIndex = -1;
-          button.setAttribute("aria-pressed", String(iso === selectedIso));
+          const selected = iso === selectedIso;
+          button.tabIndex = selected ? 0 : -1;
+          button.setAttribute("aria-pressed", String(selected));
+          if (selected) selectedButton = button;
           if (iso === todayIso) button.setAttribute("aria-current", "date");
           button.setAttribute("aria-label", `${weekdays[column]} ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`);
           button.appendChild(document.createElement("span")).textContent = toPersianDigits(jd);
           row.insertCell().appendChild(button);
-          if (inMonth && !firstButton) firstButton = button;
-          if (inMonth && iso === focusIso) focusButton = button;
           cursor.setUTCDate(cursor.getUTCDate() + 1);
         }
       }
-      const tabStop = focusButton || firstButton;
-      tabStop.tabIndex = 0;
-      return tabStop;
-    }
-
-    function showDate(isoDate) {
-      [year, month] = gregorianToJalali(...isoDate.split("-").map(Number));
-      return renderMonth(isoDate);
+      return selectedButton;
     }
 
     function selectDate(isoDate) {
-      selectedIso = isoDate;
-      preview.textContent = formatIsoToJalaliWithWeekday(isoDate);
-      return showDate(isoDate);
+      [year, month, preferredDay] = gregorianToJalali(...isoDate.split("-").map(Number));
+      return renderMonth();
     }
 
     function moveMonth(offset) {
@@ -2114,10 +2096,6 @@
 
     document.getElementById("shamsiPreviousMonth").addEventListener("click", () => moveMonth(-1));
     document.getElementById("shamsiNextMonth").addEventListener("click", () => moveMonth(1));
-    monthToggle.addEventListener("click", () => {
-      showMonthControls(monthControls.hidden);
-      if (!monthControls.hidden) monthSelect.focus();
-    });
     monthControls.addEventListener("change", () => {
       month = Number(monthSelect.value);
       year = Number(yearSelect.value);
@@ -2132,7 +2110,7 @@
       const date = event.target.dataset.date;
       if (!offset || !date) return;
       event.preventDefault();
-      showDate(isoDatePlusDays(date, offset)).focus();
+      selectDate(isoDatePlusDays(date, offset)).focus();
     });
     document.getElementById("shamsiToday").addEventListener("click", () => selectDate(todayIso).focus());
     document.getElementById("btnDateModalClose").addEventListener("click", closeDateModal);
@@ -2150,7 +2128,6 @@
       target = pickerTarget;
       todayIso = getDateFromOffset(0);
       const initialIso = getDatePickerValue(target);
-      showMonthControls(false);
       const initialDate = new Date(initialIso + "T00:00:00Z");
       const valid = Number.isFinite(initialDate.getTime()) && initialDate.toISOString().slice(0, 10) === initialIso;
       const dayButton = selectDate(valid ? initialIso : todayIso);
@@ -2174,9 +2151,6 @@
   document.getElementById("btnSpReportFrom")?.addEventListener("click", () => openPersianDatePicker("spiritual_report_from"));
   document.getElementById("btnSpReportTo")?.addEventListener("click", () => openPersianDatePicker("spiritual_report_to"));
   document.getElementById("btnOpenNoteDatePicker")?.addEventListener("click", () => openPersianDatePicker("note"));
-
-
-  initPersianDatePickerModal();
 
   // ==========================================
   // 5. LIFE TRACKER (MULTI-MODE & PERIOD FILTER)
@@ -3467,7 +3441,7 @@
         const stealthLevelText = isDone ? "[OK]" : "[--]";
 
         card.innerHTML = `
-          <button type="button" class="habit-check-circle" aria-label="انجام ${escapeReportText(h.name)}" aria-pressed="${Boolean(isDone)}">${isDone ? "✓" : ""}</button>
+          <button type="button" class="habit-check-circle" aria-label="انجام ${escapeReportText(h.name)}" aria-pressed="${Boolean(isDone)}"><span aria-hidden="true">${isDone ? "✓" : ""}</span></button>
           <div class="habit-info">
             <div class="habit-name-row">
               <span class="habit-emoji">${h.emoji}</span>

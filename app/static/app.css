@@ -1681,45 +1681,54 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   border-radius: 50%;
 }
 
-.persian-calendar .persian-calendar-title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  align-items: center;
-  justify-content: center;
-  justify-self: center;
-  min-height: 44px;
-  border-radius: 10px;
-  font-size: 1.25em;
-  font-weight: 800;
-}
-
 .persian-calendar-arrow svg { width: 19px; height: 19px; }
-.persian-calendar-title svg { width: 14px; height: 14px; }
 
-.persian-calendar-month-controls:not([hidden]) {
+.persian-calendar-month-controls {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 4px;
+  justify-self: center;
+  width: min(100%, 218px);
 }
 
 .persian-calendar-month-controls label {
-  display: grid;
-  gap: 4px;
-  color: var(--calendar-muted);
+  position: relative;
+  min-width: 0;
+}
+
+.persian-calendar-month-controls svg {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 4px;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .persian-calendar-month-controls select {
   width: 100%;
   min-height: 44px;
-  padding: 4px 8px;
-  border: 1px solid var(--calendar-outline);
+  padding: 4px 5px;
+  padding-inline-end: 20px;
+  border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--calendar-surface);
+  background: transparent;
   color: var(--calendar-text);
   font: inherit;
-  font-size: max(16px, 1em);
+  font-size: max(16px, 1.12em);
+  font-weight: 800;
+  text-align: center;
+}
+
+.persian-calendar-month-controls select:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.persian-calendar-month-controls option {
+  background: var(--calendar-surface);
+  color: var(--calendar-text);
 }
 
 .persian-calendar-table {
@@ -1785,7 +1794,16 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   gap: 8px;
 }
 
-.persian-calendar-selection output { font-weight: 700; }
+.persian-calendar-selection { min-block-size: 3.1em; }
+
+.persian-calendar-selection output {
+  display: block;
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  line-height: 1.55;
+}
 
 .persian-calendar :is(.persian-calendar-confirm, .persian-calendar-dismiss, .persian-calendar-link) {
   min-height: 44px;
@@ -1804,7 +1822,8 @@ dialog.modal-backdrop::backdrop { background: transparent; }
 .persian-calendar .persian-calendar-link { color: var(--calendar-focus); }
 
 @media (hover: hover) {
-  .persian-calendar :is(.persian-calendar-arrow, .persian-calendar-title, .persian-calendar-dismiss, .persian-calendar-link):hover,
+  .persian-calendar :is(.persian-calendar-arrow, .persian-calendar-dismiss, .persian-calendar-link):hover,
+  .persian-calendar-month-controls select:hover,
   .persian-calendar-day[aria-pressed="false"]:hover span { background: var(--calendar-hover); }
   .persian-calendar .persian-calendar-confirm:hover { background: #6329d3; }
 }
@@ -9703,11 +9722,31 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
     padding-inline: 6px;
     white-space: normal;
   }
-  .habit-check-circle {
+  .habit-card .habit-check-circle {
     position: relative;
-    overflow: visible;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--control-radius);
   }
-  .habit-check-circle::after { content: ""; position: absolute; inset: -10px; }
+  .habit-card .habit-check-circle,
+  .habit-card:is(.done, .partial) .habit-check-circle { background: transparent; box-shadow: none; }
+  .habit-check-circle::before {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px solid var(--input-border);
+    border-radius: 50%;
+  }
+  .habit-card.done .habit-check-circle::before { border-color: var(--success-color); background: var(--success-color); }
+  .habit-card.partial .habit-check-circle::before { border-color: var(--warning-color); background: var(--warning-color); }
+  .habit-check-circle > span { position: relative; }
+  .habit-card .btn-habit-level,
+  .habit-card .habit-detail-toggle { min-height: 44px; }
+
+  .life-group-card .life-tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .life-group-card .life-tile .tile-name { white-space: normal; overflow-wrap: anywhere; }
 
   .spiritual-date-selector-row > button {
     width: 100%;
@@ -9729,6 +9768,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
     min-height: 44px !important;
     white-space: normal;
   }
+  #tab-notes .notes-view-nav .seg-btn .lucide { flex: none; }
   .notes-layout-control button,
   .notes-search-row.search-open .notes-layout-control button { width: 44px; min-width: 44px; height: 44px; }
   .notes-search-row.search-open { flex-wrap: wrap; }
@@ -9748,7 +9788,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   }
   .reports-section-nav > .seg-btn { min-height: 44px; }
 
-  .bottom-nav { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .bottom-nav { padding-inline: env(safe-area-inset-right) env(safe-area-inset-left); }
   .bottom-nav .nav-item { min-height: 44px; padding-block-end: 0; }
   .bottom-nav .nav-label { font-size: calc(9px * var(--ui-font-scale)); }
   .bottom-nav .nav-item.active .nav-label { color: var(--text-color); }
