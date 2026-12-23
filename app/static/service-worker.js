@@ -1,4 +1,5 @@
-const SHELL_CACHE = "notionyar-shell-v6.36.16";
+const APP_VERSION = "6.36.17";
+const SHELL_CACHE = `notionyar-shell-v${APP_VERSION}`;
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
 const DB_VERSION = 1;
@@ -7,11 +8,11 @@ const QUEUE_STORE = "mutation-queue";
 const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
-  "/static/app.css?v=6.36.16",
+  `/static/app.css?v=${APP_VERSION}`,
   "/static/markdown-editor.css?v=1.3.4",
   "/static/vendor/lucide.min.js?v=1.72.0",
   "/static/markdown-editor.js?v=1.3.3",
-  "/static/app.js?v=6.36.16",
+  `/static/app.js?v=${APP_VERSION}`,
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",
@@ -277,11 +278,11 @@ async function handleApiGet(request, event) {
   });
 }
 
-async function handleNavigation(request, event) {
+async function handleNavigation(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put("/", response.clone());
+    const response = await fetch(request, { cache: "no-store" });
+    if (response.ok) await cache.put("/", response.clone()).catch(() => {});
     return response;
   } catch (_) {
     const cached = await cache.match(request, { ignoreSearch: true }) || await cache.match("/");
@@ -302,6 +303,8 @@ self.addEventListener("fetch", (event) => {
   const isAuth = url.pathname.startsWith("/api/auth/");
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
 
+  if (url.pathname === "/api/app-version" ||
+      (url.pathname === "/" && url.searchParams.has("app-update") && request.mode !== "navigate")) return;
   if (url.pathname === "/api/spiritual/apply-template" && isMutation) return;
   if (isApi && isMutation && !isAuth) {
     event.respondWith(handleMutation(request));
@@ -312,7 +315,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.mode === "navigate") {
-    event.respondWith(handleNavigation(request, event));
+    event.respondWith(handleNavigation(request));
     return;
   }
   if (request.method === "GET") {

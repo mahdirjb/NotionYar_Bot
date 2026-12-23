@@ -7089,7 +7089,6 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 }
 .app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .app-update-actions button { min-height: 42px; }
-.app-update-actions [hidden] { display: none !important; }
 .mutation-status-banner {
   position: sticky;
   top: var(--header-height);

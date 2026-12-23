@@ -770,7 +770,7 @@
     if (!("serviceWorker" in navigator)) return;
 
     try {
-      await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+      await navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" });
       await navigator.serviceWorker.ready;
       postToServiceWorker({ type: "GET_QUEUE_STATUS" });
       flushOfflineQueueDirectly();
@@ -812,77 +812,69 @@
 
   const CURRENT_APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || "";
   const AUTO_APP_UPDATE_KEY = "notionyar_auto_app_updates";
-  let latestAppVersion = "";
+  const appUpdateButton = document.getElementById("btnCheckAppUpdate");
+  const startupUrl = new URL(window.location.href);
+  const attemptedAppVersion = startupUrl.searchParams.get("app-update");
+  if (attemptedAppVersion !== null) {
+    startupUrl.searchParams.delete("app-update");
+    window.history.replaceState(window.history.state, "", startupUrl);
+  }
   let checkingAppVersion = false;
-  let applyingAppVersion = false;
 
   function autoAppUpdatesEnabled() {
     return localStorage.getItem(AUTO_APP_UPDATE_KEY) !== "false";
   }
 
-  function setAppUpdateStatus(message, available = false) {
+  function setAppUpdateStatus(message) {
     const status = document.getElementById("appUpdateStatus");
-    const applyButton = document.getElementById("btnApplyAppUpdate");
     if (status) status.textContent = message;
-    if (applyButton) applyButton.hidden = !available;
   }
 
-  async function applyAppUpdate() {
-    if (applyingAppVersion || !latestAppVersion) return;
-    applyingAppVersion = true;
-    const button = document.getElementById("btnApplyAppUpdate");
-    if (button) button.disabled = true;
+  async function applyAppUpdate(version) {
     setAppUpdateStatus("در حال دریافت و اعمال نسخه جدید...");
-    try {
-      const registration = await navigator.serviceWorker?.getRegistration?.();
-      if (registration) {
-        try {
-          await registration.update();
-          registration.waiting?.postMessage({ type: "SKIP_WAITING" });
-        } catch (error) {
-          console.warn("Service worker update failed; trying a fresh page load", error);
-        }
-      }
-      const response = await nativeFetch(`/?app-update=${encodeURIComponent(latestAppVersion)}&t=${Date.now()}`, { cache: "no-store" });
-      if (!response.ok) throw new Error("دریافت نسخه جدید ممکن نشد.");
-      const html = await response.text();
-      if (!html.includes(`name="app-version" content="${latestAppVersion}"`)) {
-        throw new Error("نسخه جدید هنوز از سرور دریافت نشده است. چند لحظه بعد دوباره تلاش کنید.");
-      }
-      sessionStorage.setItem("notionyar_update_attempted", latestAppVersion);
-      window.location.replace(`/?app-update=${encodeURIComponent(latestAppVersion)}`);
-    } catch (error) {
-      setAppUpdateStatus(error.message || "اعمال نسخه جدید ممکن نشد.", true);
-      showToast(error.message || "اعمال نسخه جدید ممکن نشد", "error");
-      applyingAppVersion = false;
-      if (button) button.disabled = false;
+    const updateUrl = new URL(window.location.href);
+    updateUrl.searchParams.set("app-update", version);
+    const probeUrl = new URL(updateUrl);
+    probeUrl.searchParams.set("t", String(Date.now()));
+    const response = await nativeFetch(probeUrl, { cache: "no-store", signal: AbortSignal.timeout?.(10000) });
+    if (!response.ok) throw new Error("دریافت نسخه جدید ممکن نشد.");
+    const page = new DOMParser().parseFromString(await response.text(), "text/html");
+    if (page.querySelector('meta[name="app-version"]')?.content !== version) {
+      throw new Error("نسخه جدید هنوز از سرور دریافت نشده است. دوباره تلاش کنید.");
     }
+    window.location.replace(updateUrl);
   }
 
-  async function checkForAppUpdate({ automatic = false } = {}) {
-    if (checkingAppVersion || applyingAppVersion) return;
+  async function checkForAppUpdate({ automatic = false, manual = false } = {}) {
+    if (checkingAppVersion) return;
     checkingAppVersion = true;
+    if (appUpdateButton) appUpdateButton.disabled = true;
     setAppUpdateStatus(`نسخه فعلی ${CURRENT_APP_VERSION || "نامشخص"}؛ در حال بررسی...`);
     try {
-      const response = await nativeFetch(`/api/app-version?t=${Date.now()}`, { cache: "no-store" });
+      const response = await nativeFetch(`/api/app-version?t=${Date.now()}`, {
+        cache: "no-store", signal: AbortSignal.timeout?.(10000),
+      });
       if (!response.ok || response.headers.get("X-Offline-Cache") === "1") throw new Error("اتصال به سرور برای بررسی نسخه برقرار نیست.");
-      const data = await response.json();
-      if (typeof data.version !== "string" || !data.version) throw new Error("نسخه سرور مشخص نیست.");
-      latestAppVersion = data.version;
-      const available = latestAppVersion !== CURRENT_APP_VERSION;
-      setAppUpdateStatus(available
-        ? `نسخه فعلی ${CURRENT_APP_VERSION || "نامشخص"}؛ نسخه جدید ${latestAppVersion} آماده است.`
-        : `نسخه ${CURRENT_APP_VERSION} نصب است و به‌روز است.`, available);
-      if (!available) sessionStorage.removeItem("notionyar_update_attempted");
-      if (available && automatic && autoAppUpdatesEnabled()
-          && sessionStorage.getItem("notionyar_update_attempted") !== latestAppVersion) {
-        await applyAppUpdate();
+      const { version } = await response.json();
+      if (typeof version !== "string" || !version) throw new Error("نسخه سرور مشخص نیست.");
+      if (version === CURRENT_APP_VERSION) {
+        setAppUpdateStatus(`نسخه ${CURRENT_APP_VERSION} نصب است و به‌روز است.`);
+      } else if (manual || (automatic && autoAppUpdatesEnabled() && attemptedAppVersion !== version)) {
+        await applyAppUpdate(version);
+      } else if (attemptedAppVersion === version && autoAppUpdatesEnabled()) {
+        setAppUpdateStatus(`نسخه ${version} دریافت نشد. برای تلاش دوباره، دکمهٔ به‌روزرسانی را بزنید.`);
+      } else {
+        setAppUpdateStatus(`نسخه فعلی ${CURRENT_APP_VERSION || "نامشخص"}؛ نسخه جدید ${version} آماده است.`);
       }
     } catch (error) {
-      setAppUpdateStatus(error.message || "بررسی نسخه ممکن نشد.", Boolean(latestAppVersion && latestAppVersion !== CURRENT_APP_VERSION));
-      if (!automatic) showToast(error.message || "بررسی نسخه ممکن نشد", "error");
+      const message = error.name === "TimeoutError" ? "پاسخ سرور برای به‌روزرسانی به‌موقع نرسید."
+        : error instanceof TypeError ? "اتصال به سرور برای به‌روزرسانی برقرار نیست."
+        : error.message || "به‌روزرسانی ممکن نشد.";
+      setAppUpdateStatus(message);
+      if (manual) showToast(message, "error");
     } finally {
       checkingAppVersion = false;
+      if (appUpdateButton) appUpdateButton.disabled = false;
     }
   }
 
@@ -891,14 +883,10 @@
     autoAppUpdatesInput.checked = autoAppUpdatesEnabled();
     autoAppUpdatesInput.addEventListener("change", () => {
       localStorage.setItem(AUTO_APP_UPDATE_KEY, String(autoAppUpdatesInput.checked));
-      if (autoAppUpdatesInput.checked) {
-        if (latestAppVersion && latestAppVersion !== CURRENT_APP_VERSION) applyAppUpdate();
-        else checkForAppUpdate({ automatic: true });
-      }
+      if (autoAppUpdatesInput.checked) checkForAppUpdate({ manual: true });
     });
   }
-  document.getElementById("btnCheckAppUpdate")?.addEventListener("click", () => checkForAppUpdate());
-  document.getElementById("btnApplyAppUpdate")?.addEventListener("click", applyAppUpdate);
+  appUpdateButton?.addEventListener("click", () => checkForAppUpdate({ manual: true }));
 
   function offlinePrimeUrls() {
     const today = getDateFromOffset(0);
