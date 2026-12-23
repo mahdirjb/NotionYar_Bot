@@ -2263,15 +2263,6 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   border-radius: 20px;
 }
 
-#tab-spiritual .segmented-control {
-  border-radius: 24px;
-  padding: 5px;
-}
-
-#tab-spiritual .seg-btn {
-  border-radius: 20px;
-}
-
 #tab-spiritual .btn-pill {
   border-radius: 22px;
   padding: 6px 14px;
@@ -5956,8 +5947,7 @@ textarea {
 }
 
 .segmented-control,
-.report-period-selector,
-#tab-spiritual .segmented-control {
+.report-period-selector {
   border-radius: var(--control-radius);
   padding: 4px;
   gap: 4px;
@@ -5972,7 +5962,7 @@ textarea {
 
 .seg-btn,
 .btn-pill,
-#tab-spiritual .seg-btn,
+#tab-spiritual .seg-btn:where(:not([data-subtab])),
 #tab-spiritual .btn-pill {
   min-height: 38px;
   min-width: 104px;
@@ -6085,7 +6075,7 @@ textarea,
 @media (max-width: 520px) {
   .seg-btn,
   .btn-pill,
-  #tab-spiritual .seg-btn,
+  #tab-spiritual .seg-btn:where(:not([data-subtab])),
   #tab-spiritual .btn-pill {
     min-width: 96px;
     font-size: 12px;
@@ -9159,7 +9149,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 .note-selection-toolbar button.active { background: var(--md-elevated-background, var(--section-soft)); color: var(--md-accent, var(--section-accent)); }
 
 /* The interface-size setting also scales controls in Spiritual and Notes. */
-#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template),
+#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template):where(:not([data-subtab])),
 #tab-notes :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.notes-select-trigger),
 .note-editor-dialog :is(.btn-primary,.btn-step,.note-dropdown-trigger) {
   min-height: calc(36px * var(--ui-font-scale)) !important;
@@ -9434,7 +9424,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   min-height: calc(50px * var(--ui-font-scale)) !important;
   font-size: calc(9px * var(--ui-font-scale)) !important;
 }
-#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template),
+#tab-spiritual :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.btn-prayer-state,.btn-sp-magic-bulk,.btn-sp-range-bulk,.btn-sp-reset,.btn-sp-lock,.btn-sp-template):where(:not([data-subtab])),
 #tab-notes :is(.seg-btn,.btn-pill,.btn-step,.btn-primary,.btn-action,.notes-select-trigger),
 .note-editor-dialog :is(.btn-primary,.btn-step,.note-dropdown-trigger) {
   min-height: calc(36px * var(--ui-font-scale)) !important;
