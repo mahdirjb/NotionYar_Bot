@@ -75,6 +75,8 @@ from app.services.notion_service import (
     HABIT_LEVELS,
     get_persian_cheerleader,
     get_or_create_salah_day,
+    PRAYER_KEYS,
+    apply_salah_template,
     update_salah_prayer_status,
     bulk_update_salah_prayer_statuses,
     bulk_mark_salah_ada,
@@ -131,10 +133,10 @@ if ALLOWED_HOSTS:
 
 def _mutation_error_info(error: Exception) -> tuple[int, str]:
     if isinstance(error, APIResponseError):
-        detail = f"Notion درخواست را رد کرد: {str(error)[:280]} (کد {error.code})"
+        detail = f"نوشن درخواست را رد کرد: {str(error)[:280]} (کد {error.code})"
         status_code = 503 if error.status == 429 or error.status >= 500 else 424 if error.status in {401, 403, 404} else 422
     elif isinstance(error, RequestTimeoutError):
-        detail = "پاسخ Notion به‌موقع نرسید؛ درخواست هنوز تأیید نشده است."
+        detail = "پاسخ نوشن به‌موقع نرسید؛ درخواست هنوز تأیید نشده است."
         status_code = 503
     else:
         detail = f"خطای {type(error).__name__}: {str(error)[:220] or 'علت در گزارش سرور ثبت شد.'}"
@@ -537,6 +539,11 @@ class SpiritualBulkStatusItem(BaseModel):
 class SpiritualBulkStatusRequest(BaseModel):
     items: List[SpiritualBulkStatusItem]
     target_status: str
+
+
+class SpiritualTemplateRequest(BaseModel):
+    date_iso: str
+    statuses: Dict[str, str]
 
 
 class SpiritualBulkRequest(BaseModel):
@@ -966,7 +973,7 @@ async def create_life_tracker_entry(
     )
 
     if not isinstance(res, dict) or not res.get("id"):
-        raise HTTPException(status_code=502, detail="Notion ذخیرهٔ روزمرگی را تأیید نکرد و شناسهٔ رکورد برنگشت.")
+        raise HTTPException(status_code=502, detail="نوشن ذخیرهٔ روزمرگی را تأیید نکرد و شناسهٔ رکورد برنگشت.")
 
     return {"success": True, "page_id": res.get("id")}
 
@@ -1017,7 +1024,7 @@ async def get_life_tracker_history(
         return {"entries": results}
     except Exception:
         logger.exception("Could not load life tracker history")
-        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ روزمرگی از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ روزمرگی از نوشن ممکن نشد.")
 
 
 @app.delete("/api/life-tracker/delete/{page_id}")
@@ -1079,7 +1086,7 @@ async def get_habits_day(
         parsed = await asyncio.to_thread(get_or_create_habit_day, date_iso, jalali_title)
     except Exception:
         logger.exception("Could not load habit day %s", date_iso)
-        raise HTTPException(status_code=503, detail="دریافت عادت‌های این روز از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت عادت‌های این روز از نوشن ممکن نشد.")
 
     page_id = parsed.get("id") or ""
 
@@ -1230,7 +1237,7 @@ async def get_habits_analytics(
         history = await asyncio.to_thread(query_habit_history, None)
     except Exception:
         logger.exception("Could not load habit history for analytics")
-        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ عادت‌ها از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ عادت‌ها از نوشن ممکن نشد.")
 
     try:
         streaks = await asyncio.to_thread(calculate_habit_streaks, history, 0)
@@ -1533,7 +1540,7 @@ async def get_spiritual_day(
         page_data = await asyncio.to_thread(get_or_create_salah_day, date_iso, f"Salah - {date_iso}")
     except Exception:
         logger.exception("Could not load Salah day %s", date_iso)
-        raise HTTPException(status_code=503, detail="دریافت نمازهای این روز از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت نمازهای این روز از نوشن ممکن نشد.")
 
     return {
         "page_id": page_data.get("id", ""),
@@ -1634,6 +1641,26 @@ async def api_bulk_spiritual_status(
         "days": updated_days,
         "skipped_locked_dates": skipped_locked_dates,
     }
+
+
+@app.post("/api/spiritual/apply-template")
+async def api_apply_salah_template(
+    payload: SpiritualTemplateRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    today = datetime.now(timezone(timedelta(hours=3, minutes=30))).date().isoformat()
+    if payload.date_iso != today:
+        raise HTTPException(status_code=400, detail="قالب خودکار فقط برای امروز اجرا می‌شود.")
+    if not payload.statuses or any(
+        key not in PRAYER_KEYS or status not in {"ada", "qaza", "none", "unlogged"}
+        for key, status in payload.statuses.items()
+    ):
+        raise HTTPException(status_code=400, detail="وضعیت نمازهای قالب معتبر نیست.")
+
+    day = await asyncio.to_thread(apply_salah_template, today, payload.statuses)
+    if day is None:
+        raise HTTPException(status_code=500, detail="اعمال قالب خودکار انجام نشد.")
+    return {"applied": day.pop("template_applied"), "day": day}
 
 
 @app.post("/api/spiritual/day-lock")
@@ -1745,7 +1772,7 @@ async def api_get_quran_history(user: Dict[str, Any] = Depends(get_current_user)
         return {"entries": entries}
     except Exception:
         logger.exception("Could not load Quran history")
-        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ تلاوت از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت تاریخچهٔ تلاوت از نوشن ممکن نشد.")
 
 
 @app.delete("/api/spiritual/quran/delete/{page_id}")
@@ -1792,7 +1819,7 @@ async def api_get_spiritual_report(
         return {"report": report}
     except Exception:
         logger.exception("Could not load spiritual report for %s to %s", s_iso, e_iso)
-        raise HTTPException(status_code=503, detail="دریافت گزارش معنوی از Notion ممکن نشد.")
+        raise HTTPException(status_code=503, detail="دریافت گزارش معنوی از نوشن ممکن نشد.")
 
 
 @app.get("/api/reports/dashboard")

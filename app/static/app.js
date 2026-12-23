@@ -704,7 +704,7 @@
       if (queued) {
         const body = await response.clone().json().catch(() => ({}));
         const reason = body.reason ? ` علت: ${body.reason}.` : "";
-        setMutationStatus("pending", path, `در صف همگام‌سازی است و هنوز در Notion ثبت نشده.${reason}`);
+        setMutationStatus("pending", path, `در صف همگام‌سازی است و هنوز در نوشن ثبت نشده.${reason}`);
       } else if (!response.ok) {
         const detail = await mutationErrorDetail(response);
         setMutationStatus("error", path, `${detail} (HTTP ${response.status})`);
@@ -957,6 +957,7 @@
       flushOfflineQueueDirectly();
     } else {
       updateSyncStatus({ online: true, count: 0 });
+      if (document.body.classList.contains("authenticated")) maybeApplyPrayerTemplate(getDateFromOffset(0));
     }
   });
   window.addEventListener("offline", () => updateSyncStatus({ online: false }));
@@ -1415,7 +1416,7 @@
     document.getElementById(toast.id === "toast" ? "noteToast" : "toast")?.classList.remove("show");
 
     if (type === "success" && offlineMutationQueued) {
-      message = "در صف همگام‌سازی است؛ هنوز در Notion ثبت نشده";
+      message = "در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده";
       type = "warning";
       offlineMutationQueued = false;
     }
@@ -2417,7 +2418,7 @@
         dataCache.lifeHistory = allLifeEntriesCache;
         renderFilteredLifeHistory();
       }
-      showToast(queued ? `لاگ «${selectedLifeType}» در صف همگام‌سازی است؛ هنوز در Notion ثبت نشده` : `لاگ «${selectedLifeType}» در Notion ثبت شد`, queued ? "warning" : "success");
+      showToast(queued ? `لاگ «${selectedLifeType}» در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده` : `لاگ «${selectedLifeType}» در نوشن ثبت شد`, queued ? "warning" : "success");
       invalidateDataCache("lifeRadar", "reports");
       document.getElementById("lifeNotes").value = "";
       if (document.getElementById("life-sub-radar")?.classList.contains("active")) loadLifeRadar();
@@ -3093,7 +3094,7 @@
         const res = await fetch("/api/life-tracker/history", { headers: getHeaders() });
         if (!res.ok) throw await loadResponseError(res, "بارگذاری تاریخچه ممکن نشد");
         const data = await res.json();
-        if (data.error) throw new Error("دریافت تاریخچهٔ روزمرگی از Notion ممکن نشد.");
+        if (data.error) throw new Error("دریافت تاریخچهٔ روزمرگی از نوشن ممکن نشد.");
         const serverEntries = Array.isArray(data.entries) ? data.entries : [];
         const recentLocalEntries = recentLifeEntries.filter((item) => !serverEntries.some((serverItem) => serverItem.id === item.id));
         allLifeEntriesCache = [...recentLocalEntries, ...serverEntries];
@@ -5081,6 +5082,7 @@
   };
   const PRAYER_KEYS = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
   const PRAYER_TEMPLATE_KEY = "notionyar_prayer_auto_template_v1";
+  const prayerTemplateInFlight = new Set();
 
   function getPrayerTemplate() {
     try {
@@ -5122,7 +5124,7 @@
     if (badge) badge.textContent = `📅 تاریخ: ${text}`;
   }
 
-  async function loadSpiritualDay(dateIso) {
+  async function loadSpiritualDay(dateIso, { preserveNotes = false } = {}) {
     const container = document.getElementById("prayersListContainer");
     if (!container) return;
 
@@ -5132,9 +5134,11 @@
         const res = await fetch(`/api/spiritual/day?date_iso=${dateIso}`, { headers: getHeaders() });
         if (!res.ok) throw await loadResponseError(res, "خطا در بارگذاری روز نماز");
         data = await res.json();
-        if (data.error) throw new Error("دریافت نمازهای این روز از Notion ممکن نشد.");
+        if (data.error) throw new Error("دریافت نمازهای این روز از نوشن ممکن نشد.");
+        data = dataCache.spiritual.get(dateIso) || data;
         dataCache.spiritual.set(dateIso, data);
       }
+      if (dateIso !== currentSpiritualDateIso) return;
       spiritualDayData = data;
       setSpiritualLockedUi(data.locked);
 
@@ -5163,13 +5167,16 @@
 
       // Notes
       const notesEl = document.getElementById("spiritualNotesInput");
-      if (notesEl) notesEl.value = data.notes || "";
+      if (notesEl && !preserveNotes) notesEl.value = data.notes || "";
 
       // Render 5 prayers cards
       renderPrayersList(data);
-      maybeApplyPrayerTemplate(dateIso, data);
+      if (!data.locked && PRAYER_KEYS.every((key) => data.prayers?.[key]?.status === "none")) {
+        maybeApplyPrayerTemplate(dateIso);
+      }
     } catch (err) {
       console.error(err);
+      if (dateIso !== currentSpiritualDateIso) return;
       renderRetryState(container, loadRequestError(err, "خطا در بارگذاری نمازها"), () => loadSpiritualDay(dateIso));
     }
   }
@@ -5345,33 +5352,44 @@
     return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
   }
 
-  async function maybeApplyPrayerTemplate(dateIso, data) {
+  async function maybeApplyPrayerTemplate(dateIso, { justSaved = false } = {}) {
     const template = getPrayerTemplate();
     const appliedKey = `notionyar_prayer_template_applied_${dateIso}`;
-    if (!template.enabled || dateIso !== currentDateIso || data.locked || localStorage.getItem(appliedKey)) return;
-    const statuses = PRAYER_KEYS.map((key) => data.prayers?.[key]?.status || "none");
-    if (statuses.some((status) => status !== "none")) return;
-    const items = PRAYER_KEYS.map((prayerKey) => ({ date_iso: dateIso, prayer_key: prayerKey }));
-    const grouped = new Map();
-    PRAYER_KEYS.forEach((key) => {
-      const status = template.statuses?.[key] || "none";
-      if (!grouped.has(status)) grouped.set(status, []);
-      grouped.get(status).push({ date_iso: dateIso, prayer_key: key });
-    });
-    localStorage.setItem(appliedKey, "pending");
+    const appliedState = localStorage.getItem(appliedKey);
+    if (!template.enabled || dateIso !== getDateFromOffset(0) || prayerTemplateInFlight.has(dateIso)
+      || appliedState === "confirmed" || (!justSaved && appliedState === "done")) return;
+    const statuses = Object.fromEntries(PRAYER_KEYS.map((key) => [key, template.statuses?.[key] || "none"]));
+    if (Object.values(statuses).every((status) => status === "none")) return;
+    if (!navigator.onLine) {
+      if (justSaved) showToast("قالب ذخیره شد. پس از اتصال دوباره برای امروز اعمال می‌شود.", "info");
+      return;
+    }
+
+    prayerTemplateInFlight.add(dateIso);
     try {
-      for (const [target_status, statusItems] of grouped) {
-        const response = await fetch("/api/spiritual/bulk-status", {
-          method: "POST", headers: getHeaders(), body: JSON.stringify({ items: statusItems, target_status })
-        });
-        if (!response.ok) throw new Error("قالب خودکار اعمال نشد");
-        statusItems.forEach((item) => applyLocalPrayerStatus(item.prayer_key, target_status));
+      const response = await nativeFetch("/api/spiritual/apply-template", {
+        method: "POST", headers: getHeaders(), body: JSON.stringify({ date_iso: dateIso, statuses }),
+      });
+      if (!response.ok) throw await loadResponseError(response, "اعمال قالب خودکار انجام نشد");
+      const result = await response.json();
+      if (!result.day?.id) throw new Error("اعمال قالب خودکار تأیید نشد.");
+
+      if (result.applied) {
+        localStorage.setItem(appliedKey, "confirmed");
+        invalidateSpiritualDependentCaches();
+        applySpiritualReportChanges([], null, [result.day]);
+        showToast("قالب خودکار نمازهای امروز اعمال شد", "success");
+      } else if (justSaved) {
+        showToast(result.day.locked ? "قالب ذخیره شد. امروز قفل است." : "قالب ذخیره شد. امروز از قبل وضعیت نماز دارد.", "info");
       }
-      localStorage.setItem(appliedKey, "done");
-      showToast("قالب خودکار نمازهای امروز اعمال شد", "success");
+      cacheSpiritualDayFromReport(result.day);
+      if (currentSpiritualDateIso === dateIso) {
+        await loadSpiritualDay(dateIso, { preserveNotes: spiritualDayData?.page_id === result.day.id });
+      }
     } catch (error) {
-      localStorage.removeItem(appliedKey);
-      console.warn(error);
+      showToast(loadRequestError(error, "اعمال قالب خودکار انجام نشد"), "error");
+    } finally {
+      prayerTemplateInFlight.delete(dateIso);
     }
   }
 
@@ -5439,7 +5457,7 @@
     const modal = document.getElementById("prayerTemplateModal");
     if (modal) { modal.style.display = "none"; modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
     showToast("قالب ثبت خودکار ذخیره شد", "success");
-    maybeApplyPrayerTemplate(currentSpiritualDateIso, spiritualDayData || {});
+    maybeApplyPrayerTemplate(getDateFromOffset(0), { justSaved: true });
   });
 
   function updateSpBulkRangeBadge() {
@@ -5751,7 +5769,7 @@
         const res = await fetch("/api/spiritual/quran/history", { headers: getHeaders() });
         if (!res.ok) throw await loadResponseError(res, "دریافت تاریخچهٔ تلاوت ممکن نشد");
         data = await res.json();
-        if (data.error) throw new Error("دریافت تاریخچهٔ تلاوت از Notion ممکن نشد.");
+        if (data.error) throw new Error("دریافت تاریخچهٔ تلاوت از نوشن ممکن نشد.");
         dataCache.quranHistory = data;
       }
       const entries = data.entries || [];
@@ -5904,6 +5922,7 @@
       completed_count: Number(day.completed_count || 0),
       ada_count: Number(day.ada_count || 0),
       qaza_count: Number(day.qaza_count || 0),
+      locked: Boolean(day.locked),
       prayers: day.prayers || {},
       notes: day.notes || "",
     };
@@ -6493,7 +6512,7 @@
         const res = await fetch(`/api/spiritual/report?${cacheKey}`, { headers: getHeaders() });
         if (!res.ok) throw await loadResponseError(res, "خطا در بارگذاری گزارش");
         data = await res.json();
-        if (data.error) throw new Error("دریافت گزارش معنوی از Notion ممکن نشد.");
+        if (data.error) throw new Error("دریافت گزارش معنوی از نوشن ممکن نشد.");
         dataCache.spiritualReports.set(cacheKey, data);
       }
       const rep = data.report || {};

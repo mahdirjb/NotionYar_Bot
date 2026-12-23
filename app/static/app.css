@@ -2321,7 +2321,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
 
 .prayer-name {
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: calc(12.25px * var(--ui-font-scale));
   color: var(--text-color);
 }
 
@@ -2373,7 +2373,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
     font-size: 18px;
   }
   .prayer-name {
-    font-size: 12.5px;
+    font-size: calc(11.5px * var(--ui-font-scale));
   }
   .btn-prayer-state {
     padding: 4px 6px;
@@ -5402,6 +5402,10 @@ body {
   font-size: 24px;
 }
 
+body[data-section="spiritual"] .workspace-intro h1 {
+  font-size: calc(22px * var(--ui-font-scale));
+}
+
 .workspace-intro p {
   opacity: 0.82;
 }
@@ -5597,6 +5601,7 @@ body {
   }
 
   .workspace-intro h1 { font-size: 20px; }
+  body[data-section="spiritual"] .workspace-intro h1 { font-size: calc(18px * var(--ui-font-scale)); }
   .workspace-intro::after { width: 52px; left: 18px; }
 }
 
@@ -6691,7 +6696,6 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 #habit-sub-analytics .card-title,
 #life-sub-radar .card-title,
 #life-sub-history .card-title,
-#spiritual-sub-report .card-title,
 #tab-reports .report-panel h3 {
   font-size: calc(14px * var(--report-font-scale));
 }
@@ -7035,7 +7039,8 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 
 .spiritual-bulk-range-card { max-width: 520px; }
 .spiritual-bulk-hint { margin: 0 0 14px; color: var(--hint-color); font-size: 12px; line-height: 1.75; }
-.spiritual-bulk-range-card .section-subtitle { margin: 14px 0 8px; color: var(--text-color); font-size: 12px; font-weight: 850; }
+.spiritual-bulk-range-card .section-subtitle { margin: 14px 0 8px; color: var(--text-color); font-size: calc(11px * var(--ui-font-scale)); font-weight: 850; }
+:is(.spiritual-bulk-range-card, .prayer-template-card) .modal-title { font-size: calc(14px * var(--ui-font-scale)); }
 .spiritual-bulk-range-card .btn-range-preset-pill.active {
   border-color: var(--section-accent);
   background: var(--section-accent);
@@ -7638,6 +7643,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
     margin-bottom: 8px;
   }
   .workspace-intro h1 { font-size: 18px; }
+  body[data-section="spiritual"] .workspace-intro h1 { font-size: calc(16.5px * var(--ui-font-scale)); }
   .workspace-intro p { font-size: 11px; }
   .spiritual-prayer-filter { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .spiritual-matrix-scroll { overflow-x: auto; }

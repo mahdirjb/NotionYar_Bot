@@ -18,12 +18,14 @@ class FakePages:
             },
         }
         self.return_stale_update = False
+        self.update_count = 0
 
     def retrieve(self, page_id):
         time.sleep(0.01)
         return copy.deepcopy(self.page)
 
     def update(self, page_id, properties):
+        self.update_count += 1
         if self.return_stale_update:
             return copy.deepcopy(self.page)
         self.page["properties"].update(copy.deepcopy(properties))
@@ -50,6 +52,24 @@ class SalahWriteTests(unittest.TestCase):
         self.pages.return_stale_update = True
         self.assertFalse(service.update_salah_prayer_status("day-1", "sobh", "ada"))
         self.assertIsNone(service.bulk_update_salah_prayer_statuses("day-1", {"sobh": "ada"}))
+
+    def test_template_saves_mixed_statuses_once_and_preserves_existing_prayers(self):
+        statuses = {"sobh": "ada", "zohr": "qaza", "asr": "unlogged", "maghreb": "none"}
+        with patch.object(service, "get_or_create_salah_day", return_value={"id": "day-1"}):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(lambda _: service.apply_salah_template("2026-12-08", statuses), range(2)))
+            self.assertCountEqual([day["template_applied"] for day in results], [True, False])
+            skipped = service.apply_salah_template("2026-12-08", {"sobh": "qaza"})
+        self.assertFalse(skipped["template_applied"])
+        self.assertEqual(self.pages.update_count, 1)
+        self.assertEqual({key: skipped["prayers"][key]["status"] for key in statuses}, statuses)
+
+    def test_template_skips_locked_blank_day(self):
+        self.pages.page["properties"]["Ada?"]["multi_select"] = [{"name": service.SALAH_LOCK_MARKER}]
+        with patch.object(service, "get_or_create_salah_day", return_value={"id": "day-1"}):
+            result = service.apply_salah_template("2026-12-08", {"sobh": "ada"})
+        self.assertFalse(result["template_applied"])
+        self.assertEqual(self.pages.update_count, 0)
 
     def test_simultaneous_day_loads_create_one_page(self):
         created = []

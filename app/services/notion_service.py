@@ -1404,10 +1404,22 @@ def bulk_update_salah_prayer_statuses(page_id: str, prayer_statuses: Dict[str, s
         return _bulk_update_salah_prayer_statuses_locked(page_id, normalized)
 
 
-def _bulk_update_salah_prayer_statuses_locked(page_id: str, normalized: Dict[str, str]) -> Optional[Dict[str, Any]]:
+def apply_salah_template(date_iso: str, statuses: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    with _salah_write_lock:
+        day = get_or_create_salah_day(date_iso, f"Salah - {date_iso}")
+        return _bulk_update_salah_prayer_statuses_locked(day["id"], statuses, blank_day_only=True)
+
+
+def _bulk_update_salah_prayer_statuses_locked(
+    page_id: str, normalized: Dict[str, str], *, blank_day_only: bool = False
+) -> Optional[Dict[str, Any]]:
     try:
         page = notion.pages.retrieve(page_id=page_id)
         parsed = parse_salah_page(page)
+        if blank_day_only and (
+            parsed["locked"] or any(prayer["status"] != "none" for prayer in parsed["prayers"].values())
+        ):
+            return {**parsed, "template_applied": False}
         if parsed.get("locked"):
             return None
         current_ada_names = set(parsed.get("ada_names", []))
@@ -1431,6 +1443,8 @@ def _bulk_update_salah_prayer_statuses_locked(page_id: str, normalized: Dict[str
         result = parse_salah_page(cast(Dict[str, Any], updated))
         if any(result["prayers"][key]["status"] != status for key, status in normalized.items()):
             return None
+        if blank_day_only:
+            result["template_applied"] = True
         return result
     except Exception as e:
         record_notion_failure(e)
