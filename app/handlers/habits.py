@@ -23,6 +23,7 @@ from app.keyboards.inline import (
     get_habit_reset_confirm_keyboard,
     get_habit_bulk_fill_confirm_keyboard,
     get_habit_notes_keyboard,
+    get_habit_calendar_keyboard,
     get_habit_custom_date_cancel_keyboard,
     HABIT_STATUS_ICONS,
 )
@@ -32,6 +33,7 @@ from app.services.auth_service import PERM_ADMIN
 from app.services.date_helper import (
     format_jalali_full_display,
     parse_user_date_input,
+    resolve_calendar_date,
 )
 from app.services.notion_service import (
     HABIT_ITEMS,
@@ -58,11 +60,10 @@ from app.services.habit_analytics_service import (
 router = Router()
 
 
-def _calculate_date_from_offset(offset_days: int) -> tuple[str, str, str]:
+def _calculate_date_from_offset(offset_days: int, g_iso: str | None = None) -> tuple[str, str, str]:
     """Returns (gregorian_iso, full_jalali_title, relative_label)."""
-    tz = timezone(timedelta(hours=3, minutes=30))
-    g_target = datetime.now(tz).date() - timedelta(days=offset_days)
-    g_iso = g_target.isoformat()
+    if g_iso is None:
+        g_iso, _ = resolve_calendar_date(str(offset_days))
     full_jalali = format_jalali_full_display(g_iso)
 
     if offset_days == 0:
@@ -473,10 +474,9 @@ async def cb_navigate_days(call: CallbackQuery, state: FSMContext) -> None:
 
     data = await state.get_data()
     stealth = data.get("stealth", False)
-    parts = call.data.split(":")
-    offset_days = int(parts[1])
+    g_iso, offset_days = resolve_calendar_date(call.data.split(":", 1)[1])
 
-    g_iso, full_jalali, rel_label = _calculate_date_from_offset(offset_days)
+    g_iso, full_jalali, rel_label = _calculate_date_from_offset(offset_days, g_iso)
     page_data = get_or_create_habit_day(g_iso, day_title=full_jalali)
     streaks_data = calculate_habit_streaks()
 
@@ -1503,8 +1503,24 @@ async def msg_receive_notes(
     await message.answer(text, reply_markup=kb, parse_mode="HTML")
 
 
+@router.callback_query(F.data.startswith("hb_cdate:"), HasPermission(PERM_ADMIN))
+async def cb_show_habit_calendar(call: CallbackQuery) -> None:
+    if not call.data or not isinstance(call.message, Message):
+        await call.answer()
+        return
+
+    anchor, _, display_month = call.data.split(":", 1)[1].partition(":")
+    selected_iso, _ = resolve_calendar_date(anchor)
+    await call.message.edit_text(
+        "📅 <b>تقویم شمسی عادت‌ها</b>\nروز مورد نظر را انتخاب کنید.",
+        reply_markup=get_habit_calendar_keyboard(selected_iso, display_month),
+        parse_mode="HTML",
+    )
+    await call.answer()
+
+
 @router.callback_query(
-    F.data.startswith("hb_cdate:"), HasPermission(PERM_ADMIN)
+    F.data.startswith("hb_ctext:"), HasPermission(PERM_ADMIN)
 )
 async def cb_prompt_custom_date(call: CallbackQuery, state: FSMContext) -> None:
     """Prompts for custom Jalali date."""
@@ -1512,7 +1528,7 @@ async def cb_prompt_custom_date(call: CallbackQuery, state: FSMContext) -> None:
         await call.answer()
         return
 
-    offset_days = int(call.data.split(":")[1])
+    _, offset_days = resolve_calendar_date(call.data.split(":", 1)[1])
     await state.update_data(
         offset_days=offset_days, dash_msg_id=call.message.message_id
     )

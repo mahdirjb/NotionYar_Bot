@@ -1,6 +1,6 @@
 from aiogram import Router, F
 from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
 from app.services.auth_service import is_user_registered, get_user_role
 from app.keyboards.reply import get_main_reply_keyboard
@@ -67,3 +67,8 @@ async def help_handler(message: Message) -> None:
         "۳. در صورت بروز هرگونه خطا یا نیاز به پشتیبانی با ادمین در ارتباط باشید."
     )
     await message.answer(text, parse_mode="HTML")
+
+
+@router.callback_query(F.data == "calendar_noop")
+async def acknowledge_calendar_label(callback: CallbackQuery) -> None:
+    await callback.answer()

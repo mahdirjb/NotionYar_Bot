@@ -1,5 +1,8 @@
 # app/keyboards/inline.py
 
+from datetime import date, timedelta
+
+import jdatetime
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from typing import Dict, Any, List, Optional
 from app.services.auth_service import (
@@ -8,6 +11,7 @@ from app.services.auth_service import (
     PERM_EDIT_RECORDS,
     PERM_DELETE_RECORDS
 )
+from app.services.date_helper import PERSIAN_MONTHS
 from app.services.notion_service import (
     LIFE_TRACKER_TYPES,
     TYPE_MODE_MAPPING,
@@ -1332,6 +1336,62 @@ def get_habit_notes_keyboard(offset_days: int) -> InlineKeyboardMarkup:
     )
 
 
+def build_persian_calendar_rows(
+    menu_action: str, navigation_action: str, selected_iso: str, display_month: str = ""
+) -> list[list[InlineKeyboardButton]]:
+    selected = jdatetime.date.fromgregorian(date=date.fromisoformat(selected_iso))
+    if display_month:
+        year, month = map(int, display_month.split("-"))
+        first = jdatetime.date(year, month, 1)
+    else:
+        first = selected.replace(day=1)
+
+    previous = first - timedelta(days=1)
+    following = (first + timedelta(days=32)).replace(day=1)
+    noop = "calendar_noop"
+    digits = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+    def month_callback(month: jdatetime.date) -> str:
+        return f"{menu_action}:{selected_iso}:{month.year}-{month.month}"
+
+    rows = [
+        [
+            InlineKeyboardButton(text="‹ ماه بعد", callback_data=month_callback(following)),
+            InlineKeyboardButton(
+                text=f"{PERSIAN_MONTHS[first.month - 1]} {first.year}".translate(digits),
+                callback_data=noop,
+            ),
+            InlineKeyboardButton(text="ماه قبل ›", callback_data=month_callback(previous)),
+        ],
+        [InlineKeyboardButton(text=day, callback_data=noop) for day in ("ج", "پ", "چ", "س", "د", "ی", "ش")],
+    ]
+    day = first - timedelta(days=first.weekday())
+    while day < following:
+        week = []
+        for _ in range(7):
+            if first <= day < following:
+                text = str(day.day).translate(digits)
+                week.append(InlineKeyboardButton(
+                    text=f"{text} ✓" if day == selected else text,
+                    callback_data=f"{navigation_action}:{day.togregorian().isoformat()}",
+                ))
+            else:
+                week.append(InlineKeyboardButton(text="·", callback_data=noop))
+            day += timedelta(days=1)
+        rows.append(week[::-1])
+    return rows
+
+
+def get_habit_calendar_keyboard(selected_iso: str, display_month: str) -> InlineKeyboardMarkup:
+    rows = build_persian_calendar_rows("hb_cdate", "hb_nav", selected_iso, display_month)
+    rows.append([
+        InlineKeyboardButton(text="✍️ ورود دستی تاریخ", callback_data=f"hb_ctext:{selected_iso}"),
+        InlineKeyboardButton(text="امروز", callback_data="hb_nav:0"),
+    ])
+    rows.append([InlineKeyboardButton(text="🔙 بازگشت", callback_data=f"hb_nav:{selected_iso}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def get_habit_custom_date_cancel_keyboard(
     offset_days: int,
 ) -> InlineKeyboardMarkup:
@@ -1660,10 +1720,10 @@ def get_spiritual_prayer_picker_keyboard(
     )
 
 
-def get_spiritual_date_picker_keyboard(offset_days: int) -> InlineKeyboardMarkup:
-    """Date selector presets for spiritual tracker."""
+def get_spiritual_date_picker_keyboard(selected_iso: str, display_month: str) -> InlineKeyboardMarkup:
+    rows = build_persian_calendar_rows("sp_date_menu", "sp_nav", selected_iso, display_month)
     return InlineKeyboardMarkup(
-        inline_keyboard=[
+        inline_keyboard=rows + [
             [
                 InlineKeyboardButton(text="📍 امروز", callback_data="sp_nav:0"),
                 InlineKeyboardButton(text="⏮ دیروز", callback_data="sp_nav:1"),
@@ -1676,14 +1736,14 @@ def get_spiritual_date_picker_keyboard(offset_days: int) -> InlineKeyboardMarkup
             ],
             [
                 InlineKeyboardButton(
-                    text="✍️ تایپ تاریخ شمسی دلخواه (مثلاً ۱۴۰۵/۰۷/۱۸)",
-                    callback_data=f"sp_cust_date:{offset_days}"
+                    text="✍️ ورود دستی تاریخ شمسی",
+                    callback_data=f"sp_cust_date:{selected_iso}"
                 )
             ],
             [
                 InlineKeyboardButton(
                     text="🔙 بازگشت",
-                    callback_data=f"sp_nav:{offset_days}"
+                    callback_data=f"sp_nav:{selected_iso}"
                 )
             ]
         ]

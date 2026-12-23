@@ -26,6 +26,7 @@ from app.services.auth_service import has_permission, PERM_ADMIN
 from app.services.date_helper import (
     format_jalali_full_display,
     parse_user_date_input,
+    resolve_calendar_date,
     get_preset_date_range,
     parse_custom_date_range,
 )
@@ -45,11 +46,10 @@ from app.services.notion_service import (
 router = Router()
 
 
-def _calculate_date_from_offset(offset_days: int) -> tuple[str, str, str]:
+def _calculate_date_from_offset(offset_days: int, g_iso: str | None = None) -> tuple[str, str, str]:
     """Returns (gregorian_iso, full_jalali_title, relative_label)."""
-    tz = timezone(timedelta(hours=3, minutes=30))
-    g_target = datetime.now(tz).date() - timedelta(days=offset_days)
-    g_iso = g_target.isoformat()
+    if g_iso is None:
+        g_iso, _ = resolve_calendar_date(str(offset_days))
     full_jalali = format_jalali_full_display(g_iso)
 
     if offset_days == 0:
@@ -375,14 +375,14 @@ async def process_custom_bulk_range_input(message: Message, state: FSMContext):
 
 @router.callback_query(F.data.startswith("sp_nav:"))
 async def handle_spiritual_nav(callback: CallbackQuery, state: FSMContext):
-    offset_days = int(callback.data.split(":")[1])
+    g_iso, offset_days = resolve_calendar_date(callback.data.split(":", 1)[1])
     await state.clear()
     await state.update_data(offset_days=offset_days)
 
     data = await state.get_data()
     stealth = data.get("stealth", False)
 
-    g_iso, full_jalali, rel_label = _calculate_date_from_offset(offset_days)
+    g_iso, full_jalali, rel_label = _calculate_date_from_offset(offset_days, g_iso)
     page_data = await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
 
     hub_text = render_spiritual_hub_text(page_data, full_jalali, rel_label, stealth=stealth)
@@ -411,20 +411,23 @@ async def handle_toggle_stealth(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data.startswith("sp_date_menu:"))
 async def handle_date_menu(callback: CallbackQuery):
-    offset_days = int(callback.data.split(":")[1])
-    kb = get_spiritual_date_picker_keyboard(offset_days)
+    if not callback.data or not isinstance(callback.message, Message):
+        await callback.answer()
+        return
+
+    anchor, _, display_month = callback.data.split(":", 1)[1].partition(":")
+    selected_iso, _ = resolve_calendar_date(anchor)
     await callback.message.edit_text(
-        "📅 <b>انتخاب تاریخ برای ردیاب معنوی:</b>\n\n"
-        "یکی از میانبرهای زمانی را انتخاب کرده یا تاریخ شمسی دلخواه را تایپ کنید:",
-        reply_markup=kb,
-        parse_mode="HTML"
+        "📅 <b>تقویم شمسی ردیاب معنوی</b>\nروز مورد نظر را انتخاب کنید.",
+        reply_markup=get_spiritual_date_picker_keyboard(selected_iso, display_month),
+        parse_mode="HTML",
     )
     await callback.answer()
 
 
 @router.callback_query(F.data.startswith("sp_cust_date:"))
 async def handle_prompt_custom_date(callback: CallbackQuery, state: FSMContext):
-    offset_days = int(callback.data.split(":")[1])
+    _, offset_days = resolve_calendar_date(callback.data.split(":", 1)[1])
     await state.set_state(SpiritualState.waiting_for_custom_date)
     await state.update_data(offset_days=offset_days)
 

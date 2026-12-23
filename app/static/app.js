@@ -1076,7 +1076,9 @@
         refreshIconography();
       }
       if (btnToggle) {
-        btnToggle.setAttribute("title", theme === "dark" ? "تغییر به تم روشن" : "تغییر به تم تاریک");
+        const label = theme === "dark" ? "تغییر به تم روشن" : "تغییر به تم تاریک";
+        btnToggle.setAttribute("title", label);
+        btnToggle.setAttribute("aria-label", label);
       }
 
       if (tg) {
@@ -1332,7 +1334,7 @@
   // ⚡ APP STATE
   // ==========================================
   let currentUser = null;
-  let currentDateIso = new Date().toISOString().split("T")[0];
+  let currentDateIso = getDateFromOffset(0);
   let selectedLifeDate = getDateFromOffset(0);
   let selectedLifeType = null;
   let selectedLifeModes = []; // supports 0, 1, or multiple modes
@@ -1369,7 +1371,6 @@
   let gratitudeItems = [];
 
   // Persian Date Picker Modal State
-  let activeDatePickerTarget = "time"; // "time" | "life" | "habits" | "spiritual" | "quran" | "life_from" | "life_to" | "spiritual_bulk_from" | "spiritual_bulk_to"
 
 
   // Header Helper
@@ -1447,7 +1448,8 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    document.querySelectorAll(".modal-backdrop").forEach((modal) => { modal.style.display = "none"; });
+    if (document.getElementById("persianDateModal")?.open) return;
+    document.querySelectorAll(".modal-backdrop:not(dialog)").forEach((modal) => { modal.style.display = "none"; });
     document.querySelectorAll(".custom-dropdown.open").forEach((dropdown) => dropdown.classList.remove("open"));
   });
 
@@ -1626,23 +1628,47 @@
     const copy = WORKSPACE_COPY[targetTabId] || WORKSPACE_COPY["tab-habits"];
     const kicker = document.getElementById("workspaceKicker");
     const title = document.getElementById("workspaceTitle");
+    const mobileTitle = document.getElementById("workspaceMobileTitle");
     const description = document.getElementById("workspaceDescription");
     const mark = document.getElementById("workspaceMark");
     if (kicker) kicker.textContent = copy[0];
     if (title) title.textContent = copy[1];
+    if (mobileTitle) mobileTitle.textContent = copy[0];
     if (description) description.textContent = copy[2];
     if (mark) mark.textContent = copy[3];
     document.body.classList.toggle("reports-view", targetTabId === "tab-reports");
     document.body.dataset.section = targetTabId.replace("tab-", "");
   }
 
-  function activateMainTab(targetTabId, direction = 0) {
+  function setSegmentSelection(buttons, selected) {
+    buttons.forEach((button) => {
+      const active = button === selected;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function loadWorkspaceSubtab(subtabId) {
+    switch (subtabId) {
+      case "life-sub-radar": return loadLifeRadar();
+      case "life-sub-history": return loadLifeHistory();
+      case "habit-sub-analytics": return loadHabitsAnalytics();
+      case "spiritual-sub-salah": return loadSpiritualDay(currentSpiritualDateIso);
+      case "spiritual-sub-quran": return loadQuranHistory();
+      case "spiritual-sub-report": return loadSpiritualReport(spiritualReportPeriod);
+    }
+  }
+
+  function activateMainTab(targetTabId) {
       const btn = Array.from(navItems).find((item) => item.getAttribute("data-tab") === targetTabId);
       if (!btn) return;
-      navItems.forEach((i) => i.classList.remove("active"));
+      navItems.forEach((item) => {
+        item.classList.toggle("active", item === btn);
+        if (item === btn) item.setAttribute("aria-current", "page");
+        else item.removeAttribute("aria-current");
+      });
       tabPanels.forEach((p) => p.classList.remove("active"));
 
-      btn.classList.add("active");
       const targetPanel = document.getElementById(targetTabId);
       if (targetPanel) targetPanel.classList.add("active");
       updateWorkspaceIntro(targetTabId);
@@ -1651,16 +1677,10 @@
       haptic("light");
       window.scrollTo({ top: 0, behavior: "smooth" });
 
-      const lifeHistory = document.getElementById("life-sub-history");
-      if (targetTabId === "tab-life" && lifeHistory?.classList.contains("active") && !dataCache.lifeHistory) {
-        loadLifeHistory();
-      }
+      loadWorkspaceSubtab(targetPanel?.querySelector(".subtab-content.active")?.id);
 
       if (targetTabId === "tab-admin") {
         loadAdminPanel();
-      }
-      if (targetTabId === "tab-spiritual") {
-        loadSpiritualDay(currentSpiritualDateIso);
       }
       if (targetTabId === "tab-reports") {
         loadReportsDashboard(currentReportPeriod);
@@ -1671,6 +1691,7 @@
   }
 
   navItems.forEach((btn) => {
+    if (btn.classList.contains("active")) btn.setAttribute("aria-current", "page");
     btn.addEventListener("click", () => activateMainTab(btn.getAttribute("data-tab")));
   });
 
@@ -1721,7 +1742,7 @@
     const nextIndex = dx > 0
       ? (current + 1) % visibleItems.length
       : (current - 1 + visibleItems.length) % visibleItems.length;
-    activateMainTab(visibleItems[nextIndex].getAttribute("data-tab"), dx > 0 ? 1 : -1);
+    activateMainTab(visibleItems[nextIndex].getAttribute("data-tab"));
   }, { passive: true });
   updateWorkspaceIntro("tab-habits");
 
@@ -1730,11 +1751,13 @@
   if (adminUsersTab) adminUsersTab.hidden = !FEATURE_FLAGS.adminUsers;
   if (!FEATURE_FLAGS.adminUsers && adminUsersSection) adminUsersSection.hidden = true;
 
-  document.querySelectorAll("[data-admin-section]").forEach((button) => {
+  const adminSectionButtons = document.querySelectorAll("[data-admin-section]");
+  adminSectionButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.classList.contains("active")));
     button.addEventListener("click", () => {
       if (button.hidden) return;
       const target = button.dataset.adminSection;
-      document.querySelectorAll("[data-admin-section]").forEach((item) => item.classList.toggle("active", item === button));
+      setSegmentSelection(adminSectionButtons, button);
       document.querySelectorAll(".admin-section-card").forEach((section) => {
         section.hidden = section.id !== target;
       });
@@ -1753,9 +1776,8 @@
   function activateAppearanceSection(target) {
     const panel = document.getElementById(target);
     if (!panel) return;
-    document.querySelectorAll("[data-appearance-section]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.appearanceSection === target);
-    });
+    const buttons = [...document.querySelectorAll("[data-appearance-section]")];
+    setSegmentSelection(buttons, buttons.find((button) => button.dataset.appearanceSection === target));
     document.querySelectorAll(".appearance-setting-panel").forEach((section) => {
       section.hidden = section !== panel;
     });
@@ -1798,49 +1820,32 @@
     showToast("اندازه‌های خوانای پیش‌فرض بازگردانده شدند", "success");
   });
 
-  // Segmented Controls (Sub-tabs)
-  document.querySelectorAll(".segmented-control").forEach((segControl) => {
-    segControl.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const subtabId = btn.getAttribute("data-subtab");
-        // History view buttons use the same visual segmented control but are
-        // not workspace subtabs. Do not let the generic handler blank the tab.
-        if (!subtabId) return;
-        const parentSection = btn.closest(".tab-panel");
-        if (!parentSection) return;
+  document.querySelectorAll(".workspace-subnav").forEach((control) => {
+    const panel = control.closest(".tab-panel");
+    const buttons = [...control.querySelectorAll("[data-subtab]")];
+    const sections = panel.querySelectorAll(":scope > .subtab-content");
+    const savedKey = `notionyar_subtab_${panel.id}`;
 
-        parentSection.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
-        parentSection.querySelectorAll(".subtab-content").forEach((c) => c.classList.remove("active"));
+    function selectSubtab(button) {
+      setSegmentSelection(buttons, button);
+      sections.forEach((section) => section.classList.toggle("active", section.id === button.dataset.subtab));
+    }
 
-        btn.classList.add("active");
-        const targetContent = document.getElementById(subtabId);
-        if (targetContent) targetContent.classList.add("active");
-        if (parentSection.id) sessionStorage.setItem(`notionyar_subtab_${parentSection.id}`, subtabId);
+    const savedSubtab = sessionStorage.getItem(savedKey);
+    const selected = buttons.find((button) => button.dataset.subtab === savedSubtab)
+      || buttons.find((button) => button.classList.contains("active"));
+    if (selected) selectSubtab(selected);
 
+    buttons.forEach((button) => {
+      button.setAttribute("aria-controls", button.dataset.subtab);
+      button.addEventListener("click", () => {
+        selectSubtab(button);
+        sessionStorage.setItem(savedKey, button.dataset.subtab);
         haptic("light");
         window.scrollTo({ top: 0, behavior: "smooth" });
-
-        // Dynamic Loading for Analytics/Reports
-        if (subtabId === "life-sub-radar") loadLifeRadar();
-        if (subtabId === "life-sub-history") loadLifeHistory();
-        if (subtabId === "habit-sub-analytics") loadHabitsAnalytics();
-        if (subtabId === "spiritual-sub-quran") loadQuranHistory();
-        if (subtabId === "spiritual-sub-report") loadSpiritualReport(spiritualReportPeriod);
+        loadWorkspaceSubtab(button.dataset.subtab);
       });
     });
-  });
-
-  // Restore the last workspace view so repeated daily use starts where it left off.
-  document.querySelectorAll(".tab-panel").forEach((panel) => {
-    const savedSubtab = sessionStorage.getItem(`notionyar_subtab_${panel.id}`);
-    if (!savedSubtab) return;
-    const savedButton = panel.querySelector(`[data-subtab="${savedSubtab}"]`);
-    const savedContent = document.getElementById(savedSubtab);
-    if (!savedButton || !savedContent) return;
-    panel.querySelectorAll(".segmented-control .seg-btn").forEach((item) => item.classList.remove("active"));
-    panel.querySelectorAll(".subtab-content").forEach((item) => item.classList.remove("active"));
-    savedButton.classList.add("active");
-    savedContent.classList.add("active");
   });
 
   const scrollTopButton = document.getElementById("btnScrollTop");
@@ -1916,292 +1921,246 @@
     menu.style.removeProperty("visibility");
   }
 
+  function getDatePickerValue(target) {
+    const values = {
+      life: selectedLifeDate,
+      habits: currentHabitDateIso,
+      spiritual: currentSpiritualDateIso,
+      quran: selectedQuranDateIso,
+      life_from: customLifeStartDate,
+      life_to: customLifeEndDate,
+      spiritual_bulk_from: spBulkCustomFromIso,
+      spiritual_bulk_to: spBulkCustomToIso,
+      habit_analytics_from: customHabitAnalyticsStartDate,
+      habit_analytics_to: customHabitAnalyticsEndDate,
+      spiritual_report_from: customSpiritualReportStartDate,
+      spiritual_report_to: customSpiritualReportEndDate,
+      edit_life: document.getElementById("editLifeDateIso")?.value,
+      note: document.getElementById("noteDate")?.value,
+    };
+    return String(values[target] || currentDateIso).split(/[T ]/)[0];
+  }
+
+  function applyPersianDate(target, isoDate) {
+    if (target === "life") {
+      selectedLifeDate = isoDate;
+      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-life-today") && isoDate === getDateFromOffset(0)));
+      updateDateBadge("life", null, isoDate);
+    } else if (target === "habits") {
+      currentHabitDateIso = isoDate;
+      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-habit-today") && isoDate === getDateFromOffset(0)));
+      loadHabitsForDate(currentHabitDateIso);
+    } else if (target === "spiritual") {
+      currentSpiritualDateIso = isoDate;
+      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-spiritual-today") && isoDate === getDateFromOffset(0)));
+      updateSpiritualDateBadge(null, isoDate);
+      loadSpiritualDay(currentSpiritualDateIso);
+    } else if (target === "quran") {
+      selectedQuranDateIso = isoDate;
+      document.querySelectorAll("[data-quran-offset]").forEach((b) => b.classList.remove("active"));
+      updateQuranDateBadge(null, isoDate);
+    } else if (target === "life_from") {
+      customLifeStartDate = isoDate;
+      lifeHistoryPage = 1;
+      const btn = document.getElementById("btnLifeRangeFrom");
+      if (btn) btn.textContent = `📅 از ${formatIsoToJalaliDisplay(isoDate)}`;
+      renderFilteredLifeHistory();
+    } else if (target === "life_to") {
+      customLifeEndDate = isoDate;
+      lifeHistoryPage = 1;
+      const btn = document.getElementById("btnLifeRangeTo");
+      if (btn) btn.textContent = `📅 تا ${formatIsoToJalaliDisplay(isoDate)}`;
+      renderFilteredLifeHistory();
+    } else if (target === "spiritual_bulk_from") {
+      spBulkCustomFromIso = isoDate;
+      spBulkActivePreset = null;
+      document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
+      const btn = document.getElementById("btnSpBulkFrom");
+      if (btn) btn.textContent = `📅 از: ${formatIsoToJalaliDisplay(isoDate)}`;
+      updateSpBulkRangeBadge();
+    } else if (target === "spiritual_bulk_to") {
+      spBulkCustomToIso = isoDate;
+      spBulkActivePreset = null;
+      document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
+      const btn = document.getElementById("btnSpBulkTo");
+      if (btn) btn.textContent = `📅 تا: ${formatIsoToJalaliDisplay(isoDate)}`;
+      updateSpBulkRangeBadge();
+    } else if (target === "habit_analytics_from") {
+      customHabitAnalyticsStartDate = isoDate;
+      updateAnalyticsCustomRangeLabels("habit");
+      if (customHabitAnalyticsEndDate) loadHabitsAnalytics("custom");
+    } else if (target === "habit_analytics_to") {
+      customHabitAnalyticsEndDate = isoDate;
+      updateAnalyticsCustomRangeLabels("habit");
+      if (customHabitAnalyticsStartDate) loadHabitsAnalytics("custom");
+    } else if (target === "spiritual_report_from") {
+      customSpiritualReportStartDate = isoDate;
+      spiritualReportPage = 1;
+      updateAnalyticsCustomRangeLabels("spiritual");
+      if (customSpiritualReportEndDate) loadSpiritualReport("custom");
+    } else if (target === "spiritual_report_to") {
+      customSpiritualReportEndDate = isoDate;
+      spiritualReportPage = 1;
+      updateAnalyticsCustomRangeLabels("spiritual");
+      if (customSpiritualReportStartDate) loadSpiritualReport("custom");
+    } else if (target === "edit_life") {
+      const isoInput = document.getElementById("editLifeDateIso");
+      const display = document.getElementById("editLifeDateDisplay");
+      if (isoInput) isoInput.value = isoDate;
+      if (display) display.textContent = `📅 ${formatIsoToJalaliDisplay(isoDate)}`;
+    } else if (target === "note") {
+      updateNoteDateControl(isoDate);
+    }
+
+  }
+
   function initPersianDatePickerModal() {
     const modal = document.getElementById("persianDateModal");
-    const daySelect = document.getElementById("shamsiDaySelect");
+    const days = document.getElementById("shamsiCalendarDays");
+    const title = document.getElementById("shamsiMonthTitle");
+    const preview = document.getElementById("shamsiDatePreview");
+    const monthToggle = document.getElementById("shamsiMonthToggle");
+    const monthControls = document.getElementById("shamsiMonthControls");
     const monthSelect = document.getElementById("shamsiMonthSelect");
     const yearSelect = document.getElementById("shamsiYearSelect");
-    const preview = document.getElementById("shamsiDatePreview");
-    const btnConfirm = document.getElementById("btnConfirmShamsiDate");
-    const btnClose = document.getElementById("btnDateModalClose");
+    const weekdays = Array.from(days.parentElement.tHead.rows[0].cells, (cell) => cell.textContent);
+    const arrowOffsets = new Map([["ArrowRight", -1], ["ArrowLeft", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
+    let target;
+    let selectedIso;
+    let todayIso;
+    let year;
+    let month;
+
+    PERSIAN_MONTH_NAMES.forEach((name, index) => monthSelect.add(new Option(name, index + 1)));
+
+    function showMonthControls(show) {
+      monthControls.hidden = !show;
+      monthToggle.setAttribute("aria-expanded", String(show));
+    }
+
+    function renderMonth(focusIso = selectedIso) {
+      const [firstYear, firstMonth, firstDate] = jalaliToGregorian(year, month, 1);
+      const firstDay = new Date(Date.UTC(firstYear, firstMonth - 1, firstDate));
+      const nextMonth = month === 12 ? [year + 1, 1] : [year, month + 1];
+      const [nextYear, nextGregorianMonth, nextDay] = jalaliToGregorian(...nextMonth, 1);
+      const nextFirstDay = new Date(Date.UTC(nextYear, nextGregorianMonth - 1, nextDay));
+      const leadingDays = (firstDay.getUTCDay() + 1) % 7;
+      const cursor = new Date(firstDay);
+      cursor.setUTCDate(cursor.getUTCDate() - leadingDays);
+
+      title.textContent = `${PERSIAN_MONTH_NAMES[month - 1]} ${toPersianDigits(year)}`;
+      monthSelect.value = month;
+      if (!Array.from(yearSelect.options).some((option) => Number(option.value) === year)) {
+        yearSelect.replaceChildren();
+        for (let optionYear = Math.min(1300, year); optionYear <= Math.max(1500, year); optionYear++) {
+          yearSelect.add(new Option(toPersianDigits(optionYear), optionYear));
+        }
+      }
+      yearSelect.value = year;
+      days.replaceChildren();
+
+      let firstButton;
+      let focusButton;
+      while (cursor < nextFirstDay) {
+        const row = days.insertRow();
+        for (let column = 0; column < 7; column++) {
+          const iso = cursor.toISOString().slice(0, 10);
+          const [jy, jm, jd] = gregorianToJalali(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, cursor.getUTCDate());
+          const inMonth = cursor >= firstDay && cursor < nextFirstDay;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "persian-calendar-day";
+          button.dataset.date = iso;
+          button.classList.toggle("is-adjacent", !inMonth);
+          button.tabIndex = -1;
+          button.setAttribute("aria-pressed", String(iso === selectedIso));
+          if (iso === todayIso) button.setAttribute("aria-current", "date");
+          button.setAttribute("aria-label", `${weekdays[column]} ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`);
+          button.appendChild(document.createElement("span")).textContent = toPersianDigits(jd);
+          row.insertCell().appendChild(button);
+          if (inMonth && !firstButton) firstButton = button;
+          if (inMonth && iso === focusIso) focusButton = button;
+          cursor.setUTCDate(cursor.getUTCDate() + 1);
+        }
+      }
+      const tabStop = focusButton || firstButton;
+      tabStop.tabIndex = 0;
+      return tabStop;
+    }
+
+    function showDate(isoDate) {
+      [year, month] = gregorianToJalali(...isoDate.split("-").map(Number));
+      return renderMonth(isoDate);
+    }
+
+    function selectDate(isoDate) {
+      selectedIso = isoDate;
+      preview.textContent = formatIsoToJalaliWithWeekday(isoDate);
+      return showDate(isoDate);
+    }
+
+    function moveMonth(offset) {
+      month += offset;
+      if (month === 0 || month === 13) {
+        year += offset;
+        month = offset < 0 ? 12 : 1;
+      }
+      renderMonth();
+    }
 
     function closeDateModal() {
-      if (modal?.open && typeof modal.close === "function") modal.close();
-      else if (modal) modal.style.display = "none";
+      if (modal.open) modal.close();
     }
 
-    const customDateDropdowns = {
-      day: { select: daySelect, trigger: document.getElementById("shamsiDayTrigger"), label: document.getElementById("shamsiDaySelected"), menu: document.getElementById("shamsiDayMenu") },
-      month: { select: monthSelect, trigger: document.getElementById("shamsiMonthTrigger"), label: document.getElementById("shamsiMonthSelected"), menu: document.getElementById("shamsiMonthMenu") },
-      year: { select: yearSelect, trigger: document.getElementById("shamsiYearTrigger"), label: document.getElementById("shamsiYearSelected"), menu: document.getElementById("shamsiYearMenu") },
-    };
-
-    function syncCustomDateDropdown(kind) {
-      const control = customDateDropdowns[kind];
-      if (!control?.select || !control.menu || !control.label) return;
-      control.menu.innerHTML = "";
-      Array.from(control.select.options).forEach((option) => {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "custom-date-option";
-        item.dataset.value = option.value;
-        item.setAttribute("role", "option");
-        item.setAttribute("aria-selected", String(option.value === control.select.value));
-        item.textContent = option.textContent;
-        item.addEventListener("click", (event) => {
-          event.stopPropagation();
-          control.select.value = option.value;
-          control.select.dispatchEvent(new Event("change", { bubbles: true }));
-          closeCustomDateDropdown(control.dropdown || control.trigger?.closest(".custom-date-dropdown"));
-        });
-        control.menu.appendChild(item);
-      });
-      const selected = control.select.options[control.select.selectedIndex];
-      control.label.textContent = selected?.textContent || "انتخاب کنید";
-      control.menu.querySelectorAll(".custom-date-option").forEach((item) => item.classList.toggle("active", item.dataset.value === control.select.value));
-    }
-    window.__notionyarSyncDateDropdown = syncCustomDateDropdown;
-
-    function closeCustomDateDropdown(dropdown) {
-      if (!dropdown) return;
-      dropdown.classList.remove("open", "dropup");
-      dropdown.querySelector(".custom-date-trigger")?.setAttribute("aria-expanded", "false");
-      const menu = dropdown._dateMenu;
-      menu?.classList.remove("portal-open");
-      if (menu) menu.style.cssText = "";
-    }
-
-    Object.entries(customDateDropdowns).forEach(([kind, control]) => {
-      control.dropdown = control.trigger?.closest(".custom-date-dropdown");
-      if (control.dropdown) control.dropdown._dateMenu = control.menu;
-      control.trigger?.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const dropdown = control.dropdown;
-        const open = dropdown.classList.toggle("open");
-        document.querySelectorAll(".custom-date-dropdown.open").forEach((other) => {
-          if (other !== dropdown) closeCustomDateDropdown(other);
-        });
-        if (open) {
-          const portalHost = modal?.open ? modal : document.body;
-          if (control.menu.parentElement !== portalHost) portalHost.appendChild(control.menu);
-          control.menu.classList.add("portal-open");
-          dropdown.classList.add("dropup");
-          placePortalMenu(control.menu, control.trigger, {
-            placement: "above",
-            maxHeight: Math.min(420, Math.floor((window.visualViewport?.height || window.innerHeight) * .56)),
-            zIndex: 1200,
-          });
-        } else {
-          closeCustomDateDropdown(dropdown);
-        }
-        control.trigger.setAttribute("aria-expanded", String(open));
-      });
-      control.select?.addEventListener("change", () => syncCustomDateDropdown(kind));
+    document.getElementById("shamsiPreviousMonth").addEventListener("click", () => moveMonth(-1));
+    document.getElementById("shamsiNextMonth").addEventListener("click", () => moveMonth(1));
+    monthToggle.addEventListener("click", () => {
+      showMonthControls(monthControls.hidden);
+      if (!monthControls.hidden) monthSelect.focus();
     });
-    document.addEventListener("click", () => {
-      document.querySelectorAll(".custom-date-dropdown.open").forEach((dropdown) => {
-        closeCustomDateDropdown(dropdown);
-      });
+    monthControls.addEventListener("change", () => {
+      month = Number(monthSelect.value);
+      year = Number(yearSelect.value);
+      renderMonth();
     });
-
-    function updateDays() {
-      const m = parseInt(monthSelect.value, 10);
-      const maxDays = m <= 6 ? 31 : (m <= 11 ? 30 : 29);
-      const currentSelectedDay = parseInt(daySelect.value, 10) || 1;
-
-      daySelect.innerHTML = "";
-      for (let d = 1; d <= maxDays; d++) {
-        const opt = document.createElement("option");
-        opt.value = d;
-        opt.textContent = toPersianDigits(d);
-        if (d === Math.min(currentSelectedDay, maxDays)) opt.selected = true;
-        daySelect.appendChild(opt);
-      }
-      syncCustomDateDropdown("day");
-      updatePreview();
-    }
-
-    function updatePreview() {
-      const d = daySelect.value;
-      const m = monthSelect.value;
-      const y = yearSelect.value;
-      preview.textContent = `${toPersianDigits(d)} ${PERSIAN_MONTH_NAMES[m - 1]} ${toPersianDigits(y)}`;
-    }
-
-    monthSelect?.addEventListener("change", updateDays);
-    daySelect?.addEventListener("change", updatePreview);
-    yearSelect?.addEventListener("change", updatePreview);
-    syncCustomDateDropdown("day");
-    syncCustomDateDropdown("month");
-    window.__notionyarSyncDateDropdown?.("year");
-
-    btnClose?.addEventListener("click", () => {
-      document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
+    days.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-date]");
+      if (button) selectDate(button.dataset.date).focus();
+    });
+    days.addEventListener("keydown", (event) => {
+      const offset = arrowOffsets.get(event.key);
+      const date = event.target.dataset.date;
+      if (!offset || !date) return;
+      event.preventDefault();
+      showDate(isoDatePlusDays(date, offset)).focus();
+    });
+    document.getElementById("shamsiToday").addEventListener("click", () => selectDate(todayIso).focus());
+    document.getElementById("btnDateModalClose").addEventListener("click", closeDateModal);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) closeDateModal();
+    });
+    document.getElementById("btnConfirmShamsiDate").addEventListener("click", () => {
       closeDateModal();
-    });
-
-    modal?.addEventListener("click", (e) => {
-      if (e.target === modal) {
-        document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
-        closeDateModal();
-      }
-    });
-
-    btnConfirm?.addEventListener("click", () => {
-      const jy = parseInt(yearSelect.value, 10);
-      const jm = parseInt(monthSelect.value, 10);
-      const jd = parseInt(daySelect.value, 10);
-
-      const [gy, gm, gd] = jalaliToGregorian(jy, jm, jd);
-      const isoDate = `${gy}-${String(gm).padStart(2, "0")}-${String(gd).padStart(2, "0")}`;
-
-      if (activeDatePickerTarget === "life") {
-        selectedLifeDate = isoDate;
-        document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-life-today") && isoDate === getDateFromOffset(0)));
-        updateDateBadge("life", null, isoDate);
-      } else if (activeDatePickerTarget === "habits") {
-        currentHabitDateIso = isoDate;
-        document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-habit-today") && isoDate === getDateFromOffset(0)));
-        loadHabitsForDate(currentHabitDateIso);
-      } else if (activeDatePickerTarget === "spiritual") {
-        currentSpiritualDateIso = isoDate;
-        document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-spiritual-today") && isoDate === getDateFromOffset(0)));
-        updateSpiritualDateBadge(null, isoDate);
-        loadSpiritualDay(currentSpiritualDateIso);
-      } else if (activeDatePickerTarget === "quran") {
-        selectedQuranDateIso = isoDate;
-        document.querySelectorAll("[data-quran-offset]").forEach((b) => b.classList.remove("active"));
-        updateQuranDateBadge(null, isoDate);
-      } else if (activeDatePickerTarget === "life_from") {
-        customLifeStartDate = isoDate;
-        lifeHistoryPage = 1;
-        const btn = document.getElementById("btnLifeRangeFrom");
-        if (btn) btn.textContent = `📅 از ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]}`;
-        renderFilteredLifeHistory();
-      } else if (activeDatePickerTarget === "life_to") {
-        customLifeEndDate = isoDate;
-        lifeHistoryPage = 1;
-        const btn = document.getElementById("btnLifeRangeTo");
-        if (btn) btn.textContent = `📅 تا ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]}`;
-        renderFilteredLifeHistory();
-      } else if (activeDatePickerTarget === "spiritual_bulk_from") {
-        spBulkCustomFromIso = isoDate;
-        spBulkActivePreset = null;
-        document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
-        const btn = document.getElementById("btnSpBulkFrom");
-        if (btn) btn.innerHTML = `<span>📅 از: ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]}</span>`;
-        updateSpBulkRangeBadge();
-      } else if (activeDatePickerTarget === "spiritual_bulk_to") {
-        spBulkCustomToIso = isoDate;
-        spBulkActivePreset = null;
-        document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
-        const btn = document.getElementById("btnSpBulkTo");
-        if (btn) btn.innerHTML = `<span>📅 تا: ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]}</span>`;
-        updateSpBulkRangeBadge();
-      } else if (activeDatePickerTarget === "habit_analytics_from") {
-        customHabitAnalyticsStartDate = isoDate;
-        updateAnalyticsCustomRangeLabels("habit");
-        if (customHabitAnalyticsEndDate) loadHabitsAnalytics("custom");
-      } else if (activeDatePickerTarget === "habit_analytics_to") {
-        customHabitAnalyticsEndDate = isoDate;
-        updateAnalyticsCustomRangeLabels("habit");
-        if (customHabitAnalyticsStartDate) loadHabitsAnalytics("custom");
-      } else if (activeDatePickerTarget === "spiritual_report_from") {
-        customSpiritualReportStartDate = isoDate;
-        spiritualReportPage = 1;
-        updateAnalyticsCustomRangeLabels("spiritual");
-        if (customSpiritualReportEndDate) loadSpiritualReport("custom");
-      } else if (activeDatePickerTarget === "spiritual_report_to") {
-        customSpiritualReportEndDate = isoDate;
-        spiritualReportPage = 1;
-        updateAnalyticsCustomRangeLabels("spiritual");
-        if (customSpiritualReportStartDate) loadSpiritualReport("custom");
-      } else if (activeDatePickerTarget === "edit_life") {
-        const isoInput = document.getElementById("editLifeDateIso");
-        const display = document.getElementById("editLifeDateDisplay");
-        if (isoInput) isoInput.value = isoDate;
-        if (display) display.textContent = `📅 ${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`;
-      } else if (activeDatePickerTarget === "note") {
-        updateNoteDateControl(isoDate);
-      }
-
-      document.querySelectorAll(".custom-date-dropdown.open").forEach(closeCustomDateDropdown);
-      closeDateModal();
+      applyPersianDate(target, selectedIso);
       haptic("medium");
       showToast("تاریخ شمسی انتخاب شد", "success");
     });
+
+    return (pickerTarget) => {
+      target = pickerTarget;
+      todayIso = getDateFromOffset(0);
+      const initialIso = getDatePickerValue(target);
+      showMonthControls(false);
+      const initialDate = new Date(initialIso + "T00:00:00Z");
+      const valid = Number.isFinite(initialDate.getTime()) && initialDate.toISOString().slice(0, 10) === initialIso;
+      const dayButton = selectDate(valid ? initialIso : todayIso);
+      modal.showModal();
+      dayButton.focus();
+      haptic("light");
+    };
   }
 
-  function openPersianDatePicker(target) {
-    activeDatePickerTarget = target;
-    const modal = document.getElementById("persianDateModal");
-    const daySelect = document.getElementById("shamsiDaySelect");
-    const monthSelect = document.getElementById("shamsiMonthSelect");
-    const yearSelect = document.getElementById("shamsiYearSelect");
-
-    let currentIso = currentDateIso;
-    if (target === "life") currentIso = selectedLifeDate;
-    if (target === "habits") currentIso = currentHabitDateIso;
-    if (target === "spiritual") currentIso = currentSpiritualDateIso;
-    if (target === "quran") currentIso = selectedQuranDateIso;
-    if (target === "life_from") currentIso = customLifeStartDate || currentDateIso;
-    if (target === "life_to") currentIso = customLifeEndDate || currentDateIso;
-    if (target === "spiritual_bulk_from") currentIso = spBulkCustomFromIso || currentDateIso;
-    if (target === "spiritual_bulk_to") currentIso = spBulkCustomToIso || currentDateIso;
-    if (target === "habit_analytics_from") currentIso = customHabitAnalyticsStartDate || currentDateIso;
-    if (target === "habit_analytics_to") currentIso = customHabitAnalyticsEndDate || currentDateIso;
-    if (target === "spiritual_report_from") currentIso = customSpiritualReportStartDate || currentDateIso;
-    if (target === "spiritual_report_to") currentIso = customSpiritualReportEndDate || currentDateIso;
-    if (target === "edit_life") currentIso = document.getElementById("editLifeDateIso")?.value || currentDateIso;
-    if (target === "note") currentIso = document.getElementById("noteDate")?.value || currentDateIso;
-
-    if (typeof currentIso === "string") {
-      currentIso = currentIso.split("T")[0].split(" ")[0].trim();
-    }
-    const parts = (currentIso || "").split("-").map(Number);
-    let jy, jm, jd;
-    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-      [jy, jm, jd] = gregorianToJalali(parts[0], parts[1], parts[2]);
-    } else {
-      const todayParts = currentDateIso.split("-").map(Number);
-      [jy, jm, jd] = gregorianToJalali(todayParts[0], todayParts[1], todayParts[2]);
-    }
-
-    // Populate years around current Jalali year
-    yearSelect.innerHTML = "";
-    for (let y = jy - 2; y <= jy + 2; y++) {
-      const opt = document.createElement("option");
-      opt.value = y;
-      opt.textContent = toPersianDigits(y);
-      if (y === jy) opt.selected = true;
-      yearSelect.appendChild(opt);
-    }
-    window.__notionyarSyncDateDropdown?.("year");
-
-    monthSelect.value = jm;
-    window.__notionyarSyncDateDropdown?.("month");
-
-    // Populate days
-    const maxDays = jm <= 6 ? 31 : (jm <= 11 ? 30 : 29);
-    daySelect.innerHTML = "";
-    for (let d = 1; d <= maxDays; d++) {
-      const opt = document.createElement("option");
-      opt.value = d;
-      opt.textContent = toPersianDigits(d);
-      if (d === jd) opt.selected = true;
-      daySelect.appendChild(opt);
-    }
-    window.__notionyarSyncDateDropdown?.("day");
-
-    const preview = document.getElementById("shamsiDatePreview");
-    preview.textContent = `${toPersianDigits(jd)} ${PERSIAN_MONTH_NAMES[jm - 1]} ${toPersianDigits(jy)}`;
-
-    modal.style.removeProperty("display");
-    if (typeof modal.showModal === "function") modal.showModal();
-    else modal.style.display = "flex";
-    haptic("light");
-  }
-
+  const openPersianDatePicker = initPersianDatePickerModal();
   document.getElementById("btnOpenLifePicker")?.addEventListener("click", () => openPersianDatePicker("life"));
   document.getElementById("btnOpenHabitPicker")?.addEventListener("click", () => openPersianDatePicker("habits"));
   document.getElementById("btnLifeRangeFrom")?.addEventListener("click", () => openPersianDatePicker("life_from"));
@@ -2255,8 +2214,11 @@
 
       grp.types.forEach((tName) => {
         const typeMeta = lifeOptionsData.all_types[tName] || { name: tName, emoji: "🌱", modes: [] };
-        const tile = document.createElement("div");
+        const tile = document.createElement("button");
+        tile.type = "button";
         tile.className = "life-tile";
+        tile.setAttribute("aria-pressed", String(selectedLifeType === typeMeta.name));
+        tile.classList.toggle("active", selectedLifeType === typeMeta.name);
         tile.innerHTML = `
           <span class="tile-emoji">${typeMeta.emoji}</span>
           <span class="tile-name">${typeMeta.name}</span>
@@ -2277,8 +2239,7 @@
     selectedLifeType = typeMeta.name;
     selectedLifeModes = []; // reset selected modes on new type
 
-    document.querySelectorAll(".life-tile").forEach((t) => t.classList.remove("active"));
-    tileEl.classList.add("active");
+    setSegmentSelection(document.querySelectorAll(".life-tile"), tileEl);
 
     const modesBox = document.getElementById("lifeModesContainer");
     const modesChips = document.getElementById("lifeModesChips");
@@ -2293,6 +2254,7 @@
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "mode-chip";
+        chip.setAttribute("aria-pressed", "false");
         chip.innerHTML = `<span>${m.emoji}</span> <span>${m.name}</span>`;
 
         chip.addEventListener("click", () => {
@@ -2304,6 +2266,7 @@
             selectedLifeModes.push(m.name);
             chip.classList.add("active");
           }
+          chip.setAttribute("aria-pressed", String(idx === -1));
           haptic("light");
           updateLifeSubmitButton();
         });
@@ -3316,6 +3279,7 @@
       tabHabits?.classList.toggle("stealth-active", isStealthMode);
       tabSpiritual?.classList.toggle("stealth-active", isStealthMode);
       btnToggle?.classList.toggle("active", isStealthMode);
+      btnToggle?.setAttribute("aria-pressed", String(isStealthMode));
     }
 
     applyStealthState();
@@ -3503,7 +3467,7 @@
         const stealthLevelText = isDone ? "[OK]" : "[--]";
 
         card.innerHTML = `
-          <div class="habit-check-circle">${isDone ? "✓" : ""}</div>
+          <button type="button" class="habit-check-circle" aria-label="انجام ${escapeReportText(h.name)}" aria-pressed="${Boolean(isDone)}">${isDone ? "✓" : ""}</button>
           <div class="habit-info">
             <div class="habit-name-row">
               <span class="habit-emoji">${h.emoji}</span>
@@ -5777,7 +5741,7 @@
             <div style="font-size:12px; color:var(--button-color); margin-top:2px;">صفحات: <b>${toPersianDigits(item.pages)}</b></div>
             <div style="font-size:11px; color:var(--hint-color); margin-top:2px;">📅 ${toPersianDigits(item.shamsi_date || item.date_iso)}</div>
           </div>
-          <button type="button" class="btn-text-action btn-del-quran" style="color:var(--danger-color);" data-id="${item.id}" title="حذف این رکورد">🗑</button>
+          <button type="button" class="btn-text-action btn-del-quran" style="color:var(--danger-color);" data-id="${item.id}" aria-label="حذف رکورد تلاوت" title="حذف این رکورد"><i data-lucide="trash-2" aria-hidden="true"></i></button>
         `;
 
         div.querySelector(".btn-del-quran")?.addEventListener("click", async (e) => {
@@ -7137,11 +7101,12 @@
     });
   });
 
-  document.querySelectorAll("[data-report-section-target]").forEach((button) => {
+  const reportSectionButtons = document.querySelectorAll("[data-report-section-target]");
+  reportSectionButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.classList.contains("active")));
     button.addEventListener("click", () => {
       const target = button.dataset.reportSectionTarget || "overview";
-      document.querySelectorAll("[data-report-section-target]").forEach((item) => item.classList.remove("active"));
-      button.classList.add("active");
+      setSegmentSelection(reportSectionButtons, button);
       document.querySelectorAll("[data-report-section]").forEach((panel) => {
         panel.hidden = panel.dataset.reportSection !== target;
       });

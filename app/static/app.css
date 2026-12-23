@@ -1537,10 +1537,6 @@ select:-webkit-autofill:focus {
   animation: fadeIn 0.15s ease-out;
 }
 
-#persianDateModal {
-  z-index: 1000 !important;
-}
-
 dialog.modal-backdrop {
   width: 100vw;
   max-width: none;
@@ -1613,35 +1609,208 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   background: rgba(59, 130, 246, 0.15);
 }
 
-/* Shamsi Date Picker Modal Layout */
-.shamsi-picker-row {
+/* Persian calendar */
+#persianDateModal {
+  align-items: center;
+  justify-content: center;
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  background: rgb(16 12 22 / 65%);
+}
+
+.persian-calendar {
+  --calendar-surface: #242128;
+  --calendar-top: #38265c;
+  --calendar-text: #f9f5ff;
+  --calendar-muted: #b6a8c0;
+  --calendar-outline: #5b5064;
+  --calendar-hover: #3b3047;
+  --calendar-focus: #c6a9ff;
+  --calendar-accent: #7438e9;
+  width: min(100%, 440px);
+  max-height: 100%;
+  padding: clamp(12px, 4vw, 24px);
+  color: var(--calendar-text);
+  background: radial-gradient(ellipse 70% 40% at 50% 0%, var(--calendar-top), transparent), var(--calendar-surface);
+  border-radius: clamp(24px, 7vw, 36px);
+  box-shadow: 0 18px 56px rgb(13 7 24 / 35%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  color-scheme: dark;
+}
+
+[data-theme="light"] .persian-calendar {
+  --calendar-surface: #fffaff;
+  --calendar-top: #eee2ff;
+  --calendar-text: #281d33;
+  --calendar-muted: #65576f;
+  --calendar-outline: #a292af;
+  --calendar-hover: #eee4f8;
+  --calendar-focus: #6826cf;
+  color-scheme: light;
+}
+
+.persian-calendar button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.persian-calendar :is(button, select):focus-visible {
+  outline: 2px solid var(--calendar-focus);
+  outline-offset: 2px;
+}
+
+.persian-calendar-header {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: 4px;
+  margin-bottom: 12px;
+}
+
+.persian-calendar .persian-calendar-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--calendar-outline);
+  border-radius: 50%;
+}
+
+.persian-calendar .persian-calendar-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 1.25em;
+  font-weight: 800;
+}
+
+.persian-calendar-arrow svg { width: 19px; height: 19px; }
+.persian-calendar-title svg { width: 14px; height: 14px; }
+
+.persian-calendar-month-controls:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.picker-col {
-  display: flex;
-  flex-direction: column;
+.persian-calendar-month-controls label {
+  display: grid;
   gap: 4px;
+  color: var(--calendar-muted);
 }
 
-.picker-col label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--hint-color);
-}
-
-.shamsi-preview {
-  background: var(--input-bg);
-  border: 1px solid var(--card-border);
+.persian-calendar-month-controls select {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--calendar-outline);
   border-radius: 10px;
-  padding: 10px;
+  background: var(--calendar-surface);
+  color: var(--calendar-text);
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+
+.persian-calendar-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
   text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.persian-calendar-table th {
+  padding: 6px 1px 8px;
+  color: var(--calendar-muted);
+  font-size: clamp(9px, 2.75vw, 12px);
   font-weight: 700;
-  font-size: 13px;
-  color: var(--link-color);
+  overflow-wrap: anywhere;
+}
+
+.persian-calendar-table td { padding: 0; }
+
+.persian-calendar .persian-calendar-day {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  height: clamp(44px, 11vw, 52px);
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.1em;
+}
+
+.persian-calendar-day span {
+  display: grid;
+  place-items: center;
+  width: min(100%, 42px);
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+
+.persian-calendar .persian-calendar-day.is-adjacent { color: var(--calendar-muted); }
+.persian-calendar-day[aria-current="date"] span { border-color: var(--calendar-focus); }
+
+.persian-calendar-day[aria-pressed="true"] span {
+  background: var(--calendar-accent);
+  border-color: var(--calendar-accent);
+  color: #fff;
+  font-weight: 800;
+}
+
+.persian-calendar-footer {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  border-top: 1px solid var(--calendar-outline);
+}
+
+.persian-calendar-selection,
+.persian-calendar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.persian-calendar-selection output { font-weight: 700; }
+
+.persian-calendar :is(.persian-calendar-confirm, .persian-calendar-dismiss, .persian-calendar-link) {
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.persian-calendar .persian-calendar-confirm {
+  flex: 1;
+  background: var(--calendar-accent);
+  color: #fff;
+}
+
+.persian-calendar .persian-calendar-dismiss { border: 1px solid var(--calendar-outline); }
+.persian-calendar .persian-calendar-link { color: var(--calendar-focus); }
+
+@media (hover: hover) {
+  .persian-calendar :is(.persian-calendar-arrow, .persian-calendar-title, .persian-calendar-dismiss, .persian-calendar-link):hover,
+  .persian-calendar-day[aria-pressed="false"]:hover span { background: var(--calendar-hover); }
+  .persian-calendar .persian-calendar-confirm:hover { background: #6329d3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #persianDateModal { animation: none; }
 }
 
 /* ================= BOTTOM NAVIGATION ================= */
@@ -3135,91 +3304,9 @@ body {
 }
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 
-.shamsi-picker-row {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  overflow: visible !important;
-}
-.shamsi-picker-row .picker-col { min-width: 0 !important; gap: 5px !important; }
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 0 !important; }
-.shamsi-picker-row .picker-col label { display: block; padding: 0 0 5px !important; text-align: right !important; color: var(--hint-color); font-size: 12px; }
-.shamsi-picker-row select,
-#shamsiDaySelect,
-#shamsiMonthSelect,
-#shamsiYearSelect {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 44px !important;
-  padding: 8px 10px !important;
-  border: 1px solid var(--card-border) !important;
-  border-radius: var(--control-radius) !important;
-  background: var(--input-bg) !important;
-  color: var(--text-color) !important;
-  box-shadow: none !important;
-  appearance: menulist-button !important;
-  -webkit-appearance: menulist-button !important;
-  text-align: right !important;
-  text-align-last: right !important;
-  font-weight: 700;
-}
-.shamsi-picker-row select:focus { outline: 2px solid color-mix(in srgb, var(--link-color) 35%, transparent); outline-offset: 1px; }
 .habit-card .habit-actions-inline { width: auto !important; max-width: 100%; margin-inline-start: auto; flex: 0 0 auto; }
 @media (max-width: 520px) { .habit-card .habit-actions-inline { width: auto !important; margin-inline-start: auto; } }
 
-.custom-date-dropdown { position: relative; width: 100%; }
-.custom-date-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--control-radius);
-  background: var(--input-bg);
-  color: var(--text-color);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.custom-date-arrow { color: var(--link-color); font-size: 14px; }
-.custom-date-menu {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% + 6px);
-  display: none;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 5px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--control-radius);
-  background: var(--dropdown-bg, var(--card-bg));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .28);
-  z-index: 220;
-}
-.custom-date-dropdown.open .custom-date-menu { display: grid; gap: 3px; }
-.custom-date-option {
-  display: block;
-  width: 100%;
-  min-height: 38px;
-  padding: 7px 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-color);
-  font: inherit;
-  text-align: right;
-  cursor: pointer;
-}
-.custom-date-option:hover,
-.custom-date-option.active { border-color: color-mix(in srgb, var(--section-accent) 55%, var(--card-border)); background: color-mix(in srgb, var(--section-accent) 18%, var(--card-bg)); color: var(--text-color); }
-.date-select-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden !important; }
 
 /* V6.9.1: definitive control rules. These must remain last because older
    theme layers intentionally used static filter grids. */
@@ -3256,46 +3343,6 @@ body {
 }
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 
-.shamsi-picker-row {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  overflow: visible !important;
-}
-.shamsi-picker-row .picker-col { min-width: 0 !important; gap: 5px !important; }
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 0 !important; }
-.shamsi-picker-row .picker-col label {
-  display: block;
-  padding: 0 0 5px !important;
-  text-align: right !important;
-  color: var(--hint-color);
-  font-size: 12px;
-}
-.shamsi-picker-row select,
-#shamsiDaySelect,
-#shamsiMonthSelect,
-#shamsiYearSelect {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 44px !important;
-  padding: 8px 10px !important;
-  border: 1px solid var(--card-border) !important;
-  border-radius: var(--control-radius) !important;
-  background: var(--input-bg) !important;
-  color: var(--text-color) !important;
-  box-shadow: none !important;
-  appearance: menulist-button !important;
-  -webkit-appearance: menulist-button !important;
-  text-align: right !important;
-  text-align-last: right !important;
-  font-weight: 700;
-}
-.shamsi-picker-row select:focus { outline: 2px solid color-mix(in srgb, var(--link-color) 35%, transparent); outline-offset: 1px; }
 
 .habit-card .habit-actions-inline { width: auto !important; max-width: 100%; margin-inline-start: auto; flex: 0 0 auto; }
 @media (max-width: 520px) {
@@ -3337,30 +3384,6 @@ body {
 }
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 
-.shamsi-picker-row {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  overflow: visible !important;
-}
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 0 !important; }
-.shamsi-picker-row .picker-col label { padding: 0 0 5px !important; text-align: right !important; }
-.shamsi-picker-row select {
-  appearance: auto !important;
-  -webkit-appearance: menulist !important;
-  min-height: 42px !important;
-  padding: 8px 10px !important;
-  border: 1px solid var(--card-border) !important;
-  border-radius: var(--control-radius) !important;
-  background: var(--input-bg) !important;
-  box-shadow: none !important;
-  text-align: right !important;
-  text-align-last: right !important;
-}
 
 .gratitude-tag-dropdown { margin-bottom: 10px; }
 .grat-tags-chips { display: block !important; }
@@ -3383,12 +3406,6 @@ body {
 .history-filter-grid .custom-dropdown-menu { position: absolute !important; top: calc(100% + 6px); display: none !important; max-height: 240px !important; overflow-y: auto !important; border-radius: var(--control-radius) !important; background: var(--dropdown-bg); box-shadow: 0 12px 28px color-mix(in srgb, var(--bg-color) 40%, transparent) !important; }
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 .history-filter-grid .custom-dropdown-item { border-radius: 6px !important; }
-.shamsi-picker-row { gap: 0; padding: 3px; border: 1px solid var(--card-border); border-radius: var(--control-radius); background: var(--subtle-surface); overflow: hidden; }
-.shamsi-picker-row .picker-col { gap: 0; min-width: 0; }
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 1px solid var(--card-border); }
-.shamsi-picker-row .picker-col label { padding: 5px 8px 2px; text-align: center; color: var(--hint-color); font-size: 10px; }
-.shamsi-picker-row select { width: 100%; min-width: 0; min-height: 42px; padding: 4px 8px; border: 0 !important; border-radius: 0 !important; background: transparent; color: var(--text-color); box-shadow: none !important; text-align: center; text-align-last: center; font-weight: 800; }
-.shamsi-picker-row select:focus { outline: 0; }
 .reports-section-nav { display: flex; gap: 4px; margin: 4px 0 16px; padding: 3px; border: 1px solid var(--card-border); border-radius: var(--control-radius); background: var(--subtle-surface); overflow-x: auto; scrollbar-width: none; }
 .reports-section-nav::-webkit-scrollbar { display: none; }
 .reports-section-nav .seg-btn { flex: 1 0 auto; min-width: 112px; }
@@ -3429,37 +3446,6 @@ body {
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 .history-filter-grid .custom-dropdown-item { border-radius: 6px !important; }
 
-.shamsi-picker-row {
-  gap: 0;
-  padding: 3px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--control-radius);
-  background: var(--subtle-surface);
-  overflow: hidden;
-}
-.shamsi-picker-row .picker-col { gap: 0; min-width: 0; }
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 1px solid var(--card-border); }
-.shamsi-picker-row .picker-col label {
-  padding: 5px 8px 2px;
-  text-align: center;
-  color: var(--hint-color);
-  font-size: 10px;
-}
-.shamsi-picker-row select {
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-  padding: 4px 8px;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent;
-  color: var(--text-color);
-  box-shadow: none !important;
-  text-align: center;
-  text-align-last: center;
-  font-weight: 800;
-}
-.shamsi-picker-row select:focus { outline: 0; }
 
 .reports-section-nav {
   display: flex;
@@ -3674,7 +3660,7 @@ input:focus, select:focus, textarea:focus {
 .empty-state span { font-size: 12px; }
 
 .report-panel-heading { gap: 12px; }
-.report-panel-heading h3 { line-height: 1.7; }
+.report-panel-heading :is(h2, h3) { line-height: 1.7; }
 .report-kpi-val, .admin-stat-val, .stat-num { font-variant-numeric: tabular-nums; }
 .history-entry-row, .user-item-row { transition: background 160ms ease, transform 160ms ease; }
 .history-entry-row:hover, .user-item-row:hover { background: color-mix(in srgb, var(--section-accent) 6%, var(--card-bg)); }
@@ -3850,7 +3836,7 @@ body.reports-view .workspace-intro {
   border-bottom: 1px solid var(--card-border);
 }
 
-.reports-toolbar h2 {
+.reports-toolbar h1 {
   margin: 3px 0 4px;
   color: var(--text-color);
   font-size: 20px;
@@ -4090,7 +4076,7 @@ body.has-reports-fullscreen { overflow: hidden; }
   font-weight: 800;
 }
 
-.report-panel h3 {
+.report-panel :is(h2, h3) {
   margin: 0;
   font-size: 14px;
   color: var(--text-color);
@@ -4823,7 +4809,7 @@ select:focus,
   padding-top: 8px;
 }
 
-.reports-toolbar h2 {
+.reports-toolbar h1 {
   font-size: 20px;
 }
 
@@ -5392,6 +5378,8 @@ body {
 .workspace-intro h1 {
   font-size: 24px;
 }
+
+#workspaceMobileTitle { display: none; }
 
 body[data-section="spiritual"] .workspace-intro h1 {
   font-size: calc(22px * var(--ui-font-scale));
@@ -6140,66 +6128,9 @@ textarea,
 }
 .history-filter-grid .custom-dropdown.open .custom-dropdown-menu { display: block !important; }
 
-.shamsi-picker-row {
-  display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 10px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  overflow: visible !important;
-}
-.shamsi-picker-row .picker-col { min-width: 0 !important; gap: 5px !important; }
-.shamsi-picker-row .picker-col + .picker-col { border-inline-start: 0 !important; }
-.shamsi-picker-row .picker-col label { display: block; padding: 0 0 5px !important; text-align: right !important; color: var(--hint-color); font-size: 12px; }
-.shamsi-picker-row select,
-#shamsiDaySelect,
-#shamsiMonthSelect,
-#shamsiYearSelect {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 44px !important;
-  padding: 8px 10px !important;
-  border: 1px solid var(--card-border) !important;
-  border-radius: var(--control-radius) !important;
-  background: var(--input-bg) !important;
-  color: var(--text-color) !important;
-  box-shadow: none !important;
-  appearance: menulist-button !important;
-  -webkit-appearance: menulist-button !important;
-  text-align: right !important;
-  text-align-last: right !important;
-  font-weight: 700;
-}
-.shamsi-picker-row select:focus { outline: 2px solid color-mix(in srgb, var(--link-color) 35%, transparent); outline-offset: 1px; }
 .habit-card .habit-actions-inline { width: auto !important; max-width: 100%; margin-inline-start: auto; flex: 0 0 auto; }
 @media (max-width: 520px) { .habit-card .habit-actions-inline { width: auto !important; margin-inline-start: auto; } }
 
-/* The visible date controls are custom menus; keep their native sync fields invisible. */
-.custom-date-dropdown { position: relative !important; width: 100% !important; }
-.date-select-native,
-.custom-date-dropdown .date-select-native,
-#shamsiDaySelect.date-select-native,
-#shamsiMonthSelect.date-select-native,
-#shamsiYearSelect.date-select-native {
-  position: absolute !important;
-  inset: auto !important;
-  width: 1px !important;
-  height: 1px !important;
-  min-height: 1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  overflow: hidden !important;
-}
-.custom-date-trigger { display: flex !important; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: var(--control-radius); background: var(--input-bg); color: var(--text-color); font: inherit; font-weight: 700; }
-.custom-date-menu { position: absolute; inset-inline: 0; top: calc(100% + 6px); display: none; max-height: 220px; overflow-y: auto; padding: 5px; border: 1px solid var(--card-border); border-radius: var(--control-radius); background: var(--dropdown-bg, var(--card-bg)); box-shadow: 0 12px 28px rgba(0,0,0,.28); z-index: 220; }
-.custom-date-dropdown.open .custom-date-menu { display: grid; gap: 3px; }
-.custom-date-option { display: block; width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-color); font: inherit; text-align: right; cursor: pointer; }
-.custom-date-option:hover, .custom-date-option.active { border-color: color-mix(in srgb, var(--section-accent) 55%, var(--card-border)); background: color-mix(in srgb, var(--section-accent) 18%, var(--card-bg)); color: var(--text-color); }
 .history-filter-grid .custom-dropdown-menu { width: 100% !important; background: color-mix(in srgb, var(--card-bg) 96%, var(--section-accent)) !important; }
 .history-filter-grid .custom-dropdown-item { margin: 2px 0; padding: 9px 10px !important; border: 1px solid transparent !important; border-radius: 8px !important; background: transparent !important; color: var(--text-color) !important; }
 .history-filter-grid .custom-dropdown-item:hover,
@@ -6207,10 +6138,6 @@ textarea,
 #life-sub-history [hidden] { display: none !important; }
 .history-filter-grid { position: relative; z-index: 10; }
 .history-filter-grid .custom-dropdown-menu { width: 100% !important; max-width: 100% !important; }
-.custom-date-dropdown.dropup .custom-date-menu { top: auto !important; bottom: calc(100% + 6px) !important; }
-.custom-date-menu { max-height: min(420px, 56vh) !important; }
-.custom-date-menu.portal-open { display: grid !important; gap: 3px; }
-.custom-date-menu.portal-open,
 .history-filter-portal-menu {
   inset: auto !important;
   inset-inline: auto !important;
@@ -6239,18 +6166,6 @@ textarea,
 .history-filter-portal-menu .custom-dropdown-item { display: block !important; width: 100% !important; }
 .history-filter-portal-menu .custom-dropdown-item:hover,
 .history-filter-portal-menu .custom-dropdown-item.active {
-  border-color: var(--card-border) !important;
-  background: var(--input-bg) !important;
-  color: var(--text-color) !important;
-}
-.custom-date-menu,
-.custom-date-menu.portal-open {
-  border-color: var(--card-border) !important;
-  background: var(--card-bg) !important;
-  background-image: none !important;
-}
-.custom-date-option:hover,
-.custom-date-option.active {
   border-color: var(--card-border) !important;
   background: var(--input-bg) !important;
   color: var(--text-color) !important;
@@ -6637,8 +6552,8 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
   font-size: calc(12px * var(--ui-font-scale));
 }
 .card-title,
-.report-panel h3,
-.advanced-report-heading h3 {
+.report-panel :is(h2, h3),
+.advanced-report-heading :is(h2, h3) {
   font-size: calc(14px * var(--ui-font-scale));
 }
 .nav-item .nav-label,
@@ -6686,7 +6601,7 @@ body { font-size: calc(14px * var(--ui-font-scale)); }
 #habit-sub-analytics .card-title,
 #life-sub-radar .card-title,
 #life-sub-history .card-title,
-#tab-reports .report-panel h3 {
+#tab-reports .report-panel :is(h2, h3) {
   font-size: calc(14px * var(--report-font-scale));
 }
 
@@ -8533,7 +8448,7 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
     padding: 10px 0;
   }
   #tab-reports .reports-toolbar > div:first-child { min-width: 0; }
-  #tab-reports .reports-toolbar h2 { margin: 1px 0 2px; font-size: calc(16px * var(--ui-font-scale)); }
+  #tab-reports .reports-toolbar h1 { margin: 1px 0 2px; font-size: calc(16px * var(--ui-font-scale)); }
   #reportsPeriodCaption {
     max-width: 100%;
     margin: 0;
@@ -9722,4 +9637,131 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .note-selection-toolbar { overflow: visible !important; }
   .note-selection-palette { position: fixed; top: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); width: 184px; grid-template-columns: repeat(4, 36px); justify-content: center; }
   .note-selection-palette button { width: 36px !important; height: 36px !important; }
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 12000;
+  padding: 10px 14px;
+  border-radius: var(--control-radius);
+  background: var(--card-bg);
+  color: var(--text-color);
+  transform: translateY(calc(-100% - 12px));
+}
+.skip-link:focus { transform: none; }
+.modal-card, .note-editor-dialog { overscroll-behavior: contain; }
+
+@media (max-width: 600px) {
+  html { scroll-padding-block: calc(var(--header-height) + 12px) calc(var(--nav-height) + 12px); }
+
+  .workspace-intro {
+    min-height: 0;
+    margin: 0 0 8px;
+    padding: 8px 2px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .workspace-intro::after,
+  .workspace-intro :is(.workspace-kicker, .workspace-date-mark, p, #workspaceTitle) { display: none; }
+  body[data-section="notes"] .workspace-intro { display: none; }
+  #workspaceMobileTitle {
+    display: inline;
+    color: var(--text-color);
+    font-size: calc(16px * var(--ui-font-scale));
+  }
+
+  .workspace-subnav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-block: 0 12px;
+  }
+  .workspace-subnav > .seg-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 4px;
+    font-size: calc(11px * var(--ui-font-scale));
+    line-height: 1.45;
+    white-space: normal;
+    text-wrap: balance;
+    transition: background-color .18s ease, color .18s ease;
+  }
+
+  .app-content :is(input[type="text"], input[type="search"], textarea) {
+    font-size: max(16px, calc(13px * var(--ui-font-scale)));
+  }
+  .habit-actions-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .habit-actions-row > button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 6px;
+    white-space: normal;
+  }
+  .habit-check-circle {
+    position: relative;
+    overflow: visible;
+  }
+  .habit-check-circle::after { content: ""; position: absolute; inset: -10px; }
+
+  .spiritual-date-selector-row > button {
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 44px !important;
+  }
+  .btn-del-quran,
+  .btn-modal-close { min-width: 44px; min-height: 44px; }
+  .btn-del-quran .lucide { vertical-align: middle; }
+
+  .notes-toolbar { flex-wrap: wrap; gap: 8px; }
+  .notes-toolbar .workspace-kicker { display: none; }
+  #tab-notes .notes-toolbar-actions .btn-icon,
+  #tab-notes .notes-toolbar-actions .notes-new-button { min-height: 44px !important; }
+  #tab-notes .notes-toolbar-actions .btn-icon { width: 44px !important; height: 44px !important; }
+  .notes-toolbar-actions .notes-new-button { width: auto; padding-inline: 10px; }
+  .notes-toolbar-actions .notes-new-button span { display: inline; }
+  #tab-notes .notes-view-nav .seg-btn {
+    min-height: 44px !important;
+    white-space: normal;
+  }
+  .notes-layout-control button,
+  .notes-search-row.search-open .notes-layout-control button { width: 44px; min-width: 44px; height: 44px; }
+  .notes-search-row.search-open { flex-wrap: wrap; }
+  .notes-search-row.search-open .notes-search-box { flex-basis: 100%; }
+
+  #reportsPeriodCaption { white-space: normal; }
+  .reports-periods {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #tab-reports .reports-periods > button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 2px;
+    white-space: normal;
+    line-height: 1.45;
+  }
+  .reports-section-nav > .seg-btn { min-height: 44px; }
+
+  .bottom-nav { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .bottom-nav .nav-item { min-height: 44px; padding-block-end: 0; }
+  .bottom-nav .nav-label { font-size: calc(9px * var(--ui-font-scale)); }
+  .bottom-nav .nav-item.active .nav-label { color: var(--text-color); }
+  #toast { bottom: calc(var(--nav-height) + 12px + env(safe-area-inset-bottom)); }
+}
+
+.prayer-toggles-row .btn-prayer-state { white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 390px) {
+  .appearance-section-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .appearance-section-tabs > .seg-btn { min-height: 44px; }
+}
+
+@media (max-width: 340px) {
+  .prayer-toggles-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }

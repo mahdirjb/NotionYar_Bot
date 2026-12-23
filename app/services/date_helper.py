@@ -2,6 +2,31 @@ import re
 from datetime import datetime, date, timedelta, timezone
 import jdatetime
 
+PERSIAN_WEEKDAYS = [
+    "شنبه",
+    "یکشنبه",
+    "دوشنبه",
+    "سه‌شنبه",
+    "چهارشنبه",
+    "پنج‌شنبه",
+    "جمعه",
+]
+PERSIAN_MONTHS = [
+    "فروردین",
+    "اردیبهشت",
+    "خرداد",
+    "تیر",
+    "مرداد",
+    "شهریور",
+    "مهر",
+    "آبان",
+    "آذر",
+    "دی",
+    "بهمن",
+    "اسفند",
+]
+
+
 def normalize_digits(text: str) -> str:
     """Converts Persian/Arabic digits to English digits."""
     persian_digits = "۰۱۲۳۴۵۶۷۸۹"
@@ -21,6 +46,16 @@ def get_jalali_date_info(offset_days: int = 0) -> tuple[str, str]:
     g_iso = g_target.isoformat()
     j_str = j_target.strftime("%Y/%m/%d")
     return g_iso, j_str
+
+def resolve_calendar_date(value: str) -> tuple[str, int]:
+    """Resolve a date or a Telegram shortcut relative to today in Tehran."""
+    today = datetime.now(timezone(timedelta(hours=3, minutes=30))).date()
+    if value.lstrip("-").isdigit():
+        selected = today - timedelta(days=int(value))
+    else:
+        selected = date.fromisoformat(value)
+    return selected.isoformat(), (today - selected).days
+
 
 def parse_user_date_input(input_text: str) -> tuple[str, str] | None:
     """
@@ -214,31 +249,8 @@ def format_jalali_full_display(gregorian_iso: str) -> str:
         clean_iso = str(gregorian_iso).split("T")[0].split(" ")[0].strip()
         g_date = date.fromisoformat(clean_iso)
         j_date = jdatetime.date.fromgregorian(date=g_date)
-        weekdays = [
-            "شنبه",
-            "یکشنبه",
-            "دوشنبه",
-            "سه‌شنبه",
-            "چهارشنبه",
-            "پنج‌شنبه",
-            "جمعه",
-        ]
-        months = [
-            "فروردین",
-            "اردیبهشت",
-            "خرداد",
-            "تیر",
-            "مرداد",
-            "شهریور",
-            "مهر",
-            "آبان",
-            "آذر",
-            "دی",
-            "بهمن",
-            "اسفند",
-        ]
-        w_name = weekdays[j_date.weekday()]
-        m_name = months[j_date.month - 1]
+        w_name = PERSIAN_WEEKDAYS[j_date.weekday()]
+        m_name = PERSIAN_MONTHS[j_date.month - 1]
         return f"{w_name} {j_date.day} {m_name} {j_date.year}"
     except Exception:
         return gregorian_iso
