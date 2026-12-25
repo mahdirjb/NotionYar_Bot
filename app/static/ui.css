@@ -1,0 +1,393 @@
+/* Shared interface and responsive controls. Loaded after the feature styles. */
+html[data-palette="slate"][data-theme="light"],
+body[data-palette="slate"][data-theme="light"] {
+  --bg-color: #f1f3f8;
+  --card-bg: #ffffff;
+  --secondary-bg-color: #f7f8fc;
+  --text-color: #182239;
+  --hint-color: #536078;
+  --card-border: #dbe1ec;
+  --input-bg: #f8f9fc;
+  --input-border: #98a5ba;
+  --button-color: #4338ca;
+  --button-text-color: #ffffff;
+  --link-color: #3730a3;
+  --active-chip: #4338ca;
+  --subtle-surface: #e9eaff;
+}
+
+html[data-palette="slate"][data-theme="dark"],
+body[data-palette="slate"][data-theme="dark"] {
+  --bg-color: #101522;
+  --card-bg: #191f2e;
+  --secondary-bg-color: #1d2637;
+  --text-color: #f1f3fa;
+  --hint-color: #b3bfd2;
+  --card-border: #35415a;
+  --input-bg: #141c2b;
+  --input-border: #667895;
+  --button-color: #b9bfff;
+  --button-text-color: #1b2246;
+  --link-color: #c8cdff;
+  --active-chip: #b9bfff;
+  --subtle-surface: #2a3353;
+}
+
+body[data-palette="slate"][data-section] {
+  --section-accent: var(--link-color);
+  --section-soft: var(--subtle-surface);
+}
+
+:root {
+  --ui-control-size: 44px;
+  --ui-control-radius: 10px;
+  --ui-panel-radius: 14px;
+  --ui-gap: 8px;
+}
+
+body.authenticated #app .app-header {
+  gap: 12px;
+  padding-inline: max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-left));
+}
+
+.app-header .user-info { min-inline-size: 0; }
+.app-header .user-info > div:last-child { min-inline-size: 0; }
+.app-header .user-avatar {
+  background: var(--subtle-surface);
+  color: var(--link-color);
+  border: 1px solid var(--card-border);
+  box-shadow: none;
+}
+.app-header .brand-eyebrow,
+.app-header .current-date { color: var(--hint-color); }
+.app-header .header-actions { gap: var(--ui-gap); }
+
+.app-header .header-tool,
+.app-header #syncStatus {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--ui-control-size);
+  min-block-size: var(--ui-control-size);
+  block-size: auto;
+  margin: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-control-radius);
+  color: var(--text-color);
+  background: var(--card-bg);
+  box-shadow: none;
+}
+.app-header #syncStatus {
+  grid-auto-flow: column;
+  gap: 6px;
+  padding-inline: 9px;
+}
+.app-header .header-tool:hover,
+.app-header .header-tool[aria-expanded="true"],
+.app-header .header-tools[open] > summary { background: var(--subtle-surface); }
+.app-header .header-tool .lucide { inline-size: 19px; block-size: 19px; }
+
+.header-tools { position: relative; }
+.header-tools > summary { cursor: pointer; list-style: none; }
+.header-tools > summary::-webkit-details-marker { display: none; }
+.header-tools-list {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  inline-size: min(15rem, calc(100vw - 24px));
+  padding: 5px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--card-bg);
+  box-shadow: 0 10px 26px #0002;
+}
+.header-tools-list > button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--ui-control-size);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-color);
+  background: transparent;
+  text-align: start;
+  font-size: inherit;
+  cursor: pointer;
+}
+.header-tools-list > button:hover,
+.header-tools-list > button[aria-pressed="true"] { background: var(--subtle-surface); }
+.header-tools-list .lucide { display: block; inline-size: 17px; block-size: 17px; flex: none; }
+
+.workspace-heading { margin-block: 2px 12px; }
+.workspace-heading h1 {
+  font-size: calc(20px * var(--ui-font-scale));
+  line-height: 1.45;
+  color: var(--text-color);
+}
+body:is([data-section="notes"], [data-section="reports"], [data-section="appearance"]) .workspace-heading { display: none; }
+
+#app :is(.card, .report-panel, .personal-appearance .appearance-settings) {
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  box-shadow: none;
+}
+#app :is(.tab-panel, .subtab-content, .form-group, .form-row, .report-panel-heading > div,
+  .notes-toolbar > div, .reports-toolbar > div, .custom-dropdown) { min-inline-size: 0; }
+#app :is(.card-title, .report-panel-heading, .setting-group-heading, .daily-section-title) {
+  overflow-wrap: anywhere;
+}
+#app :is(.workspace-subnav, .notes-view-nav, .reports-section-nav, .admin-section-tabs,
+  .appearance-section-tabs, .habit-date-selector-row, .spiritual-date-selector-row, .date-quick-picker) {
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--secondary-bg-color);
+  box-shadow: none;
+}
+#app #habitDateTitle { font-size: calc(15px * var(--ui-font-scale)); }
+
+#app :is(.btn-primary, .btn-submit, .btn-save, .btn-step, .btn-action,
+  .btn-pill, .seg-btn, .btn-magic-bulk, .btn-presets-menu, .btn-sp-magic-bulk,
+  .btn-sp-range-bulk, .btn-sp-reset, .btn-sp-lock, .btn-sp-template, .btn-habit-level) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--ui-control-size);
+  block-size: auto;
+  border-radius: var(--ui-control-radius);
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+#app :is(.btn-primary, .btn-submit, .btn-save) {
+  border: 1px solid var(--button-color);
+  background: var(--button-color);
+  color: var(--custom-button-text, var(--button-text-color));
+}
+#app :is(.btn-primary, .btn-submit, .btn-save):hover:enabled {
+  background: color-mix(in srgb, var(--button-color) 94%, var(--button-text-color));
+  transform: none;
+}
+#app :is(.btn-step, .btn-pill, .seg-btn, .btn-magic-bulk, .btn-presets-menu, .btn-sp-magic-bulk,
+  .btn-sp-range-bulk, .btn-sp-reset, .btn-sp-lock, .btn-sp-template, .btn-habit-level) {
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text-color);
+}
+#app :is(.btn-sp-reset, .btn-del-quran, .note-delete-button) { color: var(--danger-color); }
+#app :is(.btn-step, .btn-pill, .seg-btn, .btn-habit-level, .btn-sp-lock).active,
+#app :is(.btn-step, .btn-pill, .seg-btn, .btn-habit-level, .btn-sp-lock):hover:enabled {
+  background: var(--subtle-surface);
+  color: var(--link-color);
+  border-color: var(--link-color);
+  transform: none;
+}
+#app :is(.btn-primary, .btn-step, .btn-action, .seg-btn) .lucide { flex: none; }
+#app :is(.btn-primary, .btn-step, .btn-action, .seg-btn) > span { min-inline-size: 0; }
+#app button:disabled { cursor: not-allowed; }
+:is(#app, .login-screen) :is(button, summary, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--link-color);
+  outline-offset: 2px;
+}
+:is(#app, .login-screen) :is(input:not([type]), input[type="text"], input[type="password"],
+  input[type="number"], select, textarea) { max-inline-size: 100%; min-inline-size: 0; }
+#app :is(.form-group, .notes-filter-grid, .advanced-filters-body, .note-topic-dialog,
+  .appearance-reading-options) :is(select, input:not([type="checkbox"], [type="range"], [type="color"]), textarea) {
+  min-block-size: var(--ui-control-size);
+}
+
+#app :is(.habit-actions-row, .spiritual-actions-row, .spiritual-secondary-actions, .admin-quick-actions,
+  .offline-cache-actions, .reminder-editor-actions, .note-topic-actions, .persian-calendar-actions,
+  .note-schema-actions, .advanced-results-toolbar) > button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline: 0;
+}
+#app :is(.modal-card, .note-topic-dialog) {
+  min-inline-size: 0;
+  max-inline-size: min(100%, calc(100dvw - 20px));
+  overflow-wrap: anywhere;
+}
+#app .modal-card { overscroll-behavior: contain; }
+#app :is(.reports-actions, .notes-toolbar-actions, .note-header-controls) > .btn-icon {
+  min-inline-size: var(--ui-control-size);
+  min-block-size: var(--ui-control-size);
+}
+#app dialog.modal-backdrop {
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+#app #persianDateModal .persian-calendar {
+  --calendar-surface: var(--card-bg);
+  --calendar-text: var(--text-color);
+  --calendar-muted: var(--hint-color);
+  --calendar-outline: var(--input-border);
+  --calendar-hover: var(--subtle-surface);
+  --calendar-focus: var(--link-color);
+  --calendar-accent: var(--button-color);
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--card-bg);
+}
+#app .note-editor-dialog.note-reader-fullscreen {
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+#app #persianDateModal .persian-calendar-confirm {
+  background: var(--button-color);
+  color: var(--custom-button-text, var(--button-text-color));
+}
+#app .advanced-report-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: var(--ui-gap);
+  overflow: visible;
+}
+#app .advanced-report-presets > .advanced-preset {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--ui-control-size);
+  padding: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.login-screen {
+  background: var(--bg-color);
+  min-block-size: 100dvh;
+}
+.login-screen::before { display: none; }
+.login-screen .login-panel {
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--card-bg);
+  color: var(--text-color);
+  box-shadow: none;
+}
+.login-screen :is(label, p) { color: var(--hint-color); }
+.login-screen input {
+  min-height: var(--ui-control-size);
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--text-color);
+}
+.login-screen .btn-primary {
+  min-height: var(--ui-control-size);
+  border-color: var(--button-color);
+  border-radius: var(--ui-control-radius);
+  background: var(--button-color);
+  color: var(--custom-button-text, var(--button-text-color));
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  #app .app-header .brand-eyebrow { color: var(--text-color); font-size: 13px; }
+  #app .app-header .current-date {
+    display: block;
+    font-size: 10px;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #app .app-header .user-info { flex: 1 1 auto; }
+  #app .app-header .user-name-row { display: none; }
+  #app #syncStatusText { display: none; }
+  #app #syncStatus { padding: 0; }
+  #app .bottom-nav .nav-item {
+    min-inline-size: 0;
+    min-block-size: 48px;
+    flex: 1 1 0;
+    padding-inline: 1px;
+  }
+  #app .bottom-nav .nav-label {
+    font-size: calc(9px * var(--ui-font-scale));
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #app :is(.workspace-subnav, .reports-section-nav, .admin-section-tabs) {
+    gap: 4px;
+  }
+  #app :is(.workspace-subnav, .reports-section-nav, .admin-section-tabs) > button {
+    padding-inline: 4px;
+  }
+  #app :is(.form-row, .reminder-editor-grid, .advanced-range-grid) { grid-template-columns: minmax(0, 1fr); }
+  #app :is(.offline-cache-actions, .admin-quick-actions, .reminder-editor-actions,
+    .note-schema-actions, .advanced-results-toolbar, .persian-calendar-actions) { flex-wrap: wrap; }
+  #app .input-with-action { flex-wrap: wrap; }
+  #app .input-with-action > :is(input, textarea) { flex: 1 1 12rem; max-inline-size: 100%; }
+  #app .input-with-action > button { max-inline-size: 100%; }
+  #app :is(.habit-date-selector-row, .date-quick-picker, .spiritual-date-selector-row) {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #app :is(.habit-date-selector-row, .date-quick-picker, .spiritual-date-selector-row) > button {
+    min-inline-size: 0;
+    padding-inline: 2px;
+  }
+  #tab-notes .notes-toolbar,
+  #tab-reports .reports-toolbar { padding: 10px; }
+  #tab-notes .notes-toolbar-actions { flex-wrap: wrap; }
+  #tab-notes .notes-view-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+  }
+  #tab-notes .notes-view-nav > button {
+    inline-size: 100%;
+    padding-inline: 3px;
+    gap: 3px;
+  }
+  #app #reportsPeriodCaption { white-space: normal; overflow-wrap: anywhere; }
+  #app .note-editor-dialog .note-editor-header > div:first-child { min-inline-size: 0; }
+  #app .note-editor-dialog .note-header-controls { flex: none; }
+  #app .note-editor-dialog,
+  #app .note-editor-dialog[open] {
+    inline-size: 100% !important;
+    max-inline-size: 100% !important;
+  }
+  #habit-sub-today .habit-card {
+    display: grid;
+    grid-template-columns: var(--ui-control-size) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 4px;
+  }
+  #habit-sub-today .habit-card .habit-info {
+    min-inline-size: 0;
+    inline-size: auto;
+  }
+  #habit-sub-today .habit-card .habit-actions-inline {
+    grid-column: 2;
+    max-inline-size: 100%;
+    margin: 0;
+    flex-wrap: wrap;
+    direction: rtl;
+  }
+  #habit-sub-today .habit-card .habit-actions-inline > button {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  #habit-sub-today .habit-card .habit-inline-detail-box {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  #app .app-header .user-avatar { display: none; }
+  #app :is(.habit-date-selector-row, .date-quick-picker, .spiritual-date-selector-row) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #tab-notes .notes-toolbar { align-items: flex-start; }
+  #tab-notes .notes-toolbar-actions { inline-size: 100%; }
+  #tab-notes .notes-view-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .admin-section-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}

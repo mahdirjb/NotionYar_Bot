@@ -1017,7 +1017,7 @@
     const themeKey = "notionyar_theme_v4";
     const paletteKey = "notionyar_theme_palette";
     const accentKey = "notionyar_custom_accent";
-    const palettes = new Set(["signal", "citrus", "editorial", "pulse"]);
+    const palettes = new Set(["slate", "signal", "citrus", "editorial", "pulse"]);
     const legacyPalettes = { balanced: "signal", ocean: "signal", forest: "citrus", graphite: "editorial" };
     const colorInput = document.getElementById("customAccentColor");
     const hexInput = document.getElementById("customAccentHex");
@@ -1032,7 +1032,7 @@
     const migratedPalette = legacyPalettes[savedPalette] || savedPalette;
     let saved = {
       mode: ["light", "dark", "system"].includes(savedMode) ? savedMode : "light",
-      palette: palettes.has(migratedPalette) ? migratedPalette : "signal",
+      palette: palettes.has(migratedPalette) ? migratedPalette : "slate",
       accent: validAccent(savedAccent) ? savedAccent.toLowerCase() : "",
     };
     let draft = { ...saved };
@@ -1092,15 +1092,16 @@
       }
       if (btnToggle) {
         const label = theme === "dark" ? "تغییر به تم روشن" : "تغییر به تم تاریک";
-        btnToggle.setAttribute("title", label);
-        btnToggle.setAttribute("aria-label", label);
+        document.getElementById("themeToggleLabel").textContent = label;
       }
 
-      if (tg) {
-        const bgHex = theme === "dark" ? "#121816" : "#f4f7f6";
+      const chromeColor = getComputedStyle(document.body).getPropertyValue("--card-bg").trim();
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor && validAccent(chromeColor)) themeColor.content = chromeColor;
+      if (tg && validAccent(chromeColor)) {
         try {
-          if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bgHex);
-          if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bgHex);
+          if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(chromeColor);
+          if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(chromeColor);
         } catch (e) {}
       }
     }
@@ -1656,7 +1657,7 @@
 
     if (target === "life") {
       const badge = document.getElementById("lifeSelectedDateBadge");
-      if (badge) badge.textContent = `📅 تاریخ انتخاب‌شده: ${text}`;
+      if (badge) badge.textContent = `تاریخ: ${text}`;
     }
   }
 
@@ -1665,30 +1666,38 @@
   // ==========================================
   const navItems = document.querySelectorAll(".nav-item");
   const tabPanels = document.querySelectorAll(".tab-panel");
-  const WORKSPACE_COPY = {
-    "tab-habits": ["ریتم روز", "عادت‌های امروز را آگاهانه پیش ببر", "کیفیت انجام، جزئیات و روند عادت‌ها را یک‌جا ثبت کن.", "امروز"],
-    "tab-life": ["روزمرگی", "اتفاق‌های کوچک روز را از دست نده", "ثبت‌های روزمره را سریع وارد کن و فاصله‌ها را زیر نظر بگیر.", "ثبت سریع"],
-    "tab-spiritual": ["مسیر معنوی", "نماز و تلاوت را با آرامش دنبال کن", "وضعیت روزانه و جزئیات مسیر معنوی در دسترس توست.", "مسیر من"],
-    "tab-reports": ["گزارش‌ها", "روندها را روشن و قابل مقایسه ببین", "خلاصه و جزئیات همه بخش‌ها در بازه دلخواه.", "تحلیل"],
-    "tab-notes": ["کتابخانه شخصی", "فکرها و آموخته‌ها را یک‌جا نگه دار", "یادداشت‌ها، موضوعات و تگ‌های سلسله‌مراتبی با نوشن همگام‌اند.", "یادداشت‌ها"],
-    "tab-admin": ["مدیریت", "تنظیمات مدیریت", "وضعیت برنامه، همگام‌سازی، ورود وب و یادآورها را مدیریت کن.", "مدیریت"],
+  const WORKSPACE_TITLES = {
+    "tab-habits": "عادت‌ها",
+    "tab-life": "روزمرگی",
+    "tab-spiritual": "مسیر معنوی",
+    "tab-reports": "گزارش‌ها",
+    "tab-notes": "یادداشت‌ها",
+    "tab-admin": "مدیریت",
+    "tab-appearance": "ظاهر و خوانایی",
   };
 
   function updateWorkspaceIntro(targetTabId) {
-    const copy = WORKSPACE_COPY[targetTabId] || WORKSPACE_COPY["tab-habits"];
-    const kicker = document.getElementById("workspaceKicker");
-    const title = document.getElementById("workspaceTitle");
-    const mobileTitle = document.getElementById("workspaceMobileTitle");
-    const description = document.getElementById("workspaceDescription");
-    const mark = document.getElementById("workspaceMark");
-    if (kicker) kicker.textContent = copy[0];
-    if (title) title.textContent = copy[1];
-    if (mobileTitle) mobileTitle.textContent = targetTabId === "tab-habits" ? "عادت‌ها" : copy[0];
-    if (description) description.textContent = copy[2];
-    if (mark) mark.textContent = copy[3];
+    document.getElementById("workspaceHeading").textContent = WORKSPACE_TITLES[targetTabId];
     document.body.classList.toggle("reports-view", targetTabId === "tab-reports");
     document.body.dataset.section = targetTabId.replace("tab-", "");
   }
+
+  const headerTools = document.getElementById("headerTools");
+  const headerToolsToggle = headerTools.querySelector("summary");
+  headerTools.addEventListener("click", (event) => {
+    if (!event.target.closest("button")) return;
+    headerTools.open = false;
+    headerToolsToggle.focus({ preventScroll: true });
+  });
+  headerTools.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !headerTools.open) return;
+    event.preventDefault();
+    headerTools.open = false;
+    headerToolsToggle.focus({ preventScroll: true });
+  });
+  document.addEventListener("click", (event) => {
+    if (headerTools.open && !headerTools.contains(event.target)) headerTools.open = false;
+  });
 
   function setSegmentSelection(buttons, selected) {
     buttons.forEach((button) => {
@@ -2267,6 +2276,45 @@
     }
   }
 
+  const lifeActivitySearch = document.getElementById("lifeActivitySearch");
+  const lifeSearchOpenStates = new WeakMap();
+
+  function normalizeActivitySearch(value) {
+    return value.toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک")
+      .replace(/[\s\u200c]+/g, " ").trim();
+  }
+
+  function filterLifeActivities() {
+    const search = normalizeActivitySearch(lifeActivitySearch.value);
+    let visible = 0;
+    document.querySelectorAll("#lifeGroupsContainer .life-group-card").forEach((group) => {
+      const activities = [...group.querySelectorAll(".life-tile")];
+      if (!search) {
+        activities.forEach((tile) => { tile.hidden = false; });
+        group.hidden = false;
+        if (lifeSearchOpenStates.has(group)) {
+          group.open = lifeSearchOpenStates.get(group);
+          lifeSearchOpenStates.delete(group);
+        }
+        return;
+      }
+      if (!lifeSearchOpenStates.has(group)) lifeSearchOpenStates.set(group, group.open);
+      const groupMatches = normalizeActivitySearch(group.querySelector(".life-group-title").textContent).includes(search);
+      activities.forEach((tile) => {
+        tile.hidden = !groupMatches && !normalizeActivitySearch(tile.querySelector(".tile-name").textContent).includes(search);
+      });
+      const matchingCount = activities.filter((tile) => !tile.hidden).length;
+      visible += matchingCount;
+      group.hidden = matchingCount === 0;
+      group.open = matchingCount > 0;
+    });
+    const status = document.getElementById("lifeActivitySearchStatus");
+    status.hidden = !search;
+    status.textContent = visible ? `${toPersianDigits(visible)} فعالیت پیدا شد` : "فعالیتی پیدا نشد.";
+  }
+
+  lifeActivitySearch.addEventListener("input", filterLifeActivities);
+
   function renderLifeGroups() {
     const container = document.getElementById("lifeGroupsContainer");
     if (!container || !lifeOptionsData?.groups) return;
@@ -2275,7 +2323,7 @@
     lifeOptionsData.groups.forEach((grp) => {
       const groupCard = document.createElement("details");
       groupCard.className = "life-group-card";
-      groupCard.open = false;
+      groupCard.open = grp.types.includes(selectedLifeType);
 
       const header = document.createElement("summary");
       header.className = "life-group-header";
@@ -2306,6 +2354,8 @@
       groupCard.appendChild(grid);
       container.appendChild(groupCard);
     });
+    lifeActivitySearch.disabled = container.childElementCount === 0;
+    filterLifeActivities();
   }
 
   function selectLifeType(typeMeta, tileEl) {
@@ -2357,7 +2407,7 @@
     const btn = document.getElementById("btnSubmitLife");
     if (!selectedLifeType) {
       btn.disabled = true;
-      btn.innerHTML = "<span>لطفاً یک فعالیت را انتخاب کنید</span>";
+      btn.innerHTML = "<span>یک فعالیت انتخاب کن</span>";
       return;
     }
     btn.disabled = false;
@@ -3365,7 +3415,7 @@
       localStorage.setItem("notionyar_stealth", isStealthMode);
       applyStealthState();
       haptic("medium");
-      showToast(isStealthMode ? "حالت مخفی فعال شد 🕶️" : "حالت عادی فعال شد 👁️", "info");
+      showToast(isStealthMode ? "حالت مخفی فعال شد" : "حالت مخفی غیرفعال شد", "info");
 
       // Reload habits, analytics, and spiritual day to reflect state
       loadHabitsForDate(currentHabitDateIso);
@@ -3476,7 +3526,7 @@
       renderGroupedHabits(habitDayData.categories);
       autoExpandTextareas();
     } catch (err) {
-      renderRetryState(container, loadRequestError(err, "خطا در بارگذاری عادات"), () => loadHabitsForDate(dateIso));
+      renderRetryState(container, loadRequestError(err, "دریافت عادت‌ها ممکن نشد"), () => loadHabitsForDate(dateIso));
     }
   }
 
@@ -3529,7 +3579,7 @@
         // Item 2: Binary habit check (مرتب کردن تخت و سلام)
         const isBinary = h.is_binary || h.key === "mb" || h.key === "sl";
 
-        let levelBtnText = "تنظیم کیفیت";
+        let levelBtnText = "انتخاب کیفیت";
         if (isBinary) {
           levelBtnText = isDone ? "انجام شد ✓" : "ثبت انجام";
         } else if (h.status) {
@@ -3540,7 +3590,7 @@
         const stealthLevelText = isDone ? "[OK]" : "[--]";
 
         card.innerHTML = `
-          <button type="button" class="habit-check-circle" aria-label="انجام ${escapeReportText(h.name)}" aria-pressed="${Boolean(isDone)}"><span aria-hidden="true">${isDone ? "✓" : ""}</span></button>
+          <button type="button" class="habit-check-circle" aria-label="${isDone ? "لغو انجام" : "ثبت انجام"} ${escapeReportText(h.name)}" aria-pressed="${Boolean(isDone)}"><span aria-hidden="true">${isDone ? "✓" : ""}</span></button>
           <div class="habit-info">
             <div class="habit-name-row">
               <span class="habit-emoji">${h.emoji}</span>
@@ -3551,7 +3601,7 @@
             </div>
           </div>
           <div class="habit-actions-inline">
-            <button class="btn-habit-level ${isDone ? "active" : ""}">
+            <button type="button" class="btn-habit-level ${isDone ? "active" : ""}" aria-label="کیفیت ${escapeReportText(h.name)}: ${escapeReportText(levelBtnText)}">
               <span class="habit-title-normal">${levelBtnText}</span>
               <span class="habit-title-code">${stealthLevelText}</span>
             </button>
@@ -3605,7 +3655,7 @@
                 })
               });
               if (!res.ok) throw new Error("خطا در ذخیره تلاوت قرآن");
-              showToast("جزئیات تلاوت قرآن در نوشن ثبت و سینک شد! 📖", "success");
+              showToast("جزئیات تلاوت ذخیره شد", "success");
 
               if (habitDayData) habitDayData.quran_detail = textVal;
               invalidateDataCache("habits");
@@ -5211,11 +5261,20 @@
     if (!container) return;
 
     const prayers = data.prayers || {};
+    const activeControl = document.activeElement?.closest(".btn-prayer-state");
+    const activePrayer = activeControl?.closest(".prayer-card")?.dataset.prayerKey;
+    const activeStatus = activeControl?.dataset.targetStatus;
+    let restoredControl;
     container.innerHTML = "";
 
-    const prayerKeys = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
+    const statuses = [
+      ["ada", "ادا", "ادا در وقت"],
+      ["qaza", "قضا", "قضا خارج از وقت"],
+      ["none", "نخوانده", "خوانده نشده"],
+      ["unlogged", "ثبت‌نشده", "ثبت‌نشده"],
+    ];
 
-    prayerKeys.forEach((key) => {
+    PRAYER_KEYS.forEach((key) => {
       const p = prayers[key] || {};
       const meta = PRAYER_DISPLAY_META[key] || { name: key, emoji: "🕌" };
       const status = p.status || "none";
@@ -5224,10 +5283,7 @@
       card.className = "prayer-card stealth-blur-target";
       card.setAttribute("data-prayer-key", key);
 
-      let statusLabel = "هنوز خوانده نشده ⚪";
-      if (status === "ada") statusLabel = "اداء به‌موقع 🟢";
-      if (status === "qaza") statusLabel = "قضاء خارج وقت 🟡";
-      if (status === "unlogged") statusLabel = "ثبت‌نشده ◌";
+      const statusLabel = statuses.find(([value]) => value === status)?.[2] || "وضعیت نامشخص";
 
       card.innerHTML = `
         <div class="prayer-info">
@@ -5237,15 +5293,19 @@
             <span class="prayer-status-label">${statusLabel}</span>
           </div>
         </div>
-        <div class="prayer-toggles-row">
-          <button type="button" class="btn-prayer-state state-ada ${status === 'ada' ? 'active' : ''}" data-target-status="ada" title="اداء در وقت">🟢 اداء</button>
-          <button type="button" class="btn-prayer-state state-qaza ${status === 'qaza' ? 'active' : ''}" data-target-status="qaza" title="قضاء خارج وقت">🟡 قضاء</button>
-          <button type="button" class="btn-prayer-state state-none ${status === 'none' ? 'active' : ''}" data-target-status="none" title="نخوانده">⚪ نخوانده</button>
-          <button type="button" class="btn-prayer-state state-unlogged ${status === 'unlogged' ? 'active' : ''}" data-target-status="unlogged" title="ثبت‌نشده">◌ ثبت‌نشده</button>
+        <div class="prayer-toggles-row" role="group" aria-label="وضعیت نماز ${meta.name}">
+          ${statuses.map(([value, label, description]) => `
+            <button type="button" class="btn-prayer-state state-${value}${status === value ? " active" : ""}"
+              data-target-status="${value}" aria-pressed="${status === value}" title="${description}" ${data.locked ? "disabled" : ""}>
+              ${status === value ? '<span class="prayer-state-check" aria-hidden="true">✓</span>' : ""}
+              ${label}
+            </button>
+          `).join("")}
         </div>
       `;
 
       card.querySelectorAll(".btn-prayer-state").forEach((btn) => {
+        if (activePrayer === key && activeStatus === btn.dataset.targetStatus && !btn.disabled) restoredControl = btn;
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           const targetStatus = btn.getAttribute("data-target-status");
@@ -5261,6 +5321,7 @@
 
       container.appendChild(card);
     });
+    restoredControl?.focus({ preventScroll: true });
   }
 
   function applyLocalPrayerStatus(prayerKey, targetStatus) {
@@ -7083,9 +7144,21 @@
             </div>
             <span class="report-chart-label">${toPersianDigits(shortDate)}</span>
           </div>`;
-      }).join("") : '<div class="report-empty">داده‌ای برای نمایش روند وجود ندارد.</div>';
+      }).join("") : "";
       chart.scrollLeft = chart.scrollWidth;
     }
+
+    document.getElementById("reportsDailyTablePanel").hidden = timeline.length === 0;
+    document.getElementById("reportsDailyTable").innerHTML = timeline.map((day) => `
+      <tr>
+        <th scope="row">${escapeReportText(formatIsoToJalaliDisplay(day.date_iso))}</th>
+        <td>${toPersianDigits(day.habit_pct || 0)}٪</td>
+        <td>${toPersianDigits(day.life_count || 0)}</td>
+        <td>${toPersianDigits(day.prayer_ada || 0)}</td>
+      </tr>
+    `).join("");
+    document.getElementById("reportsDailyFeedback").textContent = timeline.length ? "" : "داده‌ای برای نمایش روند وجود ندارد.";
+    document.getElementById("btnExportReports").disabled = timeline.length === 0;
 
     const overall = streaks.overall || {};
     const habitStats = document.getElementById("reportsHabitStats");
@@ -7143,33 +7216,57 @@
     configureAdvancedReportFilters(false);
   }
 
+  let reportsRequestId = 0;
+  const reportPeriodButtons = [...document.querySelectorAll("[data-report-period]")];
+  const reportCaption = document.getElementById("reportsPeriodCaption");
+  const reportsLoading = document.getElementById("reportsLoading");
+  const reportsLayout = document.querySelector("#tab-reports .reports-layout");
+
   async function loadReportsDashboard(period = currentReportPeriod) {
+    const requestId = ++reportsRequestId;
+    const periodButton = reportPeriodButtons.find((button) => button.dataset.reportPeriod === period);
     currentReportPeriod = period;
+    setSegmentSelection(reportPeriodButtons, periodButton);
     const kpis = document.getElementById("reportsKpiGrid");
     if (dataCache.reports.has(period)) {
+      reportsLoading.hidden = true;
+      reportsLayout.removeAttribute("aria-busy");
       renderReportsDashboard(dataCache.reports.get(period));
       return;
     }
-    if (kpis) kpis.innerHTML = '<div class="loading-state">در حال آماده‌سازی گزارش یکپارچه...</div>';
+    currentReportData = null;
+    document.getElementById("btnExportReports").disabled = true;
+    document.getElementById("reportsWarnings").hidden = true;
+    reportCaption.textContent = periodButton?.textContent.trim() || "بازهٔ انتخابی";
+    reportsLayout.setAttribute("aria-busy", "true");
+    reportsLoading.hidden = false;
     try {
       const response = await fetch(`/api/reports/dashboard?period=${encodeURIComponent(period)}`, { headers: getHeaders() });
       if (!response.ok) throw await loadResponseError(response, "گزارش دریافت نشد");
       const data = await response.json();
+      if (requestId !== reportsRequestId) return;
       dataCache.reports.set(period, data);
       renderReportsDashboard(data);
     } catch (error) {
+      if (requestId !== reportsRequestId) return;
       console.error(error);
       const message = loadRequestError(error, "دریافت گزارش ممکن نشد");
-      [kpis, ...["reportsDailyChart", "reportsHabitStats", "reportsHabitRanking", "reportsLifeBreakdown", "reportsSpiritualStats", "reportsPrayerBreakdown", "reportsQazaDays"].map((id) => document.getElementById(id))]
+      document.getElementById("reportsDailyChart").replaceChildren();
+      document.getElementById("reportsDailyTablePanel").hidden = true;
+      [kpis, ...["reportsDailyFeedback", "reportsHabitStats", "reportsHabitRanking", "reportsLifeBreakdown", "reportsSpiritualStats", "reportsPrayerBreakdown", "reportsQazaDays", "advancedReportResults"].map((id) => document.getElementById(id))]
         .forEach((panel) => renderRetryState(panel, message, () => loadReportsDashboard(period)));
+    } finally {
+      if (requestId === reportsRequestId) {
+        reportsLoading.hidden = true;
+        reportsLayout.removeAttribute("aria-busy");
+      }
     }
   }
 
-  document.querySelectorAll("[data-report-period]").forEach((button) => {
+  setSegmentSelection(reportPeriodButtons, reportPeriodButtons.find((button) => button.dataset.reportPeriod === currentReportPeriod));
+  reportPeriodButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      document.querySelectorAll("[data-report-period]").forEach((item) => item.classList.remove("active"));
-      button.classList.add("active");
-      loadReportsDashboard(button.getAttribute("data-report-period") || "7d");
+      loadReportsDashboard(button.dataset.reportPeriod);
       haptic("light");
     });
   });
@@ -7218,6 +7315,7 @@
   // NOTES LIBRARY
   // ==========================================
   let notesLastRequestUrl = "";
+  let notesRequestId = 0;
 
   function updateNoteDateControl(value) {
     const input = document.getElementById("noteDate");
@@ -7502,7 +7600,9 @@
     const count = document.getElementById("notesResultCount");
     if (count) count.textContent = `${toPersianDigits(notesItems.length)} مورد در این صفحه`;
     if (!notesItems.length) {
-      list.innerHTML = '<div class="report-empty">یادداشتی مطابق این فیلتر پیدا نشد.</div>';
+      list.innerHTML = notesFilterValues().search
+        ? '<div class="report-empty">یادداشتی با این عنوان پیدا نشد.</div>'
+        : '<div class="report-empty">یادداشتی برای نمایش وجود ندارد.</div>';
       renderNotesPagination();
       return;
     }
@@ -7582,6 +7682,7 @@
   }
 
   async function loadNotes({ reset = false, force = false } = {}) {
+    const requestId = ++notesRequestId;
     if (reset) {
       notesCursor = null;
       notesNextCursor = null;
@@ -7591,6 +7692,7 @@
     if (list && !notesSchemaData) list.innerHTML = notesLoadingSkeleton();
     try {
       await loadNotesSchema(force);
+      if (requestId !== notesRequestId) return;
       if (force) networkRefreshUntil = Date.now() + 10000;
       const url = buildNotesUrl();
       notesLastRequestUrl = url;
@@ -7602,8 +7704,9 @@
       const response = await fetch(url, { headers: getHeaders() });
       if (!response.ok) throw new Error("دریافت یادداشت‌ها ممکن نشد");
       const data = await response.json();
-      applyNotesPageData(data, url);
+      if (requestId === notesRequestId) applyNotesPageData(data, url);
     } catch (error) {
+      if (requestId !== notesRequestId) return;
       console.error(error);
       renderRetryState(list, "دریافت یادداشت‌ها ممکن نشد", () => loadNotes({ force: true }));
     }
@@ -7744,7 +7847,11 @@
     const previousMode = activeNoteMode;
     activeNoteMode = mode === "edit" ? "edit" : "read";
     dialog.dataset.noteMode = activeNoteMode;
-    document.querySelectorAll("[data-note-mode]").forEach((button) => button.classList.toggle("active", button.dataset.noteMode === activeNoteMode));
+    dialog.querySelectorAll("button[data-note-mode]").forEach((button) => {
+      const selected = button.dataset.noteMode === activeNoteMode;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
     const titleInput = document.getElementById("noteTitle");
     const readerTitle = document.getElementById("noteReaderTitle");
     const editorHeading = document.getElementById("noteEditorHeading");
@@ -8556,22 +8663,27 @@
     if (event.target.matches(".note-block-code textarea")) event.target.closest(".note-block-code")?.classList.remove("editing");
   });
 
-  document.getElementById("notesSearch")?.addEventListener("input", () => {
+  const notesSearch = document.getElementById("notesSearch");
+  const clearNotesSearch = document.getElementById("btnClearNotesSearch");
+
+  function resetNotesSearch() {
     clearTimeout(notesSearchTimer);
+    notesSearch.value = "";
+    clearNotesSearch.hidden = true;
+    notesSearch.focus();
+    loadNotes({ reset: true });
+  }
+
+  notesSearch.addEventListener("input", () => {
+    clearTimeout(notesSearchTimer);
+    clearNotesSearch.hidden = !notesSearch.value;
     notesSearchTimer = setTimeout(() => loadNotes({ reset: true }), 350);
   });
-  const notesSearchRow = document.getElementById("notesSearchRow");
-  document.getElementById("btnToggleNotesSearch")?.addEventListener("click", () => {
-    const opening = !notesSearchRow?.classList.contains("search-open");
-    notesSearchRow?.classList.toggle("search-open", opening);
-    document.getElementById("btnToggleNotesSearch")?.setAttribute("aria-expanded", String(opening));
-    if (opening) requestAnimationFrame(() => document.getElementById("notesSearch")?.focus());
-  });
-  document.getElementById("notesSearch")?.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.currentTarget.value) {
-      notesSearchRow?.classList.remove("search-open");
-      document.getElementById("btnToggleNotesSearch")?.setAttribute("aria-expanded", "false");
-      document.getElementById("btnToggleNotesSearch")?.focus();
+  clearNotesSearch.addEventListener("click", resetNotesSearch);
+  notesSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && notesSearch.value) {
+      event.preventDefault();
+      resetNotesSearch();
     }
   });
   document.getElementById("notesTagFilterChoices")?.addEventListener("change", (event) => {

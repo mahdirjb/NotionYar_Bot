@@ -1,4 +1,4 @@
-const APP_VERSION = "6.36.23";
+const APP_VERSION = "6.36.30";
 const SHELL_CACHE = `notionyar-shell-v${APP_VERSION}`;
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
@@ -9,6 +9,7 @@ const SHELL_ASSETS = [
   "/",
   "/manifest.webmanifest",
   `/static/app.css?v=${APP_VERSION}`,
+  `/static/ui.css?v=${APP_VERSION}`,
   "/static/markdown-editor.css?v=1.3.4",
   "/static/vendor/lucide.min.js?v=1.72.0",
   "/static/markdown-editor.js?v=1.3.3",

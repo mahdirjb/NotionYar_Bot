@@ -9931,3 +9931,305 @@ body[data-custom-accent] :is(.btn-primary, .btn-submit, .btn-save) {
   color: var(--text-color);
   background: var(--input-bg);
 }
+
+/* Daily logging surfaces */
+.daily-section-title {
+  color: var(--text-color);
+  font-size: calc(18px * var(--ui-font-scale));
+  line-height: 1.5;
+}
+#habit-sub-today .hero-progress-card,
+#life-sub-log .daily-entry-panel {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+#habit-sub-today .hero-progress-card::before,
+#habit-sub-today .hero-progress-card::after,
+#habit-sub-today .progress-ring-box::before { display: none; }
+#habit-sub-today .progress-hero-container {
+  gap: 12px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#habit-sub-today .progress-ring-box {
+  width: auto;
+  min-width: 68px;
+  height: auto;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+#habit-sub-today .progress-ring-pct { color: var(--text-color); }
+#habit-sub-today .habit-cat-title { margin-block: 12px 6px; }
+#habit-sub-today .habit-card {
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  box-shadow: none;
+  transform: none;
+}
+#habit-sub-today .habit-card.done {
+  background: color-mix(in srgb, var(--card-bg) 94%, var(--success-color));
+}
+#habit-sub-today .habit-info { min-width: 0; }
+#habit-sub-today .habit-title { overflow-wrap: anywhere; }
+#habit-sub-today .habit-actions-inline {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 46%;
+}
+#habit-sub-today .btn-habit-level { white-space: normal; overflow-wrap: anywhere; }
+.daily-activity-search {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+  color: var(--text-color);
+}
+.daily-activity-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  font-size: max(16px, calc(13px * var(--ui-font-scale)));
+}
+#lifeActivitySearchStatus { margin-block: 8px; color: var(--hint-color); }
+#lifeGroupsContainer :is(.life-group-card, .life-tile)[hidden] { display: none !important; }
+#life-sub-log .life-group-header { min-height: 44px; }
+#life-sub-log .life-group-header:focus-visible { outline: 2px solid var(--link-color); outline-offset: -2px; }
+#life-sub-log .life-tile {
+  min-height: 50px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  box-shadow: none;
+  transform: none;
+}
+#life-sub-log .life-tile.active {
+  border-color: var(--link-color);
+  background: var(--subtle-surface);
+  color: var(--text-color);
+}
+#life-sub-log .life-tile .tile-name { font-size: calc(11px * var(--ui-font-scale)); }
+body[data-interface-density="compact"] #life-sub-log .life-tile { min-height: 44px; }
+
+/* Daily prayer and recitation */
+#spiritual-sub-salah > .card,
+#spiritual-sub-quran > .card,
+#spiritual-sub-salah .prayer-card {
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: none;
+}
+#spiritual-sub-salah .prayer-card { transform: none; }
+#spiritual-sub-salah .daily-section-title,
+#spiritual-sub-quran .daily-section-title { margin-block-end: 12px; }
+#spiritual-sub-salah .progress-hero-container {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#spiritual-sub-salah .progress-ring-box {
+  width: auto;
+  min-width: 68px;
+  height: auto;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+#spiritual-sub-salah .progress-ring-box::before { display: none; }
+#spiritual-sub-salah .progress-ring-pct { color: var(--text-color); }
+#spiritual-sub-salah .prayer-toggles-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+#spiritual-sub-salah .btn-prayer-state {
+  min-height: 44px;
+  color: var(--text-color);
+  padding-inline: 4px;
+}
+#spiritual-sub-salah .btn-prayer-state.active {
+  border-color: var(--link-color);
+  background: var(--subtle-surface);
+  color: var(--text-color);
+}
+#spiritual-sub-salah .btn-prayer-state:disabled { cursor: not-allowed; }
+.prayer-state-check { font-weight: 800; }
+#spiritual-sub-salah .spiritual-actions-row > button,
+#spiritual-sub-salah .spiritual-secondary-actions > button { min-height: 44px; }
+.spiritual-day-tools {
+  margin-block-start: 6px;
+  border-block-start: 1px solid var(--card-border);
+}
+.spiritual-day-tools > summary {
+  display: list-item;
+  min-height: 44px;
+  align-content: center;
+  padding-inline: 6px;
+  color: var(--text-color);
+  cursor: pointer;
+}
+.spiritual-day-tools > summary:focus-visible { outline: 2px solid var(--link-color); outline-offset: -2px; }
+body[data-interface-density="compact"] #prayersListContainer { gap: 4px; }
+body[data-interface-density="compact"] #spiritual-sub-salah .prayer-card { padding-block: 6px; }
+@media (max-width: 540px) {
+  #spiritual-sub-salah .prayer-card { display: grid; }
+  #spiritual-sub-salah .prayer-toggles-row { width: 100%; }
+}
+@media (max-width: 360px) {
+  #spiritual-sub-salah .prayer-toggles-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Notes and reports */
+#tab-notes .notes-toolbar,
+#tab-reports .reports-toolbar {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+#tab-notes .notes-search-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#tab-notes .notes-search-box {
+  display: flex;
+  flex: 1 1 230px;
+  max-width: none;
+  min-width: 0;
+  min-height: 44px;
+  gap: 8px;
+  padding-inline: 10px 3px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-color);
+}
+#tab-notes .notes-search-box > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--hint-color);
+}
+#tab-notes #notesSearch {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 16px;
+  box-shadow: none;
+}
+#tab-notes .notes-search-box:focus-within { outline: 2px solid var(--link-color); outline-offset: 2px; }
+#tab-notes #btnClearNotesSearch { flex: none; min-height: 44px; min-width: 44px; }
+#tab-notes #btnClearNotesSearch[hidden] { display: none; }
+#tab-notes #notesSearch::-webkit-search-cancel-button { display: none; }
+#tab-notes .note-list-item {
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+#tab-notes .note-list-item:hover { border-color: var(--link-color); }
+.note-editor-dialog:where([data-note-mode="read"]) .note-editor-header {
+  border-block-end: 1px solid var(--card-border);
+}
+.reports-range {
+  padding: 10px 12px;
+  margin-block: 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+.reports-range h2 {
+  margin-block-end: 8px;
+  color: var(--text-color);
+  font-size: calc(13px * var(--ui-font-scale));
+}
+#tab-reports .reports-range .reports-periods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+  gap: 5px;
+  margin: 0;
+  width: 100%;
+}
+#tab-reports .reports-periods > button { min-height: 44px; white-space: normal; }
+#tab-reports .reports-layout[aria-busy="true"],
+#tab-reports #reportsLoading[hidden] { display: none; }
+#tab-reports .report-panel {
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.reports-daily-table {
+  margin-block-start: 12px;
+  border-block-start: 1px solid var(--card-border);
+}
+.reports-daily-table summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--text-color);
+  cursor: pointer;
+}
+.reports-daily-table summary:focus-visible,
+.reports-table-scroll:focus-visible {
+  outline: 2px solid var(--link-color);
+  outline-offset: -2px;
+}
+.reports-table-scroll { overflow: auto; max-height: min(56vh, 420px); }
+.reports-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-color);
+  font-size: calc(12px * var(--report-font-scale));
+  font-variant-numeric: tabular-nums;
+}
+.reports-table-scroll th,
+.reports-table-scroll td {
+  text-align: start;
+  border-block-end: 1px solid var(--card-border);
+  padding: 8px;
+}
+.reports-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--card-bg);
+}
+body[data-interface-density="compact"] .reports-table-scroll :is(td, th) { padding-block: 4px; }
+
+/* Shared application frame */
+body.authenticated { background-image: none; }
+body.authenticated #app .app-header {
+  background: var(--card-bg);
+  border-block-end: 1px solid var(--card-border);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body.authenticated #app .bottom-nav {
+  background: var(--card-bg);
+  border-color: var(--card-border);
+  box-shadow: none;
+}
+.bottom-nav .nav-item {
+  color: var(--hint-color);
+}
+.bottom-nav .nav-item .nav-icon { color: inherit; }
+.bottom-nav .nav-item.active {
+  background: var(--subtle-surface);
+  color: var(--link-color);
+}
+.bottom-nav .nav-item.active::before { background: currentColor; }
