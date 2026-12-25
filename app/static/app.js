@@ -1020,58 +1020,73 @@
     const palettes = new Set(["signal", "citrus", "editorial", "pulse"]);
     const legacyPalettes = { balanced: "signal", ocean: "signal", forest: "citrus", graphite: "editorial" };
     const colorInput = document.getElementById("customAccentColor");
+    const hexInput = document.getElementById("customAccentHex");
+    const colorError = document.getElementById("appearanceColorError");
+    const saveButton = document.getElementById("btnSaveAppearance");
+    const cancelButton = document.getElementById("btnCancelAppearance");
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const validAccent = (value) => /^#[0-9a-f]{6}$/i.test(value || "");
+    const savedMode = localStorage.getItem(themeKey);
+    const savedPalette = localStorage.getItem(paletteKey);
+    const savedAccent = localStorage.getItem(accentKey);
+    const migratedPalette = legacyPalettes[savedPalette] || savedPalette;
+    let saved = {
+      mode: ["light", "dark", "system"].includes(savedMode) ? savedMode : "light",
+      palette: palettes.has(migratedPalette) ? migratedPalette : "signal",
+      accent: validAccent(savedAccent) ? savedAccent.toLowerCase() : "",
+    };
+    let draft = { ...saved };
 
-    function getInitialTheme() {
-      const saved = localStorage.getItem(themeKey);
-      if (saved === "light" || saved === "dark") return saved;
-      return "light";
+    function resolveMode(mode) {
+      return mode === "system" ? (systemTheme.matches ? "dark" : "light") : mode;
     }
 
-    function applyPalette(value, persist = false) {
-      const migrated = legacyPalettes[value] || value;
-      const palette = palettes.has(migrated) ? migrated : "signal";
+    function buttonTextColor(color) {
+      const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255);
+      const [red, green, blue] = channels.map((value) => value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000000" : "#ffffff";
+    }
+
+    function applyPalette(palette) {
       document.documentElement.setAttribute("data-palette", palette);
       document.body.setAttribute("data-palette", palette);
-      if (persist) localStorage.setItem(paletteKey, palette);
       document.querySelectorAll("[data-theme-palette]").forEach((button) => {
         const active = button.dataset.themePalette === palette;
         button.classList.toggle("active", active);
-        button.setAttribute("aria-checked", String(active));
+        button.setAttribute("aria-pressed", String(active));
       });
-      return palette;
     }
 
-    function applyCustomAccent(value, persist = false) {
-      const color = /^#[0-9a-f]{6}$/i.test(value || "") ? value : "";
+    function applyCustomAccent(color) {
+      document.body.toggleAttribute("data-custom-accent", Boolean(color));
+      const tokens = {
+        "--button-color": color,
+        "--link-color": color && `color-mix(in srgb, var(--text-color) 78%, ${color})`,
+        "--active-chip": color,
+        "--section-accent": color,
+        "--custom-button-text": color && buttonTextColor(color),
+      };
       [document.documentElement, document.body].forEach((element) => {
-        if (color) {
-          element.style.setProperty("--button-color", color);
-          element.style.setProperty("--link-color", color);
-          element.style.setProperty("--active-chip", color);
-          element.style.setProperty("--section-accent", color);
-        } else {
-          element.style.removeProperty("--button-color");
-          element.style.removeProperty("--link-color");
-          element.style.removeProperty("--active-chip");
-          element.style.removeProperty("--section-accent");
-        }
+        Object.entries(tokens).forEach(([name, value]) => {
+          if (value) element.style.setProperty(name, value);
+          else element.style.removeProperty(name);
+        });
       });
-      if (colorInput && color) colorInput.value = color;
-      if (persist) {
-        if (color) localStorage.setItem(accentKey, color);
-        else localStorage.removeItem(accentKey);
-      }
-      document.querySelector(".theme-compact-toolbar")?.classList.toggle("has-custom-color", Boolean(color));
-      return color;
     }
 
-    function applyTheme(theme) {
+    function applyTheme(mode) {
+      const theme = resolveMode(mode);
       document.documentElement.setAttribute("data-theme", theme);
       document.body.setAttribute("data-theme", theme);
       document.querySelectorAll("[data-theme-mode]").forEach((button) => {
-        button.classList.toggle("active", button.dataset.themeMode === theme);
+        const active = button.dataset.themeMode === mode;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
       });
-      if (iconSpan) {
+      if (iconSpan && iconSpan.dataset.theme !== theme) {
+        iconSpan.dataset.theme = theme;
         iconSpan.innerHTML = `<i class="ui-icon" data-lucide="${theme === "dark" ? "sun" : "moon"}"></i>`;
         refreshIconography();
       }
@@ -1090,46 +1105,89 @@
       }
     }
 
-    let currentTheme = getInitialTheme();
-    applyPalette(localStorage.getItem(paletteKey) || "signal", true);
-    applyCustomAccent(localStorage.getItem(accentKey) || "");
-    applyTheme(currentTheme);
+    function updateActions() {
+      const invalid = hexInput.value.trim() !== "" && !validAccent(hexInput.value.trim());
+      const changed = Object.keys(saved).some((key) => saved[key] !== draft[key]);
+      hexInput.setAttribute("aria-invalid", String(invalid));
+      colorError.hidden = !invalid;
+      colorError.textContent = invalid ? "کد رنگ را به شکل #087f8c وارد کنید." : "";
+      saveButton.disabled = invalid || !changed;
+      cancelButton.disabled = !invalid && !changed;
+    }
 
+    function renderAppearance({ keepHex = false } = {}) {
+      applyPalette(draft.palette);
+      applyTheme(draft.mode);
+      applyCustomAccent(draft.accent);
+      colorInput.value = draft.accent || getComputedStyle(document.body).getPropertyValue("--button-color").trim() || "#087f8c";
+      if (!keepHex) hexInput.value = draft.accent;
+      updateActions();
+    }
+
+    function discardPreview() {
+      draft = { ...saved };
+      renderAppearance();
+    }
+
+    function saveAppearance() {
+      saved = { ...draft };
+      localStorage.setItem(themeKey, saved.mode);
+      localStorage.setItem(paletteKey, saved.palette);
+      if (saved.accent) localStorage.setItem(accentKey, saved.accent);
+      else localStorage.removeItem(accentKey);
+      renderAppearance();
+    }
+
+    renderAppearance();
+    systemTheme.addEventListener("change", () => {
+      if (draft.mode === "system") applyTheme(draft.mode);
+    });
     btnToggle?.addEventListener("click", () => {
-      currentTheme = currentTheme === "dark" ? "light" : "dark";
-      localStorage.setItem(themeKey, currentTheme);
-      applyTheme(currentTheme);
+      saved.mode = resolveMode(draft.mode) === "dark" ? "light" : "dark";
+      localStorage.setItem(themeKey, saved.mode);
+      draft.mode = saved.mode;
+      renderAppearance({ keepHex: true });
       haptic("medium");
     });
     document.querySelectorAll("[data-theme-mode]").forEach((button) => {
       button.addEventListener("click", () => {
-        currentTheme = button.dataset.themeMode;
-        localStorage.setItem(themeKey, currentTheme);
-        applyTheme(currentTheme);
-        showToast(`حالت ${currentTheme === "dark" ? "تاریک" : "روشن"} فعال شد`, "success");
+        draft.mode = button.dataset.themeMode;
+        renderAppearance({ keepHex: true });
       });
     });
     document.querySelectorAll("[data-theme-palette]").forEach((button) => {
       button.addEventListener("click", () => {
-        applyCustomAccent("", true);
-        applyPalette(button.dataset.themePalette, true);
-        showToast("تم رنگی جدید اعمال شد", "success");
+        draft.palette = button.dataset.themePalette;
+        renderAppearance({ keepHex: true });
       });
     });
-    colorInput?.addEventListener("input", () => applyCustomAccent(colorInput.value));
-    colorInput?.addEventListener("change", () => {
-      applyCustomAccent(colorInput.value, true);
-      showToast("رنگ اصلی سفارشی ذخیره شد", "success");
+    colorInput.addEventListener("input", () => {
+      draft.accent = colorInput.value;
+      renderAppearance();
     });
-    document.getElementById("btnClearCustomAccent")?.addEventListener("click", () => {
-      applyCustomAccent("", true);
-      showToast("رنگ اصلی تم بازگردانده شد", "success");
+    hexInput.addEventListener("input", () => {
+      const value = hexInput.value.trim().toLowerCase();
+      if (!value || validAccent(value)) {
+        draft.accent = value;
+        renderAppearance({ keepHex: true });
+      } else {
+        updateActions();
+      }
     });
+    document.getElementById("btnClearCustomAccent").addEventListener("click", () => {
+      draft.accent = "";
+      renderAppearance();
+    });
+    saveButton.addEventListener("click", () => {
+      saveAppearance();
+      showToast("تم و رنگ ذخیره شدند", "success");
+    });
+    cancelButton.addEventListener("click", discardPreview);
+    return discardPreview;
   }
 
-  // Run theme immediately
   setupIconography();
-  initTheme();
+  const discardAppearancePreview = initTheme();
 
   // ==========================================
   // 👑 ROLES PERSIAN DICTIONARY & CUSTOM DROPDOWN
@@ -1613,7 +1671,7 @@
     "tab-spiritual": ["مسیر معنوی", "نماز و تلاوت را با آرامش دنبال کن", "وضعیت روزانه و جزئیات مسیر معنوی در دسترس توست.", "مسیر من"],
     "tab-reports": ["گزارش‌ها", "روندها را روشن و قابل مقایسه ببین", "خلاصه و جزئیات همه بخش‌ها در بازه دلخواه.", "تحلیل"],
     "tab-notes": ["کتابخانه شخصی", "فکرها و آموخته‌ها را یک‌جا نگه دار", "یادداشت‌ها، موضوعات و تگ‌های سلسله‌مراتبی با نوشن همگام‌اند.", "یادداشت‌ها"],
-    "tab-admin": ["مدیریت", "برنامه را مطابق نیازت تنظیم کن", "خوانایی، همگام‌سازی، ورود وب و یادآورها را از اینجا کنترل کن.", "تنظیمات"],
+    "tab-admin": ["مدیریت", "تنظیمات مدیریت", "وضعیت برنامه، همگام‌سازی، ورود وب و یادآورها را مدیریت کن.", "مدیریت"],
   };
 
   function updateWorkspaceIntro(targetTabId) {
@@ -1651,9 +1709,20 @@
     }
   }
 
+  const appearanceButton = document.getElementById("btnAppearance");
+  const appearancePanel = document.getElementById("tab-appearance");
+  let appearanceReturnTab = "tab-habits";
+
   function activateMainTab(targetTabId) {
       const btn = Array.from(navItems).find((item) => item.getAttribute("data-tab") === targetTabId);
-      if (!btn) return;
+      const openingAppearance = targetTabId === "tab-appearance";
+      if (!btn && !openingAppearance) return;
+      if (openingAppearance) {
+        appearanceReturnTab = document.querySelector(".nav-item.active")?.dataset.tab || appearanceReturnTab;
+      } else if (appearancePanel.classList.contains("active")) {
+        discardAppearancePreview();
+      }
+      appearanceButton.setAttribute("aria-expanded", String(openingAppearance));
       navItems.forEach((item) => {
         item.classList.toggle("active", item === btn);
         if (item === btn) item.setAttribute("aria-current", "page");
@@ -1664,9 +1733,14 @@
       const targetPanel = document.getElementById(targetTabId);
       if (targetPanel) targetPanel.classList.add("active");
       updateWorkspaceIntro(targetTabId);
-      localStorage.setItem(LAST_MAIN_TAB_KEY, targetTabId);
+      if (!openingAppearance) localStorage.setItem(LAST_MAIN_TAB_KEY, targetTabId);
 
       haptic("light");
+      if (openingAppearance) {
+        window.scrollTo(0, 0);
+        document.getElementById("appearanceTitle").focus({ preventScroll: true });
+        return;
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
 
       loadWorkspaceSubtab(targetPanel?.querySelector(".subtab-content.active")?.id);
@@ -1686,6 +1760,17 @@
     if (btn.classList.contains("active")) btn.setAttribute("aria-current", "page");
     btn.addEventListener("click", () => activateMainTab(btn.getAttribute("data-tab")));
   });
+
+  function closeAppearance() {
+    activateMainTab(appearanceReturnTab);
+    appearanceButton.focus({ preventScroll: true });
+  }
+
+  appearanceButton.addEventListener("click", () => {
+    if (appearancePanel.classList.contains("active")) closeAppearance();
+    else activateMainTab("tab-appearance");
+  });
+  document.getElementById("btnBackFromAppearance").addEventListener("click", closeAppearance);
 
   let swipeStartX = 0;
   let swipeStartY = 0;
@@ -1767,7 +1852,7 @@
 
   function activateAppearanceSection(target) {
     const panel = document.getElementById(target);
-    if (!panel) return;
+    if (!panel?.classList.contains("appearance-setting-panel")) return;
     const buttons = [...document.querySelectorAll("[data-appearance-section]")];
     setSegmentSelection(buttons, buttons.find((button) => button.dataset.appearanceSection === target));
     document.querySelectorAll(".appearance-setting-panel").forEach((section) => {
@@ -1782,7 +1867,21 @@
       haptic("light");
     });
   });
-  activateAppearanceSection(localStorage.getItem("notionyar_appearance_section") || "appearance-interface");
+  activateAppearanceSection(localStorage.getItem("notionyar_appearance_section") || "appearance-theme");
+
+  [
+    ["interfaceFontFamily", "notionyar_interface_font", "interfaceFont"],
+    ["interfaceDensity", "notionyar_interface_density", "interfaceDensity"],
+  ].forEach(([id, key, attribute]) => {
+    const control = document.getElementById(id);
+    const saved = localStorage.getItem(key);
+    if (Array.from(control.options).some((option) => option.value === saved)) control.value = saved;
+    document.body.dataset[attribute] = control.value;
+    control.addEventListener("change", () => {
+      document.body.dataset[attribute] = control.value;
+      localStorage.setItem(key, control.value);
+    });
+  });
 
   const fontScaleInput = document.getElementById("uiFontScale");
   applyUIFontScale(localStorage.getItem(UI_FONT_SCALE_KEY) || DEFAULT_UI_FONT_SCALE);

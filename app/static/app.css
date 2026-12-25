@@ -68,7 +68,7 @@ body[data-theme="light"] {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-family: var(--interface-font, 'Vazirmatn'), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -9722,6 +9722,9 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
     padding-inline: 6px;
     white-space: normal;
   }
+  .habit-actions-row .btn-magic-bulk:not(:active) {
+    color: color-mix(in srgb, var(--text-color) 72%, var(--success-color));
+  }
   .habit-card .habit-check-circle {
     position: relative;
     width: 44px;
@@ -9747,12 +9750,23 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 
   .life-group-card .life-tiles-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .life-group-card .life-tile .tile-name { white-space: normal; overflow-wrap: anywhere; }
+  .history-entry-actions .btn-icon { min-width: 44px; width: 44px; height: 44px; }
 
   .spiritual-date-selector-row > button {
     width: 100%;
     min-width: 0 !important;
     min-height: 44px !important;
   }
+  #spiritual-sub-salah .spiritual-stats-badges { display: flex; }
+  #spiritual-sub-salah :is(.badge-ada, .badge-qaza, .badge-pending) {
+    color: var(--text-color);
+    font-size: calc(9px * var(--ui-font-scale));
+  }
+  .spiritual-timeline-legend span { color: var(--text-color); }
+  .spiritual-timeline-legend .is-ada i { color: var(--success-color); }
+  .spiritual-timeline-legend .is-qaza i { color: var(--warning-color); }
+  .spiritual-timeline-legend .is-none i { color: var(--danger-color); }
+  .spiritual-timeline-legend .is-unlogged i { color: var(--hint-color); }
   .btn-del-quran,
   .btn-modal-close { min-width: 44px; min-height: 44px; }
   .btn-del-quran .lucide { vertical-align: middle; }
@@ -9773,6 +9787,9 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
   .notes-search-row.search-open .notes-layout-control button { width: 44px; min-width: 44px; height: 44px; }
   .notes-search-row.search-open { flex-wrap: wrap; }
   .notes-search-row.search-open .notes-search-box { flex-basis: 100%; }
+  .note-editor-dialog #noteMarkdownSource::placeholder {
+    color: color-mix(in srgb, var(--md-text, var(--text-color)) 70%, var(--md-text-muted, var(--hint-color)));
+  }
 
   #reportsPeriodCaption { white-space: normal; }
   .reports-periods {
@@ -9804,4 +9821,113 @@ body[data-palette="pulse"][data-section="admin"] { --section-accent:#008a9a; }
 
 @media (max-width: 340px) {
   .prayer-toggles-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* Personal appearance settings */
+body[data-section="appearance"] .workspace-intro { display: none; }
+.personal-appearance {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+.appearance-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 8px 20px;
+}
+.appearance-header h1 { font-size: calc(23px * var(--ui-font-scale)); }
+.appearance-header p { margin-block-start: 4px; color: var(--hint-color); }
+.appearance-header .btn-step { flex: none; margin: 0; }
+.personal-appearance .appearance-section-tabs {
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  margin-block: 0 12px;
+}
+.personal-appearance .appearance-section-tabs .seg-btn,
+.personal-appearance .theme-mode-control .seg-btn { min-height: 44px; min-width: 0; white-space: normal; }
+.personal-appearance .appearance-settings {
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--card-bg);
+}
+.personal-appearance .appearance-setting-group { padding: 0; }
+.personal-appearance .theme-mode-control { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.appearance-color-row,
+.appearance-actions,
+.appearance-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.appearance-hex-label { display: flex; align-items: center; gap: 8px; }
+#customAccentHex {
+  width: 9ch;
+  min-height: 44px;
+  padding-inline: 6px;
+  border: 1px solid var(--input-border);
+  border-radius: 7px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  font-size: 16px;
+}
+#customAccentHex[aria-invalid="true"] { border-color: var(--danger-color); }
+.personal-appearance #btnClearCustomAccent { width: auto; padding-inline: 12px; }
+.personal-appearance .compact-color-picker:focus-within { outline: 2px solid var(--link-color); outline-offset: 2px; }
+.appearance-preview {
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--bg-color);
+}
+.appearance-preview > div { display: grid; gap: 3px; }
+.appearance-preview > div > span { color: var(--hint-color); }
+.appearance-preview-action,
+.personal-appearance #btnSaveAppearance {
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: var(--button-color);
+  color: var(--custom-button-text, var(--button-text-color));
+}
+.appearance-actions > button { min-height: 44px; margin: 0; }
+.appearance-actions > button:disabled { opacity: .55; cursor: default; }
+.personal-appearance #btnResetFontScales { display: none; }
+.personal-appearance:has(#appearance-interface:not([hidden])) #btnResetFontScales,
+.personal-appearance:has(#appearance-reports:not([hidden])) #btnResetFontScales {
+  display: inline-flex;
+  justify-self: start;
+  margin-block-start: 14px;
+}
+@media (max-width: 520px) {
+  .personal-appearance .appearance-section-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .personal-appearance .theme-mode-control svg { display: none; }
+}
+
+body[data-interface-font="vazir"] { --interface-font: NotionYarVazir; }
+body[data-interface-font="yekan"] { --interface-font: NotionYarYekan; }
+body[data-interface-font="tahoma"] { --interface-font: NotionYarTahoma; }
+body[data-interface-density="compact"] .tab-panel :is(.habit-card, .history-entry-row, .note-list-item, .appearance-preview) {
+  margin-block-end: 4px;
+  padding-block: 6px;
+}
+body[data-custom-accent] :is(.btn-primary, .btn-submit, .btn-save) {
+  color: var(--custom-button-text);
+}
+.appearance-reading-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+.appearance-reading-options label { display: grid; gap: 4px; }
+.appearance-reading-options select {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 7px;
+  color: var(--text-color);
+  background: var(--input-bg);
 }

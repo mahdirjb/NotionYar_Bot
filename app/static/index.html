@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#087f8c">
-  <meta name="app-version" content="6.36.21">
+  <meta name="app-version" content="6.36.23">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.36.21">
+  <link rel="stylesheet" href="/static/app.css?v=6.36.23">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
 </head>
 
@@ -71,6 +71,7 @@
         <button class="btn-icon" id="btnRefresh" title="بروزرسانی داده‌ها" aria-label="بروزرسانی داده‌ها">
           <i data-lucide="refresh-cw"></i>
         </button>
+        <button type="button" class="btn-icon" id="btnAppearance" aria-controls="tab-appearance" aria-expanded="false" aria-label="ظاهر و خوانایی" title="ظاهر و خوانایی"><i data-lucide="settings-2"></i></button>
         <button type="button" class="btn-theme-toggle" id="btnToggleTheme" title="تغییر تم (تاریک / روشن)" aria-label="تغییر حالت روشنایی">
           <span class="theme-icon" id="themeIcon"><i data-lucide="moon"></i></span>
         </button>
@@ -1092,76 +1093,43 @@
       </section>
 
 
-      <!-- ================= TAB 5: ADMIN PANEL ================= -->
-      <section id="tab-admin" class="tab-panel">
-        <div class="segmented-control admin-section-tabs" aria-label="بخش‌های مدیریت">
-          <button type="button" class="seg-btn active" data-admin-section="admin-overview">🧭 وضعیت برنامه</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-appearance">🔤 ظاهر و خوانایی</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-security">🔐 امنیت ورود</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-reminders">⏰ یادآورها</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-users" data-feature="admin-users" hidden>👥 کاربران</button>
-        </div>
-
-        <div class="card admin-section-card" id="admin-overview">
-          <div class="card-title">
-            <span class="icon"><i data-lucide="gauge"></i></span>
-            <span>وضعیت برنامه و داده‌های آفلاین</span>
-          </div>
-          <p class="settings-help">وضعیت اتصال، اطلاعات ذخیره‌شده روی این دستگاه و موارد در انتظار همگام‌سازی را از اینجا ببین.</p>
-          <div class="admin-stats-grid" id="adminStatsGrid">
-            <div class="loading-state">در حال بررسی وضعیت برنامه...</div>
-          </div>
-          <section class="app-update-manager" aria-labelledby="appUpdateTitle">
-            <div class="setting-group-heading">
-              <div>
-                <strong id="appUpdateTitle">نسخه برنامه</strong>
-                <span id="appUpdateStatus" role="status" aria-live="polite">در حال بررسی نسخه...</span>
-              </div>
+      <section class="tab-panel personal-appearance" id="tab-appearance" aria-labelledby="appearanceTitle">
+          <header class="appearance-header">
+            <div>
+              <h1 id="appearanceTitle" tabindex="-1">ظاهر و خوانایی</h1>
+              <p>تنظیمات این صفحه در همین مرورگر ذخیره می‌شود.</p>
             </div>
-            <label class="settings-toggle"><input type="checkbox" id="autoAppUpdates" checked><span>به‌روزرسانی خودکار هنگام باز شدن برنامه</span></label>
-            <div class="app-update-actions">
-              <button type="button" class="btn-primary" id="btnCheckAppUpdate"><i data-lucide="refresh-cw"></i><span>بررسی و به‌روزرسانی</span></button>
-            </div>
-          </section>
-          <section class="offline-cache-manager" aria-labelledby="offlineCacheTitle">
-            <div class="offline-cache-heading">
-              <div>
-                <strong id="offlineCacheTitle">آمادگی استفاده آفلاین</strong>
-                <span id="offlineCacheSummary">در حال محاسبه پوشش داده‌ها...</span>
-              </div>
-              <span class="offline-cache-score" id="offlineCacheScore">۰٪</span>
-            </div>
-            <div class="offline-cache-meter" aria-hidden="true"><span id="offlineCacheMeter"></span></div>
-            <div class="offline-cache-coverage" id="offlineCacheCoverage"></div>
-            <div class="offline-cache-actions">
-              <button type="button" class="btn-primary" id="btnPrimeOfflineData"><i data-lucide="download-cloud"></i><span>آماده‌سازی آفلاین</span></button>
-              <button type="button" class="btn-step" id="btnPruneOfflineCache"><i data-lucide="sparkles"></i><span>پاک‌سازی داده‌های قدیمی</span></button>
-            </div>
-          </section>
-          <div class="admin-quick-actions">
-            <button type="button" class="btn-primary" id="btnAdminSyncNow"><i data-lucide="cloud-upload"></i><span>همگام‌سازی موارد منتظر</span></button>
-            <button type="button" class="btn-step" id="btnRefreshAdminOverview"><i data-lucide="refresh-cw"></i><span>به‌روزرسانی وضعیت</span></button>
-          </div>
-        </div>
-
-        <div class="card admin-section-card" id="admin-appearance" hidden>
-          <div class="card-title">
-            <span class="icon"><i data-lucide="type"></i></span>
-            <span>ظاهر و خوانایی</span>
-          </div>
+            <button type="button" class="btn-step" id="btnBackFromAppearance"><i data-lucide="arrow-right"></i><span>بازگشت</span></button>
+          </header>
           <nav class="segmented-control appearance-section-tabs" aria-label="بخش‌های ظاهر و خوانایی">
-            <button type="button" class="seg-btn active" data-appearance-section="appearance-interface"><i data-lucide="panel-top"></i><span>رابط</span></button>
+            <button type="button" class="seg-btn active" data-appearance-section="appearance-theme"><i data-lucide="palette"></i><span>تم و رنگ</span></button>
+            <button type="button" class="seg-btn" data-appearance-section="appearance-interface"><i data-lucide="panel-top"></i><span>رابط</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-reports"><i data-lucide="chart-no-axes-combined"></i><span>گزارش‌ها</span></button>
-            <button type="button" class="seg-btn" data-appearance-section="appearance-theme"><i data-lucide="palette"></i><span>تم</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-markdown"><i data-lucide="notebook-pen"></i><span>ویرایشگر</span></button>
           </nav>
           <div class="appearance-settings">
-            <section class="appearance-setting-group appearance-setting-panel" id="appearance-interface" aria-labelledby="interfaceFontTitle">
+            <section class="appearance-setting-group appearance-setting-panel" id="appearance-interface" aria-labelledby="interfaceFontTitle" hidden>
               <div class="setting-group-heading">
                 <div>
                   <strong id="interfaceFontTitle">متن رابط و دکمه‌ها</strong>
                   <span>دکمه‌ها، تب‌ها، فرم‌ها و متن عمومی برنامه</span>
                 </div>
+              </div>
+              <div class="appearance-reading-options">
+                <label for="interfaceFontFamily">فونت رابط
+                  <select id="interfaceFontFamily">
+                    <option value="default">پیش‌فرض برنامه</option>
+                    <option value="vazir">وزیر</option>
+                    <option value="yekan">یکان</option>
+                    <option value="tahoma">تاهوما</option>
+                  </select>
+                </label>
+                <label for="interfaceDensity">فاصلهٔ ردیف‌ها
+                  <select id="interfaceDensity">
+                    <option value="comfortable">راحت</option>
+                    <option value="compact">فشرده</option>
+                  </select>
+                </label>
               </div>
               <div class="font-scale-setting">
                 <div class="font-scale-heading">
@@ -1209,7 +1177,7 @@
               </div>
             </section>
 
-            <section class="appearance-setting-group appearance-setting-panel" id="appearance-theme" aria-labelledby="themeTitle" hidden>
+            <section class="appearance-setting-group appearance-setting-panel" id="appearance-theme" aria-labelledby="themeTitle">
               <div class="setting-group-heading">
                 <div>
                   <strong id="themeTitle">تم و رنگ‌بندی</strong>
@@ -1220,36 +1188,50 @@
                 <div class="segmented-control theme-mode-control" aria-label="حالت روشنایی تم">
                   <button type="button" class="seg-btn" data-theme-mode="light" title="حالت روشن"><i data-lucide="sun"></i><span>روشن</span></button>
                   <button type="button" class="seg-btn" data-theme-mode="dark" title="حالت تاریک"><i data-lucide="moon"></i><span>تاریک</span></button>
+                  <button type="button" class="seg-btn" data-theme-mode="system"><i data-lucide="monitor"></i><span>دستگاه</span></button>
                 </div>
+              </div>
+              <div class="appearance-color-row">
                 <label class="compact-color-picker" for="customAccentColor" title="رنگ اصلی سفارشی">
                   <i data-lucide="pipette"></i>
                   <input id="customAccentColor" type="color" value="#087f8c" aria-label="انتخاب رنگ اصلی سفارشی">
                 </label>
-                <button type="button" class="btn-icon" id="btnClearCustomAccent" title="بازگردانی رنگ تم" aria-label="بازگردانی رنگ تم"><i data-lucide="rotate-ccw"></i></button>
+                <label class="appearance-hex-label" for="customAccentHex">کد رنگ
+                  <input id="customAccentHex" dir="ltr" type="text" maxlength="7" placeholder="#087f8c" spellcheck="false" autocomplete="off" aria-describedby="appearanceColorError">
+                </label>
+                <button type="button" class="btn-step" id="btnClearCustomAccent">رنگ پالت</button>
               </div>
-              <div class="theme-preset-grid" role="radiogroup" aria-label="تم‌های آماده">
-                <button type="button" class="theme-preset" data-theme-palette="signal" role="radio">
+              <p id="appearanceColorError" class="settings-feedback" role="status" hidden></p>
+              <div class="theme-preset-grid" role="group" aria-label="تم‌های آماده">
+                <button type="button" class="theme-preset" data-theme-palette="signal">
                   <span class="theme-preset-preview" style="--preview-bg:#f7f8fb;--preview-card:#ffffff;--preview-text:#20242c;--preview-a:#1769e0;--preview-b:#e34f64;--preview-c:#078b7f"></span>
                   <strong>سیگنال</strong>
                   <small>شفاف و پرکنتراست</small>
                 </button>
-                <button type="button" class="theme-preset" data-theme-palette="citrus" role="radio">
+                <button type="button" class="theme-preset" data-theme-palette="citrus">
                   <span class="theme-preset-preview" style="--preview-bg:#f5f9f7;--preview-card:#ffffff;--preview-text:#18302b;--preview-a:#087f5b;--preview-b:#e76822;--preview-c:#6750a4"></span>
                   <strong>مرکبات</strong>
                   <small>سبز، نارنجی و بنفش</small>
                 </button>
-                <button type="button" class="theme-preset" data-theme-palette="editorial" role="radio">
+                <button type="button" class="theme-preset" data-theme-palette="editorial">
                   <span class="theme-preset-preview" style="--preview-bg:#f4f4f2;--preview-card:#ffffff;--preview-text:#202020;--preview-a:#1d4ed8;--preview-b:#d64735;--preview-c:#b27400"></span>
                   <strong>ادیتوریال</strong>
                   <small>خنثی با رنگ‌های صریح</small>
                 </button>
-                <button type="button" class="theme-preset" data-theme-palette="pulse" role="radio">
+                <button type="button" class="theme-preset" data-theme-palette="pulse">
                   <span class="theme-preset-preview" style="--preview-bg:#f7f5fa;--preview-card:#ffffff;--preview-text:#27212e;--preview-a:#7c3aed;--preview-b:#e04870;--preview-c:#008a9a"></span>
                   <strong>پالس</strong>
                   <small>زنده و جسور</small>
                 </button>
               </div>
-              <p class="theme-note"><i data-lucide="info"></i><span>رنگ‌چکان، رنگ دکمه‌های اصلی را جدا از پالت انتخابی تنظیم می‌کند.</span></p>
+              <div class="appearance-preview">
+                <div><strong>پیش‌نمایش</strong><span>مطالعه · عادت امروز</span></div>
+                <span class="appearance-preview-action">ثبت عادت</span>
+              </div>
+              <div class="appearance-actions">
+                <button type="button" class="btn-primary" id="btnSaveAppearance" disabled>ذخیره تم و رنگ</button>
+                <button type="button" class="btn-step" id="btnCancelAppearance" disabled>انصراف</button>
+              </div>
             </section>
 
             <section class="appearance-setting-group appearance-setting-panel" id="appearance-markdown" aria-labelledby="markdownSettingsTitle" hidden>
@@ -1264,6 +1246,57 @@
             </section>
 
             <button type="button" class="btn-step" id="btnResetFontScales"><i data-lucide="rotate-ccw"></i><span>بازگشت اندازه‌ها به حالت خوانا</span></button>
+          </div>
+        </section>
+
+      <!-- ================= TAB 5: ADMIN PANEL ================= -->
+      <section id="tab-admin" class="tab-panel">
+        <div class="segmented-control admin-section-tabs" aria-label="بخش‌های مدیریت">
+          <button type="button" class="seg-btn active" data-admin-section="admin-overview">🧭 وضعیت برنامه</button>
+          <button type="button" class="seg-btn" data-admin-section="admin-security">🔐 امنیت ورود</button>
+          <button type="button" class="seg-btn" data-admin-section="admin-reminders">⏰ یادآورها</button>
+          <button type="button" class="seg-btn" data-admin-section="admin-users" data-feature="admin-users" hidden>👥 کاربران</button>
+        </div>
+
+        <div class="card admin-section-card" id="admin-overview">
+          <div class="card-title">
+            <span class="icon"><i data-lucide="gauge"></i></span>
+            <span>وضعیت برنامه و داده‌های آفلاین</span>
+          </div>
+          <p class="settings-help">وضعیت اتصال، اطلاعات ذخیره‌شده روی این دستگاه و موارد در انتظار همگام‌سازی را از اینجا ببین.</p>
+          <div class="admin-stats-grid" id="adminStatsGrid">
+            <div class="loading-state">در حال بررسی وضعیت برنامه...</div>
+          </div>
+          <section class="app-update-manager" aria-labelledby="appUpdateTitle">
+            <div class="setting-group-heading">
+              <div>
+                <strong id="appUpdateTitle">نسخه برنامه</strong>
+                <span id="appUpdateStatus" role="status" aria-live="polite">در حال بررسی نسخه...</span>
+              </div>
+            </div>
+            <label class="settings-toggle"><input type="checkbox" id="autoAppUpdates" checked><span>به‌روزرسانی خودکار هنگام باز شدن برنامه</span></label>
+            <div class="app-update-actions">
+              <button type="button" class="btn-primary" id="btnCheckAppUpdate"><i data-lucide="refresh-cw"></i><span>بررسی و به‌روزرسانی</span></button>
+            </div>
+          </section>
+          <section class="offline-cache-manager" aria-labelledby="offlineCacheTitle">
+            <div class="offline-cache-heading">
+              <div>
+                <strong id="offlineCacheTitle">آمادگی استفاده آفلاین</strong>
+                <span id="offlineCacheSummary">در حال محاسبه پوشش داده‌ها...</span>
+              </div>
+              <span class="offline-cache-score" id="offlineCacheScore">۰٪</span>
+            </div>
+            <div class="offline-cache-meter" aria-hidden="true"><span id="offlineCacheMeter"></span></div>
+            <div class="offline-cache-coverage" id="offlineCacheCoverage"></div>
+            <div class="offline-cache-actions">
+              <button type="button" class="btn-primary" id="btnPrimeOfflineData"><i data-lucide="download-cloud"></i><span>آماده‌سازی آفلاین</span></button>
+              <button type="button" class="btn-step" id="btnPruneOfflineCache"><i data-lucide="sparkles"></i><span>پاک‌سازی داده‌های قدیمی</span></button>
+            </div>
+          </section>
+          <div class="admin-quick-actions">
+            <button type="button" class="btn-primary" id="btnAdminSyncNow"><i data-lucide="cloud-upload"></i><span>همگام‌سازی موارد منتظر</span></button>
+            <button type="button" class="btn-step" id="btnRefreshAdminOverview"><i data-lucide="refresh-cw"></i><span>به‌روزرسانی وضعیت</span></button>
           </div>
         </div>
 
@@ -1869,6 +1902,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.36.21"></script>
+  <script src="/static/app.js?v=6.36.23"></script>
 </body>
 </html>
