@@ -843,7 +843,6 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   #app .appearance-header h1 { font-size: min(5.4vw, calc(19px * var(--ui-font-scale))); }
   #app .appearance-header .btn-step { padding-inline: 8px; }
   #app .day-strip button { padding-block: 8px; border-radius: 16px; }
-  #app .theme-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 360px) {
   body.authenticated #app .app-header { padding-inline: 10px; gap: 5px; }
@@ -852,4 +851,589 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   #app .day-strip span { font-size: min(12px, calc(10px * var(--ui-font-scale))); }
   body.authenticated #app .bottom-nav { gap: 1px; padding-inline: 3px; }
   #app .appearance-header .btn-step .lucide { display: none; }
+}
+
+/* Shared dialog shell. Keep the heading visible while the form scrolls. */
+body:has(dialog[open]) { overflow: hidden; }
+#app dialog.app-sheet {
+  justify-content: center;
+  align-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgb(3 6 14 / 64%);
+  overflow: hidden;
+}
+#app .app-sheet .modal-card, #app .note-topic-dialog, #mdThemeDesigner {
+  color: var(--text-color);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+}
+#app .app-sheet .modal-card {
+  width: min(540px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+#app .app-sheet .modal-header {
+  flex: none;
+  gap: 12px;
+  background: var(--day-wash), var(--card-bg);
+  margin: 0;
+  padding: 10px 16px;
+}
+#app .app-sheet .modal-title { font-size: calc(15px * var(--ui-font-scale)); }
+#app .app-sheet .btn-modal-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-color);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+}
+#app .app-sheet .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(12px, 4vw, 20px);
+  font-size: calc(13px * var(--ui-font-scale));
+}
+.sheet-notice { padding: 10px 16px; background: var(--subtle-surface); color: var(--text-color); }
+.sheet-notice[data-type="error"] { color: var(--danger-color); }
+.sheet-notice:empty { display: none; }
+#app .sheet-actions, #app .note-topic-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+#app .app-sheet :is(.btn-step, .btn-primary), #app .note-topic-actions > button {
+  margin: 0;
+  width: 100%;
+  padding: 10px 8px;
+}
+#app #actionDialog .modal-card { width: min(410px, 100%); }
+#app #actionConfirm.is-destructive {
+  background: color-mix(in srgb, var(--danger-color) 16%, var(--card-bg));
+  border-color: var(--danger-color);
+  color: var(--text-color);
+}
+#app #actionValue:not([hidden]) { margin-top: 12px; }
+#app :is(.app-sheet,.note-topic-dialog) :is(select, input[type="text"], textarea),
+#app .section-picker {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  border: 1px solid var(--input-border);
+  font: inherit;
+  padding: 8px;
+}
+#app .app-sheet .modal-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  text-align: start;
+  font: inherit;
+}
+#app .modal-option-btn small { display: block; color: var(--hint-color); }
+#app .modal-option-btn[aria-pressed="true"], #app .preset-actions [aria-pressed="true"] {
+  color: var(--link-color);
+  background: var(--subtle-surface);
+  border-color: var(--link-color);
+}
+#app .app-sheet .form-grid { grid-template-columns: minmax(0, 1fr); }
+#app .template-enable-row, #app .note-topic-flags label { min-height: 44px; cursor: pointer; }
+#app :is(.template-enable-row, .note-topic-flags) input { width: 20px; height: 20px; accent-color: var(--button-color); }
+#app .prayer-template-rows, #app #presetBuilderHabitsList { display: grid; gap: 0; margin: 8px 0 14px; }
+#app .prayer-template-rows label, #app .preset-builder-habit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  border: 0;
+  border-bottom: 1px solid var(--card-border);
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 0;
+}
+#app .preset-builder-habit-name { white-space: normal; font-size: inherit; }
+#app .app-sheet .settings-help { margin-bottom: 14px; line-height: 1.85; }
+#app .preset-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--input-bg);
+}
+#app .preset-info { display: grid; gap: 4px; }
+#app .preset-info > * { white-space: normal; }
+#app .preset-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) 44px 44px;
+  gap: 6px;
+}
+#app .preset-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  width: auto;
+  height: auto;
+  padding: 4px;
+  font: inherit;
+  white-space: normal;
+  background: var(--card-bg);
+  color: var(--text-color);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
+#app .preset-actions .btn-apply-preset { color: var(--selected-text); background: var(--selected-fill); }
+#app .preset-actions .btn-preset-del { color: var(--danger-color); }
+#app #presetModal .modal-body { scroll-padding-bottom: 70px; }
+#app #presetViewBuilder .sheet-actions {
+  position: sticky;
+  bottom: -1px;
+  padding-block: 8px;
+  background: var(--card-bg);
+}
+#app .app-sheet :is(.spiritual-bulk-prayer-grid, .spiritual-bulk-status-control, .range-preset-grid, .custom-range-picker-row) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#app .app-sheet .spiritual-bulk-prayer-grid { grid-template-columns: repeat(auto-fit, minmax(min(80px, 100%), 1fr)); }
+#app .spiritual-bulk-range-card .modal-body button:not(.btn-primary) {
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  padding: 6px 4px;
+  font-size: inherit;
+  color: var(--text-color);
+  background: var(--input-bg);
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+}
+#app .spiritual-bulk-range-card .modal-body button.active:not(.btn-primary) {
+  background: var(--selected-fill);
+  color: var(--selected-text);
+  border-color: var(--button-color);
+}
+#app .spiritual-bulk-summary { white-space: normal; line-height: 1.8; }
+#app .note-topic-dialog { max-height: calc(100dvh - 28px); overflow: auto; }
+#app .note-topic-form { grid-template-columns: minmax(0, 1fr); }
+#app .note-topic-form > label { font-size: calc(13px * var(--ui-font-scale)); }
+#app .note-topic-form header {
+  margin: -14px -14px 0;
+  padding: 16px;
+  background: var(--day-wash);
+  border-bottom: 1px solid var(--card-border);
+}
+#app .note-topic-flags { grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); }
+#mdThemeDesigner #mdThemeName {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  background: var(--input-bg);
+  color: inherit;
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  padding-inline: 10px;
+  margin-inline-start: 6px;
+}
+#mdThemeDesigner {
+  --md-border: var(--card-border);
+  --md-text-secondary: var(--text-color);
+  --md-font-family: var(--interface-font), sans-serif;
+}
+#mdThemeDesigner :is(button, .md-theme-colors label) {
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  color: inherit;
+  background: var(--input-bg);
+  font: inherit;
+  min-height: 44px;
+  white-space: normal;
+}
+#mdThemeDesigner button { min-width: 44px; }
+#mdThemeDesigner #mdThemeCopy { background: var(--selected-fill); color: var(--selected-text); }
+#mdThemeDesigner #mdThemeDelete { color: var(--danger-color); }
+@media (max-width: 600px) {
+  #app dialog.app-sheet { align-items: flex-end; }
+  #app .app-sheet .modal-card { max-height: min(100%, 90dvh); }
+  #mdThemeDesigner footer { display: grid; grid-template-columns: 1fr; }
+}
+@media (max-height: 480px) {
+  #app #presetViewBuilder .sheet-actions { position: static; }
+  #app .app-sheet .modal-header { padding-block: 4px; }
+}
+@media (max-width: 380px) {
+  #app .preset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#app #life-sub-history .history-summary-item :is(strong, span),
+#app .history-filter-grid .custom-dropdown-selected {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app .history-filter-grid .custom-dropdown-trigger { height: auto; }
+@media (min-width: 900px) and (max-width: 1030px) {
+  #app .history-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Secondary actions share a full-width disclosure with a clear open state. */
+#app :is(.spiritual-day-tools, .settings-details) > summary {
+  display: flex;
+  list-style: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px;
+  border-radius: 12px;
+  color: var(--text-color);
+  font-size: calc(13px * var(--ui-font-scale));
+  font-weight: 600;
+  cursor: pointer;
+}
+#app :is(.spiritual-day-tools, .settings-details) > summary::-webkit-details-marker { display: none; }
+#app :is(.spiritual-day-tools, .settings-details) > summary .lucide:last-child { margin-inline-start: auto; }
+#app :is(.spiritual-day-tools, .settings-details)[open] > summary .lucide:last-child { transform: rotate(180deg); }
+#app :is(.spiritual-day-tools, .settings-details) > summary:hover { background: var(--subtle-surface); }
+#app .spiritual-day-tools .spiritual-secondary-actions { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 2px 0 0; }
+#app .spiritual-day-tools .spiritual-secondary-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px;
+  width: 100%;
+  min-height: 48px;
+  font-size: calc(13px * var(--ui-font-scale));
+  text-align: start;
+}
+#app #prayerTemplateState {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 8px;
+  color: var(--hint-color);
+  background: var(--input-bg);
+}
+#app #prayerTemplateState.enabled { color: var(--link-color); background: var(--subtle-surface); }
+#app .settings-details { border-block: 1px solid var(--card-border); }
+#app .settings-details[open] { padding-bottom: 12px; }
+#app .accent-sample { width: 18px; height: 18px; border-radius: 50%; background: var(--button-color); }
+#app .section-picker { display: none; }
+#app :is(.section-picker, .spiritual-day-tools) { scroll-margin-block: 90px 16px; }
+@media (max-width: 899px) {
+  #app :is(.section-picker, .spiritual-day-tools) { scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom)); }
+}
+#app :is(.section-picker, .app-sheet select, .note-topic-dialog select, .personal-appearance select, .admin-section-card select) {
+  appearance: auto;
+  background-image: none;
+  padding-inline: 10px;
+}
+body[data-theme="dark"] :is(.app-sheet, .section-picker, .personal-appearance, .admin-section-card, .note-topic-dialog, #mdThemeDesigner) { color-scheme: dark; }
+body[data-theme="light"] :is(.app-sheet, .section-picker, .personal-appearance, .admin-section-card, .note-topic-dialog, #mdThemeDesigner) { color-scheme: light; }
+#app .admin-section-tabs:has([data-admin-section="admin-users"][hidden]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+@media (max-width: 700px) {
+  #app :is(.appearance-section-tabs, .admin-section-tabs) { display: none !important; }
+  #app .section-picker {
+    display: block;
+    min-height: 48px;
+    margin-bottom: 12px;
+    padding-inline: 12px;
+    font-weight: 700;
+    background: var(--card-bg);
+  }
+  #app .theme-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .theme-preset {
+    display: flex;
+    align-items: center;
+    justify-content: start;
+    gap: 8px;
+    min-height: 50px;
+    padding: 8px;
+    text-align: start;
+  }
+  #app .theme-preset small, #app .theme-preset-preview::before, #app .theme-preset-preview::after { display: none; }
+  #app .theme-preset-preview {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: conic-gradient(var(--preview-a) 50%, var(--preview-b) 50% 75%, var(--preview-c) 75%);
+    border-radius: 50%;
+    border: 0;
+  }
+  #app .theme-preset.active { background: var(--subtle-surface); box-shadow: inset 0 0 0 1px var(--link-color); }
+  #app .appearance-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .appearance-actions:has(#btnCancelAppearance:disabled) { display: none; }
+  #app .appearance-actions > button { width: 100%; padding-inline: 6px; }
+  #app .theme-mode-control .seg-btn { padding-inline: 4px; }
+  #app .font-scale-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app :is(.appearance-reading-options, .markdown-admin-settings, .offline-cache-actions, .admin-quick-actions) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #app .spiritual-actions-row > button { font-size: calc(11px * var(--ui-font-scale)); padding-inline: 3px; }
+}
+
+@media (max-width: 899px) {
+  #app #formLifeTracker, #app #spiritual-sub-salah > .card:last-child { margin-top: 14px; }
+}
+
+/* One desktop grid keeps navigation, header and page edges aligned in RTL. */
+@media (min-width: 900px) {
+  body.authenticated #app {
+    display: grid;
+    width: min(100%, 1260px);
+    max-width: none;
+    margin-inline: auto;
+    padding: 0 clamp(16px, 3vw, 36px) 24px;
+    grid-template-columns: clamp(164px, 16vw, 208px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 22px;
+    align-items: start;
+  }
+  body.authenticated #app .app-header {
+    grid-area: 1 / 1 / 2 / -1;
+    padding-inline: 0;
+    width: 100%;
+  }
+  #app #mutationStatusBanner { grid-area: 2 / 1 / 3 / -1; }
+  body.authenticated #app .bottom-nav {
+    grid-area: 3 / 1;
+    position: sticky;
+    inset: auto;
+    top: 92px;
+    width: 100%;
+    margin: 12px 0 0;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+  }
+  body.authenticated #app .app-content {
+    grid-area: 3 / 2;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 12px 0 24px;
+    margin: 0;
+  }
+  #app .personal-appearance { width: 100%; }
+  #app .theme-preset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #app #spiritual-sub-salah.active {
+    display: grid;
+    grid-template-columns: minmax(306px, 4fr) minmax(0, 5fr);
+    align-items: start;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+  }
+  #app #spiritual-sub-salah > .card { margin: 0; min-width: 0; }
+  #app #prayersListContainer {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+  }
+  #app #spiritual-sub-salah .prayer-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #app #spiritual-sub-salah .prayer-toggles-row { width: 100%; }
+  #app #life-sub-log .life-tiles-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
+  #app #life-sub-log .tile-name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  #app .daily-entry-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto 1fr;
+    align-items: start;
+    column-gap: 24px;
+  }
+  #app .daily-entry-panel > * { grid-column: 1; min-width: 0; }
+  #app .daily-entry-panel .daily-section-title { grid-column: 1 / -1; }
+  #app #formLifeTracker { grid-column: 2; grid-row: 2 / 6; margin-top: 0; }
+}
+
+
+/* Reading preferences retain the note's type and colors in the sample only. */
+#app .reader-preferences { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#app #readerSample {
+  margin: 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+}
+#app .reader-preferences :is(.reader-font-options, .reader-options, .reader-alignment, .reader-adjust, .reader-preferences-footer) {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#app .reader-font-options label { display: grid; gap: 4px; min-width: 0; }
+#app .reader-preferences .reader-alignment { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#app .reader-preferences .reader-adjust { grid-template-columns: minmax(0, 1fr) 44px 44px 44px; }
+#app .reader-adjust output { text-align: center; font-weight: 700; }
+#app .reader-preferences button:not(.btn-primary) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  color: var(--text-color);
+  font: inherit;
+  padding: 6px;
+  cursor: pointer;
+}
+#app .reader-preferences button[aria-pressed="true"] {
+  background: var(--subtle-surface);
+  color: var(--link-color);
+  border-color: var(--link-color);
+}
+#app .reader-preferences .lucide { flex: none; width: 18px; height: 18px; }
+#app .reader-preferences .reader-preferences-footer { grid-template-columns: auto 1fr; color: var(--hint-color); }
+#app #noteEditorDialog.note-reader-minimal .note-reader-exit-minimal {
+  width: 44px;
+  height: 44px;
+  opacity: .85;
+  color: var(--md-text, var(--text-color));
+}
+#app #noteEditorDialog .note-reader-exit-minimal .lucide { width: 20px; height: 20px; }
+#app #noteEditorDialog .note-header-controls .btn-icon { border-radius: 12px; }
+@media (orientation: landscape) and (max-height: 540px) {
+  #app #noteEditorDialog:not(.note-reader-minimal) .note-editor-header {
+    display: flex;
+    min-height: 48px;
+    padding-block: 2px;
+  }
+  #app #noteEditorKicker { display: none; }
+  #app #noteEditorDialog .note-reader-actions > button { min-height: 44px; height: auto; flex-direction: row; }
+  #app #noteEditorDialog .note-unified-toolbar { min-height: 0; padding-block: 3px; }
+}
+
+/* Mobile filters use the same choices and state as the desktop buttons. */
+.report-mobile-filters { display: none; }
+@media (max-width: 700px) {
+  #app #tab-reports :is(.reports-range, .reports-section-nav),
+  #app #tab-notes .notes-view-nav,
+  #app #tab-reports .advanced-report-presets { display: none !important; }
+  #app .advanced-filters-body .section-picker { margin: 12px 0 0; }
+  #app .report-mobile-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+    gap: 10px;
+    border-radius: 18px;
+    background: var(--day-wash), var(--card-bg);
+    padding: 12px;
+    margin-block: 8px 14px;
+    border: 1px solid var(--card-border);
+  }
+  #app .report-mobile-filters label { min-width: 0; color: var(--hint-color); font-size: calc(12px * var(--ui-font-scale)); }
+  #app .report-mobile-filters .section-picker { margin: 5px 0 0; }
+  #app #tab-notes .notes-search-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  #app #tab-notes .notes-search-box { grid-row: 1; grid-column: 1 / -1; border-radius: 14px; }
+  #app #tab-notes .section-picker { min-width: 0; margin: 0; padding-inline: 6px; }
+  #app #tab-notes .notes-layout-control { margin: 0; border-radius: 14px; padding: 3px; }
+  #app #tab-notes .notes-layout-control button { border-radius: 10px; }
+  #app #tab-notes .notes-toolbar-actions { justify-content: start; }
+  #app #tab-notes .notes-toolbar-actions .notes-new-button { flex: 1; }
+  #app :is(.reports-actions, .notes-toolbar-actions) .btn-icon { border-radius: 12px; }
+}
+@media (max-width: 360px) {
+  #app .reader-preferences .reader-font-options { grid-template-columns: minmax(0, 1fr); }
+  #app .reader-options button { flex-direction: column; }
+  #app .reader-preferences .reader-adjust { gap: 4px; }
+}
+
+
+/* Filters stay within the form and use the platform's option list. */
+#app :is(.notes-filter-grid, .advanced-filter-grid, .prayer-rule-select, .note-property-grid) select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  appearance: auto;
+  padding: 6px 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  color: var(--text-color);
+  font: inherit;
+  font-size: calc(13px * var(--ui-font-scale));
+}
+body[data-theme="dark"] #app :is(.notes-filter-grid, .advanced-filter-grid, .prayer-rule-select) select { color-scheme: dark; }
+#app #noteEditorDialog #noteStatus {
+  border-color: var(--md-border, var(--input-border));
+  background: var(--md-composer-background, var(--input-bg));
+  color: var(--md-text, var(--text-color));
+}
+#app #noteEditorDialog[data-md-mode="dark"] #noteStatus { color-scheme: dark; }
+#app :is(.notes-filter-panel, .advanced-filters-panel) {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+}
+#app :is(.notes-filter-panel, .advanced-filters-panel) > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  color: var(--text-color);
+  background: transparent;
+  font-size: calc(12px * var(--ui-font-scale));
+}
+#app :is(.notes-filter-panel, .advanced-filters-panel) > summary > span { margin-inline-end: auto; }
+#app :is(.notes-filter-panel, .advanced-filters-panel) > summary > .lucide { flex: none; }
+#app :is(.notes-filter-panel, .advanced-filters-panel)[open] > summary > .lucide { transform: rotate(180deg); }
+#app .advanced-view-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--input-bg); }
+#app .advanced-view-switch button { display: flex; justify-content: center; align-items: center; gap: 6px; min-width: 0; }
+#app .advanced-filter-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+}
+#app .advanced-filter-grid label { display: grid; gap: 6px; }
+#app .advanced-multi-heading { flex-wrap: wrap; }
+#app .prayer-rule-select {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  font-size: calc(12px * var(--ui-font-scale));
+}
+#app :is(.advanced-match-control, .advanced-choice-grid) button,
+.history-filter-portal-menu .custom-dropdown-item { min-height: 44px; }
+#app .advanced-match-control > span { font-size: calc(11px * var(--ui-font-scale)); }
+.history-filter-portal-menu .custom-dropdown-item.active {
+  background: var(--subtle-surface) !important;
+  color: var(--link-color) !important;
+}
+@media (max-width: 600px) {
+  #app .advanced-filters-body { padding-inline: 10px; }
+  #app .advanced-report-heading .report-eyebrow { display: none; }
+  #app .advanced-match-control { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .advanced-match-control > span { grid-column: 1 / -1; }
+  #app .advanced-match-control button { width: 100%; white-space: normal; }
+  #app .advanced-multi-panel { padding: 8px; }
+  #app .notes-filter-grid { grid-template-columns: minmax(0, 1fr); }
 }

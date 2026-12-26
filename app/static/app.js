@@ -1459,18 +1459,77 @@
   }
 
   // Toast Helper
+  const topicNotice = document.createElement("div");
+  topicNotice.className = "sheet-notice";
+  topicNotice.setAttribute("role", "status");
+  document.querySelector("#noteTopicDialog header").after(topicNotice);
+  document.getElementById("noteTopicDialog").addEventListener("close", () => {
+    clearTimeout(topicNotice.hideTimer);
+    topicNotice.textContent = "";
+  });
+
+  // Native dialogs handle focus restoration, keyboard navigation and nested calendars.
+  document.querySelectorAll("dialog.app-sheet").forEach((sheet) => {
+    const notice = document.createElement("div");
+    notice.className = "sheet-notice";
+    notice.setAttribute("role", "status");
+    sheet.querySelector(".modal-header").after(notice);
+    sheet.querySelector(".btn-modal-close").addEventListener("click", () => sheet.close());
+    sheet.addEventListener("click", (event) => {
+      if (event.target === sheet) sheet.close();
+    });
+    sheet.addEventListener("close", () => {
+      clearTimeout(notice.hideTimer);
+      notice.textContent = "";
+      sheet.querySelector(".modal-body").scrollTop = 0;
+    });
+  });
+
+  function askAction(title, message, submitLabel, { initialValue, danger = false } = {}) {
+    const dialog = document.getElementById("actionDialog");
+    if (dialog.open) return Promise.resolve(null);
+    const input = document.getElementById("actionValue");
+    const confirmButton = document.getElementById("actionConfirm");
+    const cancelButton = document.getElementById("actionCancel");
+    document.getElementById("actionTitle").textContent = title;
+    document.getElementById("actionMessage").textContent = message;
+    confirmButton.textContent = submitLabel;
+    confirmButton.classList.toggle("is-destructive", danger);
+    input.hidden = initialValue === undefined;
+    input.required = !input.hidden;
+    input.value = initialValue ?? "";
+    dialog.returnValue = "";
+    cancelButton.onclick = () => dialog.close();
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        resolve(dialog.returnValue === "accept" ? (input.hidden ? true : input.value.trim()) : null);
+      }, { once: true });
+      dialog.showModal();
+      if (input.hidden) cancelButton.focus();
+      else { input.focus(); input.select(); }
+    });
+  }
+
   function showToast(message, type = "info", duration = 2800) {
     showToast.sequence = (showToast.sequence || 0) + 1;
-    const noteDialog = document.getElementById("noteEditorDialog");
-    const toast = document.getElementById(noteDialog?.open ? "noteToast" : "toast");
-    if (!toast) return;
-    document.getElementById(toast.id === "toast" ? "noteToast" : "toast")?.classList.remove("show");
-
     if (type === "success" && offlineMutationQueued) {
       message = "در صف همگام‌سازی است؛ هنوز در نوشن ثبت نشده";
       type = "warning";
       offlineMutationQueued = false;
     }
+    const notice = document.querySelector("#actionDialog[open] .sheet-notice")
+      || document.querySelector(".app-sheet[open] .sheet-notice, .note-topic-dialog[open] .sheet-notice");
+    if (notice) {
+      notice.textContent = toPersianDigits(message);
+      notice.dataset.type = type;
+      clearTimeout(notice.hideTimer);
+      if (duration > 0) notice.hideTimer = setTimeout(() => { notice.textContent = ""; }, duration);
+      return;
+    }
+    const noteDialog = document.getElementById("noteEditorDialog");
+    const toast = document.getElementById(noteDialog?.open ? "noteToast" : "toast");
+    if (!toast) return;
+    document.getElementById(toast.id === "toast" ? "noteToast" : "toast")?.classList.remove("show");
 
     toast.className = `toast ${type} show${toast.id === "noteToast" ? " note-dialog-toast" : ""}`;
     toast.style.setProperty("--toast-duration", `${duration}ms`);
@@ -1511,8 +1570,11 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (document.getElementById("persianDateModal")?.open) return;
-    document.querySelectorAll(".modal-backdrop:not(dialog)").forEach((modal) => { modal.style.display = "none"; });
-    document.querySelectorAll(".custom-dropdown.open").forEach((dropdown) => dropdown.classList.remove("open"));
+    document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach(closeHistoryDropdown);
+    document.querySelectorAll(".custom-dropdown.open").forEach((item) => {
+      item.classList.remove("open");
+      item.querySelector(".custom-dropdown-trigger")?.setAttribute("aria-expanded", "false");
+    });
   });
 
   // ==========================================
@@ -1852,12 +1914,44 @@
   if (adminUsersTab) adminUsersTab.hidden = !FEATURE_FLAGS.adminUsers;
   if (!FEATURE_FLAGS.adminUsers && adminUsersSection) adminUsersSection.hidden = true;
 
+  // Reuse the same sections and permissions in the compact mobile picker.
+  function sectionPicker(selector, attribute, label) {
+    const nav = document.querySelector(selector);
+    const select = document.createElement("select");
+    select.className = "section-picker";
+    select.setAttribute("aria-label", label);
+    const buttons = Array.from(nav.querySelectorAll("button")).filter((button) => !button.hidden);
+    buttons.forEach((button) => {
+      select.add(new Option(button.textContent.trim(), button.dataset[attribute]));
+      if (button.classList.contains("active")) select.value = button.dataset[attribute];
+    });
+    select.addEventListener("change", () => {
+      buttons.find((button) => button.dataset[attribute] === select.value)?.click();
+      if (select.getClientRects().length) select.scrollIntoView({ block: "nearest" });
+    });
+    nav.before(select);
+    return select;
+  }
+  const periodPicker = sectionPicker(".reports-periods", "reportPeriod", "بازهٔ گزارش");
+  const reportPicker = sectionPicker(".reports-section-nav", "reportSectionTarget", "بخش گزارش");
+  document.getElementById("reportMobilePeriod").append(periodPicker);
+  document.getElementById("reportMobileSection").append(reportPicker);
+  const presetFilter = sectionPicker(".advanced-report-presets", "advancedPreset", "فیلترهای آماده");
+  const customFilter = new Option("فیلترهای آماده", "");
+  customFilter.disabled = true;
+  presetFilter.prepend(customFilter);
+  presetFilter.value = "";
+  const notesPicker = sectionPicker(".notes-view-nav", "notesView", "نمای یادداشت‌ها");
+  document.getElementById("notesSearchRow").prepend(notesPicker);
+  const adminPicker = sectionPicker(".admin-section-tabs", "adminSection", "بخش مدیریت");
+  const appearancePicker = sectionPicker(".appearance-section-tabs", "appearanceSection", "بخش تنظیمات ظاهر");
   const adminSectionButtons = document.querySelectorAll("[data-admin-section]");
   adminSectionButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(button.classList.contains("active")));
     button.addEventListener("click", () => {
       if (button.hidden) return;
       const target = button.dataset.adminSection;
+      adminPicker.value = target;
       setSegmentSelection(adminSectionButtons, button);
       document.querySelectorAll(".admin-section-card").forEach((section) => {
         section.hidden = section.id !== target;
@@ -1877,6 +1971,7 @@
   function activateAppearanceSection(target) {
     const panel = document.getElementById(target);
     if (!panel?.classList.contains("appearance-setting-panel")) return;
+    appearancePicker.value = target;
     const buttons = [...document.querySelectorAll("[data-appearance-section]")];
     setSegmentSelection(buttons, buttons.find((button) => button.dataset.appearanceSection === target));
     document.querySelectorAll(".appearance-setting-panel").forEach((section) => {
@@ -2136,14 +2231,14 @@
     } else if (target === "spiritual_bulk_from") {
       spBulkCustomFromIso = isoDate;
       spBulkActivePreset = null;
-      document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
+      setSegmentSelection(document.querySelectorAll("[data-sp-bulk-preset]"), null);
       const btn = document.getElementById("btnSpBulkFrom");
       if (btn) btn.textContent = `📅 از: ${formatIsoToJalaliDisplay(isoDate)}`;
       updateSpBulkRangeBadge();
     } else if (target === "spiritual_bulk_to") {
       spBulkCustomToIso = isoDate;
       spBulkActivePreset = null;
-      document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
+      setSegmentSelection(document.querySelectorAll("[data-sp-bulk-preset]"), null);
       const btn = document.getElementById("btnSpBulkTo");
       if (btn) btn.textContent = `📅 تا: ${formatIsoToJalaliDisplay(isoDate)}`;
       updateSpBulkRangeBadge();
@@ -2645,7 +2740,7 @@
   }
 
   function openHistoryDropdown(dropdown, trigger) {
-    document.querySelectorAll(".history-filter-grid .custom-dropdown.open, .advanced-filter-grid .custom-dropdown.open").forEach((other) => {
+    document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach((other) => {
       if (other !== dropdown) closeHistoryDropdown(other);
     });
     const menu = getHistoryDropdownMenu(dropdown);
@@ -2856,7 +2951,7 @@
 
     const closeHistoryMenusOnScroll = (event) => {
       if (event.target instanceof Element && event.target.closest(".history-filter-portal-menu")) return;
-      document.querySelectorAll(".history-filter-grid .custom-dropdown.open, .advanced-filter-grid .custom-dropdown.open").forEach(closeHistoryDropdown);
+      document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach(closeHistoryDropdown);
     };
     window.addEventListener("scroll", closeHistoryMenusOnScroll, { passive: true });
     document.addEventListener("scroll", closeHistoryMenusOnScroll, { passive: true, capture: true });
@@ -3046,91 +3141,36 @@
       editLifeSelectedModes = [];
     }
 
-    const typeHidden = document.getElementById("editLifeType");
-    const typeSelected = document.getElementById("editLifeTypeSelected");
-    const typeMenu = document.getElementById("editLifeTypeMenu");
-    const typeDropdown = document.getElementById("editLifeTypeDropdown");
-
+    const typeSelect = document.getElementById("editLifeType");
     const currentType = item.type || "";
-    typeHidden.value = currentType;
-    const currentMeta = lifeOptionsData?.all_types?.[currentType];
-    const currentEmoji = currentMeta?.emoji || item.emoji || "🌱";
-    typeSelected.textContent = `${currentEmoji} ${currentType}`;
-
-    if (typeMenu && lifeOptionsData?.all_types) {
-      typeMenu.innerHTML = "";
-      Object.keys(lifeOptionsData.all_types).forEach((t) => {
-        const meta = lifeOptionsData.all_types[t];
-        const it = document.createElement("div");
-        it.className = "custom-dropdown-item" + (t === currentType ? " active" : "");
-        it.setAttribute("data-value", t);
-        it.setAttribute("role", "option");
-        it.innerHTML = `<span class="item-title">${meta.emoji} ${t}</span>`;
-        it.addEventListener("click", (e) => {
-          e.stopPropagation();
-          typeHidden.value = t;
-          typeSelected.textContent = `${meta.emoji} ${t}`;
-          typeMenu.querySelectorAll(".custom-dropdown-item").forEach((el) => el.classList.remove("active"));
-          it.classList.add("active");
-          if (typeDropdown) typeDropdown.classList.remove("open");
-          const trig = document.getElementById("editLifeTypeTrigger");
-          if (trig) trig.setAttribute("aria-expanded", "false");
-          editLifeSelectedModes = [];
-          renderEditLifeModes(t);
-          haptic("selection");
-        });
-        typeMenu.appendChild(it);
-      });
+    const options = lifeOptionsData?.all_types || {};
+    typeSelect.replaceChildren(new Option("انتخاب فعالیت…", ""));
+    if (currentType && !Object.hasOwn(options, currentType)) {
+      typeSelect.add(new Option(currentType, currentType));
     }
-
+    Object.entries(options).forEach(([type, meta]) => {
+      typeSelect.add(new Option([meta?.emoji, type].filter(Boolean).join(" "), type));
+    });
+    typeSelect.value = currentType;
     renderEditLifeModes(currentType);
-    modal.style.display = "flex";
+    modal.showModal();
     haptic("light");
   }
 
   function initLifeEditModal() {
     const modal = document.getElementById("lifeEditModal");
-    const closeBtn = document.getElementById("btnLifeEditModalClose");
     const cancelBtn = document.getElementById("btnCancelEditLife");
     const pickDateBtn = document.getElementById("btnEditLifePickDate");
-    const typeDropdown = document.getElementById("editLifeTypeDropdown");
-    const typeTrigger = document.getElementById("editLifeTypeTrigger");
     const form = document.getElementById("formEditLifeEntry");
     if (!modal) return;
 
-    if (typeTrigger && typeDropdown) {
-      typeTrigger.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isOpen = typeDropdown.classList.toggle("open");
-        typeTrigger.setAttribute("aria-expanded", isOpen);
-        haptic("light");
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!typeDropdown.contains(e.target)) {
-          typeDropdown.classList.remove("open");
-          typeTrigger.setAttribute("aria-expanded", "false");
-        }
-      });
-    }
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => {
-        modal.style.display = "none";
-      });
-    }
-
-    if (cancelBtn) {
-      cancelBtn.addEventListener("click", () => {
-        modal.style.display = "none";
-      });
-    }
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) {
-        modal.style.display = "none";
-      }
+    document.getElementById("editLifeType").addEventListener("change", (event) => {
+      editLifeSelectedModes = [];
+      renderEditLifeModes(event.target.value);
+      haptic("selection");
     });
+
+    cancelBtn?.addEventListener("click", () => modal.close());
 
     if (pickDateBtn) {
       pickDateBtn.addEventListener("click", () => {
@@ -3175,10 +3215,9 @@
             throw new Error(errData.detail || "خطا در ویرایش رکورد");
           }
 
-          showToast("لاگ روزمرگی با موفقیت به‌روزرسانی شد! ✨", "success");
           invalidateDataCache("lifeHistory", "lifeRadar");
-          haptic("success");
-          modal.style.display = "none";
+          modal.close();
+          showToast("تغییرات فعالیت ذخیره شد", "success");
           await loadLifeHistory();
           if (typeof loadLifeRadar === "function") loadLifeRadar();
         } catch (err) {
@@ -3282,7 +3321,7 @@
 
     div.querySelector(".btn-item-edit")?.addEventListener("click", () => openLifeEditModal(item));
     div.querySelector(".btn-item-delete")?.addEventListener("click", async () => {
-      if (!confirm(`آیا از حذف لاگ «${item.type}» مطمئن هستید؟`)) return;
+      if (!await askAction("حذف فعالیت", `ثبت «${item.type}» حذف شود؟`, "حذف", { danger: true })) return;
       haptic("warning");
       try {
         const response = await fetch(`/api/life-tracker/delete/${item.id}`, { method: "DELETE", headers: getHeaders() });
@@ -3847,7 +3886,7 @@
   // Bulk Complete Button
   document.getElementById("btnBulkComplete")?.addEventListener("click", async () => {
     if (!habitDayData?.page_id) return;
-    if (!confirm(`همهٔ عادت‌های ${formatIsoToJalaliDisplay(currentHabitDateIso)} کامل ثبت شوند؟`)) return;
+    if (!await askAction("تکمیل روز", `همهٔ عادت‌های ${formatIsoToJalaliDisplay(currentHabitDateIso)} کامل ثبت شوند؟`, "تکمیل همه")) return;
 
     haptic("medium");
     showToast("در حال تکمیل تمام عادات...", "info");
@@ -3873,7 +3912,7 @@
     const title = document.getElementById("modalHabitTitle");
     const body = document.getElementById("modalLevelOptions");
 
-    title.textContent = `${habitObj.emoji} ${habitObj.name} - انتخاب وضعیت`;
+    title.textContent = habitObj.name;
     body.innerHTML = "";
 
     const isBinary = habitObj.is_binary || habitObj.key === "mb" || habitObj.key === "sl";
@@ -3882,42 +3921,36 @@
       ? [
           { key: "1-💪 کامل", label: "💪 کامل", desc: habitObj.levels?.v1 || "انجام با بالاترین کیفیت" },
           { key: "4-❌ با دلیل", label: "❌ عدم انجام با دلیل", desc: "ثبت با عذر موجه" },
-          { key: "5-⛔ بدون دلیل", label: "⛔ عدم انجام بدون دلیل", desc: "فراموشی یا تنبلی" },
-          { key: null, label: "⚪ پاک کردن وضعیت", desc: "حذف کامل ثبت برای امروز" },
+          { key: "5-⛔ بدون دلیل", label: "⛔ عدم انجام بدون دلیل", desc: "انجام نشد" },
+          { key: null, label: "⚪ پاک کردن وضعیت", desc: "حذف ثبت این روز" },
         ]
       : [
           { key: "1-💪 کامل", label: "💪 کامل", desc: habitObj.levels?.v1 || "انجام با بالاترین کیفیت" },
           { key: "2-🏃‍♂️ نیمه‌کامل", label: "🏃‍♂️ نیمه‌کامل", desc: habitObj.levels?.v2 || "کیفیت استاندارد" },
           { key: "3-🐢 سبک", label: "🐢 سبک", desc: habitObj.levels?.v3 || "حداقل اجرای ممکن" },
           { key: "4-❌ با دلیل", label: "❌ عدم انجام با دلیل", desc: "ثبت با عذر موجه" },
-          { key: "5-⛔ بدون دلیل", label: "⛔ عدم انجام بدون دلیل", desc: "فراموشی یا تنبلی" },
-          { key: null, label: "⚪ پاک کردن وضعیت", desc: "حذف کامل ثبت برای امروز" },
+          { key: "5-⛔ بدون دلیل", label: "⛔ عدم انجام بدون دلیل", desc: "انجام نشد" },
+          { key: null, label: "⚪ پاک کردن وضعیت", desc: "حذف ثبت این روز" },
         ];
 
     options.forEach((opt) => {
       const btn = document.createElement("button");
       btn.className = "modal-option-btn";
-      btn.innerHTML = `
-        <div style="text-align:right;">
-          <div>${opt.label}</div>
-          <div style="font-size:11px; color:var(--hint-color); font-weight:normal;">${opt.desc}</div>
-        </div>
-        ${habitObj.status === opt.key ? "✓" : ""}
-      `;
+      btn.type = "button";
+      const selected = (habitObj.status || null) === opt.key;
+      btn.setAttribute("aria-pressed", String(selected));
+      btn.innerHTML = `<span><strong>${opt.label}</strong><small>${escapeReportText(opt.desc)}</small></span>
+        <i data-lucide="${selected ? "circle-check" : "circle"}" aria-hidden="true"></i>`;
       btn.addEventListener("click", () => {
-        modal.style.display = "none";
+        modal.close();
         haptic("light");
         setHabitStatus(habitObj, opt.key);
       });
       body.appendChild(btn);
     });
 
-    modal.style.display = "flex";
+    modal.showModal();
   }
-
-  document.getElementById("btnModalClose")?.addEventListener("click", () => {
-    document.getElementById("habitLevelModal").style.display = "none";
-  });
 
   // ==========================================
   // 7. HABIT PRESETS & BUILDER
@@ -3964,19 +3997,20 @@
     const builderView = document.getElementById("presetViewBuilder");
     const modalTitle = document.getElementById("presetModalTitle");
 
+    presetModal.querySelector(".modal-body").scrollTop = 0;
     if (view === "builder") {
       if (listView) listView.style.display = "none";
       if (builderView) builderView.style.display = "block";
-      if (modalTitle) modalTitle.textContent = editingPresetId ? "✏️ ویرایش قالب سفارشی" : "➕ ساخت قالب جدید با لیست عادات";
+      if (modalTitle) modalTitle.textContent = editingPresetId ? "ویرایش قالب" : "ساخت قالب جدید";
     } else {
       if (builderView) builderView.style.display = "none";
       if (listView) listView.style.display = "block";
-      if (modalTitle) modalTitle.textContent = "📑 قالب‌های سفارشی ثبت عادات";
+      if (modalTitle) modalTitle.textContent = "قالب‌های ثبت عادت";
     }
   }
 
   function openPresetBuilder(presetToEdit = null) {
-    editingPresetId = presetToEdit ? presetToEdit.id : null;
+    editingPresetId = presetToEdit?.id || null;
     builderHabitsState = presetToEdit?.habits ? { ...presetToEdit.habits } : {};
 
     const titleInput = document.getElementById("builderPresetTitle");
@@ -3986,6 +4020,7 @@
 
     renderPresetBuilderHabits();
     showPresetView("builder");
+    titleInput?.focus({ preventScroll: true });
     haptic("light");
   }
 
@@ -3998,55 +4033,27 @@
       const row = document.createElement("div");
       row.className = "preset-builder-habit-row";
 
-      const currentVal = builderHabitsState[h.prop] || null;
-
-      const chipsData = h.is_binary
-        ? [
-            { val: "1-💪 کامل", label: "💪 کامل", cls: "status-1" },
-            { val: "4-❌ با دلیل", label: "❌ دلیل", cls: "status-4" },
-            { val: "5-⛔ بدون دلیل", label: "⛔ بی‌دلیل", cls: "status-5" },
-            { val: null, label: "⚪ خالی", cls: "status-null" },
-          ]
-        : [
-            { val: "1-💪 کامل", label: "💪 کامل", cls: "status-1" },
-            { val: "2-🏃‍♂️ نیمه‌کامل", label: "🏃 متوسط", cls: "status-2" },
-            { val: "3-🐢 سبک", label: "🐢 سبک", cls: "status-3" },
-            { val: "4-❌ با دلیل", label: "❌ دلیل", cls: "status-4" },
-            { val: "5-⛔ بدون دلیل", label: "⛔ بی‌دلیل", cls: "status-5" },
-            { val: null, label: "⚪ خالی", cls: "status-null" },
-          ];
-
-      const chipsHtml = chipsData
-        .map((c) => {
-          const isActive = currentVal === c.val;
-          return `<button type="button" class="preset-status-chip ${c.cls} ${isActive ? "active" : ""}" data-val="${c.val || ""}">${c.label}</button>`;
-        })
-        .join("");
-
-      row.innerHTML = `
-        <div class="preset-builder-habit-name">
-          <span>${h.emoji}</span>
-          <span>${h.fa}</span>
-        </div>
-        <div class="preset-status-chips">
-          ${chipsHtml}
-        </div>
-      `;
-
-      row.querySelectorAll(".preset-status-chip").forEach((btn, idx) => {
-        btn.addEventListener("click", () => {
-          const chosen = chipsData[idx].val;
-          if (chosen) {
-            builderHabitsState[h.prop] = chosen;
-          } else {
-            delete builderHabitsState[h.prop];
-          }
-          row.querySelectorAll(".preset-status-chip").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          haptic("light");
-        });
+      const label = document.createElement("label");
+      label.className = "preset-builder-habit-name";
+      label.htmlFor = `preset-status-${h.key}`;
+      label.textContent = h.fa;
+      const select = document.createElement("select");
+      select.id = label.htmlFor;
+      const values = [
+        ["", "بدون تغییر"], ["1-💪 کامل", "کامل"],
+        ...(!h.is_binary ? [["2-🏃‍♂️ نیمه‌کامل", "نیمه‌کامل"], ["3-🐢 سبک", "سبک"]] : []),
+        ["4-❌ با دلیل", "با دلیل"], ["5-⛔ بدون دلیل", "بدون دلیل"],
+      ];
+      const current = builderHabitsState[h.prop] || "";
+      if (!values.some(([value]) => value === current)) values.push([current, current]);
+      values.forEach(([value, name]) => select.add(new Option(name, value)));
+      select.value = current;
+      select.addEventListener("change", () => {
+        if (select.value) builderHabitsState[h.prop] = select.value;
+        else delete builderHabitsState[h.prop];
+        haptic("light");
       });
-
+      row.append(label, select);
       list.appendChild(row);
     });
   }
@@ -4054,12 +4061,8 @@
   document.getElementById("btnOpenPresetsModal")?.addEventListener("click", () => {
     showPresetView("list");
     renderPresetsList();
-    presetModal.style.display = "flex";
+    presetModal.showModal();
     haptic("light");
-  });
-
-  document.getElementById("btnPresetModalClose")?.addEventListener("click", () => {
-    presetModal.style.display = "none";
   });
 
   document.getElementById("btnOpenNewPresetBuilder")?.addEventListener("click", () => {
@@ -4127,7 +4130,7 @@
 
     listEl.innerHTML = "";
     if (allPresets.length === 0) {
-      listEl.innerHTML = '<div class="loading-state" style="padding:24px 0;">هیچ قالب سفارشی ثبت نشده است.<br><span style="font-size:11px; color:var(--hint-color); margin-top:4px; display:inline-block;">با زدن دکمه زیر می‌توانید قالب دلخواه خود را بسازید.</span></div>';
+      listEl.innerHTML = '<div class="loading-state">هنوز قالبی نساخته‌ای.</div>';
       return;
     }
 
@@ -4137,19 +4140,16 @@
       card.className = "preset-card";
       card.innerHTML = `
         <div class="preset-info">
-          <div class="preset-title">
-            <span>${p.title}</span>
-          </div>
-          <div class="preset-sub">${p.desc || Object.keys(p.habits || {}).length + " عادت"}</div>
-          ${isAuto ? '<div class="preset-auto-badge">⭐ اجرای خودکار روزانه فعال است</div>' : ''}
+          <strong class="preset-title">${escapeReportText(p.title.replace(/^✨\s*/, ""))}</strong>
+          <span class="preset-sub">${escapeReportText(p.desc || toPersianDigits(Object.keys(p.habits || {}).length) + " عادت")}</span>
         </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <button type="button" class="btn-preset-auto ${isAuto ? "active" : ""}" title="تنظیم به عنوان قالب خودکار روزانه">
-            ${isAuto ? "⭐ خودکار فعال" : "⭐ خودکار"}
+        <div class="preset-actions">
+          <button type="button" class="btn-apply-preset">اجرا</button>
+          <button type="button" class="btn-preset-auto" aria-pressed="${isAuto}" title="اجرای خودکار روزانه">
+            <i data-lucide="${isAuto ? "circle-check" : "circle"}"></i>خودکار
           </button>
-          <button type="button" class="btn-preset-edit" title="ویرایش قالب">✏️</button>
-          <button type="button" class="btn-preset-del" title="حذف قالب">🗑️</button>
-          <button type="button" class="btn-apply-preset">اجرا ⚡</button>
+          <button type="button" class="btn-preset-edit" aria-label="ویرایش قالب"><i data-lucide="pencil"></i></button>
+          <button type="button" class="btn-preset-del" aria-label="حذف قالب"><i data-lucide="trash-2"></i></button>
         </div>
       `;
 
@@ -4175,8 +4175,8 @@
         }
 
         haptic("medium");
-        showToast(`در حال اعمال قالب «${p.title}»...`, "info");
-        presetModal.style.display = "none";
+        presetModal.close();
+        showToast(`در حال اعمال قالب «${p.title}»…`, "info");
 
         try {
           const res = await fetch("/api/habits/batch-update", {
@@ -4202,10 +4202,11 @@
       });
 
       // Delete Custom Preset
-      card.querySelector(".btn-preset-del")?.addEventListener("click", () => {
-        if (!confirm(`آیا از حذف قالب «${p.title}» مطمئن هستید؟`)) return;
+      card.querySelector(".btn-preset-del")?.addEventListener("click", async () => {
+        if (!await askAction("حذف قالب", `قالب «${p.title}» حذف شود؟`, "حذف", { danger: true })) return;
         const updated = custom.filter((item) => item.id !== p.id);
         saveCustomPresets(updated);
+        if (isAuto) localStorage.removeItem("notionyar_auto_apply_preset_id");
         renderPresetsList();
         haptic("warning");
       });
@@ -4230,26 +4231,11 @@
     });
 
     if (count === 0) {
-      showToast("هیچ عادتی برای امروز ثبت نشده تا قالب ساخته شود", "error");
+      showToast("برای این روز هنوز عادتی ثبت نشده است.", "error");
       return;
     }
 
-    const name = prompt("نام این قالب سفارشی را وارد کنید:", "قالب من");
-    if (!name || !name.trim()) return;
-
-    const custom = getCustomPresets();
-    custom.push({
-      id: "preset_" + Date.now(),
-      title: "✨ " + name.trim(),
-      desc: `${toPersianDigits(count)} عادت انتخاب‌شده`,
-      is_default: false,
-      habits: currentHabits
-    });
-
-    saveCustomPresets(custom);
-    renderPresetsList();
-    haptic("success");
-    showToast("قالب سفارشی جدید ذخیره شد!", "success");
+    openPresetBuilder({ title: "قالب من", habits: currentHabits });
   });
 
   // ==========================================
@@ -4379,18 +4365,14 @@
       showToast("ابتدا روز را در تب عادات انتخاب کنید", "error");
       return;
     }
-    freezeModal.style.display = "flex";
+    freezeModal.showModal();
     haptic("light");
-  });
-
-  document.getElementById("btnFreezeModalClose")?.addEventListener("click", () => {
-    freezeModal.style.display = "none";
   });
 
   document.querySelectorAll("#freezeReasonOptions .modal-option-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const reason = btn.getAttribute("data-reason") || "استراحت و ریکاوری";
-      freezeModal.style.display = "none";
+      freezeModal.close();
       haptic("medium");
       showToast("در حال ثبت روز فریز...", "info");
 
@@ -4418,7 +4400,7 @@
   // Reset Day Action
   document.getElementById("btnActionReset")?.addEventListener("click", async () => {
     if (!habitDayData?.page_id) return;
-    if (!confirm("آیا از پاک کردن و ریست تمام عادات این روز مطمئن هستید؟")) return;
+    if (!await askAction("پاک کردن عادت‌ها", `ثبت همهٔ عادت‌های ${formatIsoToJalaliDisplay(currentHabitDateIso)} پاک شود؟`, "پاک کردن", { danger: true })) return;
 
     haptic("warning");
     showToast("در حال پاکسازی عادات روز...", "info");
@@ -4492,8 +4474,8 @@
       `;
 
       // Edit
-      row.querySelector(".btn-edit").addEventListener("click", () => {
-        const newText = prompt("متن شکرگزاری را ویرایش کن", item.text);
+      row.querySelector(".btn-edit").addEventListener("click", async () => {
+        const newText = await askAction("ویرایش شکرگزاری", item.tag, "ذخیره", { initialValue: item.text });
         if (newText !== null && newText.trim() !== "") {
           item.text = newText.trim();
           renderGratitudeList();
@@ -4747,7 +4729,7 @@
       list.querySelectorAll("[data-delete-reminder]").forEach((button) => {
         button.addEventListener("click", async () => {
           const row = button.closest("[data-reminder-id]");
-          if (!row || !confirm("این یادآور حذف شود؟")) return;
+          if (!row || !await askAction("حذف یادآور", "این یادآور حذف شود؟", "حذف", { danger: true })) return;
           const response = await nativeFetch(`/api/admin/reminders/${encodeURIComponent(row.dataset.reminderId)}`, {
             method: "DELETE",
             headers: getHeaders(),
@@ -5114,7 +5096,7 @@
 
         // Delete user
         div.querySelector(".btn-item-delete").addEventListener("click", async () => {
-          if (!confirm(`آیا از حذف دسترسی «${u.name}» مطمئن هستید؟`)) return;
+          if (!await askAction("حذف دسترسی", `دسترسی «${u.name}» حذف شود؟`, "حذف دسترسی", { danger: true })) return;
           haptic("warning");
           try {
             await fetch(`/api/admin/users/${u.user_id}`, { method: "DELETE", headers: getHeaders() });
@@ -5532,7 +5514,7 @@
     rows.innerHTML = PRAYER_KEYS.map((key) => {
       const meta = PRAYER_DISPLAY_META[key];
       const value = template.statuses?.[key] || "none";
-      return `<label><span>${meta.emoji} ${meta.name}</span><select data-prayer-template-status="${key}">
+      return `<label><span>${meta.name}</span><select data-prayer-template-status="${key}">
         <option value="ada" ${value === "ada" ? "selected" : ""}>اداء</option>
         <option value="qaza" ${value === "qaza" ? "selected" : ""}>قضا</option>
         <option value="none" ${value === "none" ? "selected" : ""}>نخوانده</option>
@@ -5541,20 +5523,22 @@
     }).join("");
   }
 
-  document.getElementById("btnOpenPrayerTemplate")?.addEventListener("click", () => {
-    const modal = document.getElementById("prayerTemplateModal");
-    if (modal) {
-      if (modal.parentElement !== document.body) document.body.appendChild(modal);
-      renderPrayerTemplateModal();
-      modal.style.display = "flex";
-      modal.classList.add("is-open");
-      modal.setAttribute("aria-hidden", "false");
-      requestAnimationFrame(() => modal.querySelector("#btnPrayerTemplateClose")?.focus());
-    }
+  const dayTools = document.querySelector(".spiritual-day-tools");
+  dayTools.addEventListener("toggle", () => {
+    if (dayTools.open) dayTools.scrollIntoView({ block: "nearest" });
   });
-  document.getElementById("btnPrayerTemplateClose")?.addEventListener("click", () => {
-    const modal = document.getElementById("prayerTemplateModal");
-    if (modal) { modal.style.display = "none"; modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
+
+  const prayerTemplateDialog = document.getElementById("prayerTemplateModal");
+  function updateTemplateState() {
+    const state = document.getElementById("prayerTemplateState");
+    const enabled = getPrayerTemplate().enabled;
+    state.textContent = enabled ? "روشن" : "خاموش";
+    state.classList.toggle("enabled", enabled);
+  }
+  updateTemplateState();
+  document.getElementById("btnOpenPrayerTemplate").addEventListener("click", () => {
+    renderPrayerTemplateModal();
+    prayerTemplateDialog.showModal();
   });
   document.getElementById("btnSavePrayerTemplate")?.addEventListener("click", () => {
     const statuses = {};
@@ -5565,8 +5549,8 @@
       enabled: document.getElementById("prayerTemplateEnabled")?.checked === true,
       statuses,
     }));
-    const modal = document.getElementById("prayerTemplateModal");
-    if (modal) { modal.style.display = "none"; modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true"); }
+    updateTemplateState();
+    prayerTemplateDialog.close();
     showToast("قالب ثبت خودکار ذخیره شد", "success");
     maybeApplyPrayerTemplate(getDateFromOffset(0), { justSaved: true });
   });
@@ -5606,34 +5590,25 @@
     spBulkTargetStatus = "ada";
     spBulkPrayerKeys.clear();
     ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((key) => spBulkPrayerKeys.add(key));
-    document.querySelectorAll("[data-sp-bulk-preset]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-sp-bulk-preset") === "last_7_days");
-    });
+    setSegmentSelection(document.querySelectorAll("[data-sp-bulk-preset]"), document.querySelector('[data-sp-bulk-preset="last_7_days"]'));
     document.querySelectorAll("[data-sp-bulk-prayer]").forEach((btn) => {
       btn.classList.add("active");
       btn.setAttribute("aria-pressed", "true");
     });
-    document.querySelectorAll("[data-sp-bulk-target]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.spBulkTarget === "ada");
-    });
+    setSegmentSelection(document.querySelectorAll("[data-sp-bulk-target]"), document.querySelector('[data-sp-bulk-target="ada"]'));
     const btnFrom = document.getElementById("btnSpBulkFrom");
     const btnTo = document.getElementById("btnSpBulkTo");
     if (btnFrom) btnFrom.innerHTML = "<span>📅 از تاریخ</span>";
     if (btnTo) btnTo.innerHTML = "<span>📅 تا تاریخ</span>";
     updateSpBulkRangeBadge();
-    if (modalSpRange) modalSpRange.style.display = "flex";
+    if (modalSpRange) modalSpRange.showModal();
     haptic("light");
-  });
-
-  document.getElementById("btnSpiritualBulkRangeClose")?.addEventListener("click", () => {
-    if (modalSpRange) modalSpRange.style.display = "none";
   });
 
   // Preset Buttons in Modal
   document.querySelectorAll("[data-sp-bulk-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("[data-sp-bulk-preset]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+      setSegmentSelection(document.querySelectorAll("[data-sp-bulk-preset]"), btn);
       spBulkActivePreset = btn.getAttribute("data-sp-bulk-preset");
       spBulkCustomFromIso = "";
       spBulkCustomToIso = "";
@@ -5662,7 +5637,7 @@
   document.querySelectorAll("[data-sp-bulk-target]").forEach((button) => {
     button.addEventListener("click", () => {
       spBulkTargetStatus = button.dataset.spBulkTarget || "ada";
-      document.querySelectorAll("[data-sp-bulk-target]").forEach((item) => item.classList.toggle("active", item === button));
+      setSegmentSelection(document.querySelectorAll("[data-sp-bulk-target]"), button);
       updateSpBulkRangeBadge();
       haptic("light");
     });
@@ -5701,7 +5676,7 @@
     }
 
     haptic("medium");
-    if (modalSpRange) modalSpRange.style.display = "none";
+    if (modalSpRange) modalSpRange.close();
     showToast(`${toPersianDigits(items.length)} تغییر در پس‌زمینه شروع شد؛ می‌توانی به بخش‌های دیگر بروی`, "info");
 
     (async () => {
@@ -5742,6 +5717,8 @@
   document.getElementById("btnSpiritualResetDay")?.addEventListener("click", async () => {
     if (!spiritualDayData || !spiritualDayData.page_id) return;
     const day = spiritualDayData;
+    if (day.locked || !await askAction("پاک کردن ثبت‌های نماز", `وضعیت هر پنج نماز در ${formatIsoToJalaliDisplay(currentSpiritualDateIso)} به «نخوانده» برمی‌گردد.`, "پاک کردن", { danger: true })) return;
+    if (day !== spiritualDayData || day.locked) return;
     haptic("warning");
 
     try {
@@ -5896,7 +5873,7 @@
 
         div.querySelector(".btn-del-quran")?.addEventListener("click", async (e) => {
           e.stopPropagation();
-          if (confirm("آیا از حذف این رکورد تلاوت قرآن مطمئن هستید؟")) {
+          if (await askAction("حذف تلاوت", "این تلاوت از تاریخچه حذف شود؟", "حذف", { danger: true })) {
             await deleteQuranEntry(item.id);
           }
         });
@@ -6659,49 +6636,10 @@
     unlogged: { label: "ثبت‌نشده", className: "is-muted", icon: "◌" },
   };
 
-  function initAdvancedReportDropdown(prefix, onChange) {
-    const dropdown = document.getElementById(`${prefix}Dropdown`);
-    const trigger = document.getElementById(`${prefix}Trigger`);
-    const menu = document.getElementById(`${prefix}Menu`);
-    const input = document.getElementById(prefix);
-    const selected = document.getElementById(`${prefix}Selected`);
-    if (!dropdown || !trigger || !menu || !input || !selected || dropdown.dataset.ready === "1") return;
-    dropdown.dataset.ready = "1";
-    trigger.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
-    });
-    menu.addEventListener("click", (event) => {
-      const item = event.target.closest(".custom-dropdown-item");
-      if (!item) return;
-      event.stopPropagation();
-      input.value = item.dataset.value || "";
-      selected.textContent = item.querySelector(".item-title")?.textContent || item.textContent.trim();
-      menu.querySelectorAll(".custom-dropdown-item").forEach((entry) => entry.classList.toggle("active", entry === item));
-      closeHistoryDropdown(dropdown);
-      document.querySelectorAll("[data-advanced-preset]").forEach((button) => button.classList.remove("active"));
-      onChange?.(input.value);
-      haptic("selection");
-    });
-    document.addEventListener("click", (event) => {
-      if (!dropdown.contains(event.target)) closeHistoryDropdown(dropdown);
-    });
-  }
-
-  function setAdvancedDropdownOptions(prefix, options, preferredValue = "") {
-    const menu = document.getElementById(`${prefix}Menu`);
-    const input = document.getElementById(prefix);
-    const selected = document.getElementById(`${prefix}Selected`);
-    if (!menu || !input || !selected || !options.length) return "";
-    const chosen = options.some((option) => option.value === preferredValue) ? preferredValue : options[0].value;
-    menu.innerHTML = options.map((option) => `
-      <div class="custom-dropdown-item${option.value === chosen ? " active" : ""}" data-value="${escapeReportText(option.value)}" role="option">
-        <span class="item-title">${escapeReportText(option.label)}</span>
-      </div>`).join("");
-    input.value = chosen;
-    selected.textContent = options.find((option) => option.value === chosen)?.label || options[0].label;
-    return chosen;
+  function setAdvancedDropdownOptions(id, options, preferredValue = "") {
+    const select = document.getElementById(id);
+    select.replaceChildren(...options.map(({ value, label }) => new Option(label, value)));
+    if (options.some(({ value }) => value === preferredValue)) select.value = preferredValue;
   }
 
   function getAdvancedItemOptions(domain) {
@@ -6786,12 +6724,13 @@
       const target = document.getElementById("advancedLifeChoices");
       if (target) {
         target.innerHTML = options.map((option) => `
-          <button type="button" class="advanced-choice${advancedLifeSelections.includes(option.value) ? " active" : ""}" data-advanced-life-value="${escapeReportText(option.value)}">
+          <button type="button" class="advanced-choice${advancedLifeSelections.includes(option.value) ? " active" : ""}" data-advanced-life-value="${escapeReportText(option.value)}" aria-pressed="${advancedLifeSelections.includes(option.value)}">
             ${escapeReportText(option.label)}
           </button>`).join("");
       }
       document.querySelectorAll("[data-advanced-life-match]").forEach((button) => {
         button.classList.toggle("active", button.dataset.advancedLifeMatch === advancedLifeMatch);
+        button.setAttribute("aria-pressed", String(button.dataset.advancedLifeMatch === advancedLifeMatch));
       });
     }
 
@@ -6805,17 +6744,18 @@
       if (target) {
         target.innerHTML = Object.entries(ADVANCED_PRAYER_META).map(([key, meta]) => {
           const rule = advancedPrayerRulesState[key] || { enabled: false, status: "qaza" };
-          return `<div class="advanced-prayer-rule${rule.enabled ? " active" : ""}" data-prayer-rule="${key}">
-            <button type="button" class="advanced-prayer-toggle" data-prayer-toggle="${key}" aria-pressed="${rule.enabled}">${meta.label}</button>
-            <div class="advanced-prayer-statuses">
-              ${[["ada", "اداء"], ["qaza", "قضا"], ["none", "نخوانده"], ["unlogged", "ثبت‌نشده"]].map(([value, label]) => `
-                <button type="button" data-prayer-status="${value}" class="${rule.status === value ? "active" : ""}" ${rule.enabled ? "" : "disabled"}>${label}</button>`).join("")}
-            </div>
-          </div>`;
+          const selected = rule.enabled ? rule.status : "";
+          const options = [["", "بدون شرط"], ["ada", "ادا"], ["qaza", "قضا"], ["none", "نخوانده"], ["unlogged", "ثبت‌نشده"]];
+          return `<label class="prayer-rule-select">${escapeReportText(meta.label)}
+            <select data-prayer-rule="${key}">
+              ${options.map(([value, label]) => `<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`).join("")}
+            </select>
+          </label>`;
         }).join("");
       }
       document.querySelectorAll("[data-advanced-prayer-match]").forEach((button) => {
         button.classList.toggle("active", button.dataset.advancedPrayerMatch === advancedPrayerMatch);
+        button.setAttribute("aria-pressed", String(button.dataset.advancedPrayerMatch === advancedPrayerMatch));
       });
     }
   }
@@ -6918,8 +6858,8 @@
     const item = document.getElementById("advancedItem")?.value || "";
     const condition = document.getElementById("advancedCondition")?.value || "missing";
     const sort = document.getElementById("advancedSort")?.value || "newest";
-    let itemLabel = document.getElementById("advancedItemSelected")?.textContent || "همه موارد";
-    let conditionLabel = document.getElementById("advancedConditionSelected")?.textContent || "شرط انتخابی";
+    let itemLabel = document.getElementById("advancedItem").selectedOptions[0]?.textContent || "همه موارد";
+    let conditionLabel = document.getElementById("advancedCondition").selectedOptions[0]?.textContent || "شرط انتخابی";
     if (domain === "life" && advancedLifeSelections.length) {
       itemLabel = advancedLifeSelections.join("، ");
       conditionLabel = `${conditionLabel} · ${advancedLifeMatch === "all" ? "همه موارد" : "حداقل یکی"}`;
@@ -6929,7 +6869,7 @@
       itemLabel = rules.length
         ? rules.map((rule) => `${ADVANCED_PRAYER_META[rule.key]?.name}: ${ADVANCED_PRAYER_STATUS[rule.status]?.label || rule.status}`).join("، ")
         : "نمازی انتخاب نشده";
-      conditionLabel = rules.length ? (advancedPrayerMatch === "all" ? "همه شروط" : "حداقل یک شرط") : "یک یا چند نماز را فعال کنید";
+      conditionLabel = rules.length ? (advancedPrayerMatch === "all" ? "همه شروط" : "حداقل یک شرط") : "وضعیت حداقل یک نماز را انتخاب کن";
     }
     const rows = timeline.filter((day) => advancedDayMatches(day, domain, item, condition));
     rows.sort((a, b) => {
@@ -6986,34 +6926,38 @@
         status: selected.condition === "none" ? "none" : "qaza",
       }])
     );
-    setAdvancedDropdownOptions("advancedDomain", [
-      { value: "life", label: "🌱 روزمرگی" },
-      { value: "habit", label: "🎯 عادت‌ها" },
-      { value: "prayer", label: "🕌 نمازها" },
-      { value: "quran", label: "📖 تلاوت قرآن" },
-    ], selected.domain);
+    document.getElementById("advancedDomain").value = selected.domain;
     setAdvancedDropdownOptions("advancedItem", getAdvancedItemOptions(selected.domain), selected.item);
     setAdvancedDropdownOptions("advancedCondition", getAdvancedConditionOptions(selected.domain), selected.condition);
     renderAdvancedMultiControls(selected.domain, false);
     renderAdvancedReportResults();
   }
 
+  function selectReportPreset(button = null) {
+    presetFilter.value = button?.dataset.advancedPreset || "";
+    setSegmentSelection(document.querySelectorAll("[data-advanced-preset]"), button);
+  }
+
   function initAdvancedReportExplorer() {
-    initAdvancedReportDropdown("advancedDomain", () => configureAdvancedReportFilters(true));
-    initAdvancedReportDropdown("advancedItem", renderAdvancedReportResults);
-    initAdvancedReportDropdown("advancedCondition", renderAdvancedReportResults);
-    initAdvancedReportDropdown("advancedSort", renderAdvancedReportResults);
+    selectReportPreset();
+    document.querySelector(".advanced-filter-grid").addEventListener("change", (event) => {
+      selectReportPreset();
+      if (event.target.id === "advancedDomain") configureAdvancedReportFilters(true);
+      else renderAdvancedReportResults();
+      haptic("selection");
+    });
     document.querySelectorAll("[data-advanced-preset]").forEach((button) => {
       button.addEventListener("click", () => {
-        document.querySelectorAll("[data-advanced-preset]").forEach((item) => item.classList.toggle("active", item === button));
+        selectReportPreset(button);
         applyAdvancedReportPreset(button.dataset.advancedPreset);
         haptic("light");
       });
     });
     document.querySelectorAll("[data-advanced-view]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.classList.contains("active")));
       button.addEventListener("click", () => {
         advancedReportView = button.dataset.advancedView || "cards";
-        document.querySelectorAll("[data-advanced-view]").forEach((item) => item.classList.toggle("active", item === button));
+        setSegmentSelection(document.querySelectorAll("[data-advanced-view]"), button);
         renderAdvancedReportResults();
       });
     });
@@ -7025,32 +6969,31 @@
         ? advancedLifeSelections.filter((item) => item !== value)
         : [...advancedLifeSelections, value];
       button.classList.toggle("active", advancedLifeSelections.includes(value));
-      document.querySelectorAll("[data-advanced-preset]").forEach((item) => item.classList.remove("active"));
+      button.setAttribute("aria-pressed", String(advancedLifeSelections.includes(value)));
+      selectReportPreset();
       renderAdvancedReportResults();
     });
     document.querySelectorAll("[data-advanced-life-match]").forEach((button) => {
       button.addEventListener("click", () => {
         advancedLifeMatch = button.dataset.advancedLifeMatch || "any";
-        document.querySelectorAll("[data-advanced-life-match]").forEach((item) => item.classList.toggle("active", item === button));
+        setSegmentSelection(document.querySelectorAll("[data-advanced-life-match]"), button);
+        selectReportPreset();
         renderAdvancedReportResults();
       });
     });
-    document.getElementById("advancedPrayerRules")?.addEventListener("click", (event) => {
-      const toggle = event.target.closest("[data-prayer-toggle]");
-      const statusButton = event.target.closest("[data-prayer-status]");
-      const row = event.target.closest("[data-prayer-rule]");
-      const key = row?.dataset.prayerRule;
-      if (!key || !advancedPrayerRulesState[key]) return;
-      if (toggle) advancedPrayerRulesState[key].enabled = !advancedPrayerRulesState[key].enabled;
-      if (statusButton && advancedPrayerRulesState[key].enabled) advancedPrayerRulesState[key].status = statusButton.dataset.prayerStatus;
-      renderAdvancedMultiControls("prayer", false);
-      document.querySelectorAll("[data-advanced-preset]").forEach((item) => item.classList.remove("active"));
+    document.getElementById("advancedPrayerRules").addEventListener("change", (event) => {
+      const key = event.target.dataset.prayerRule;
+      if (!advancedPrayerRulesState[key]) return;
+      const status = event.target.value;
+      advancedPrayerRulesState[key] = { enabled: Boolean(status), status };
+      selectReportPreset();
       renderAdvancedReportResults();
     });
     document.querySelectorAll("[data-advanced-prayer-match]").forEach((button) => {
       button.addEventListener("click", () => {
         advancedPrayerMatch = button.dataset.advancedPrayerMatch || "any";
-        document.querySelectorAll("[data-advanced-prayer-match]").forEach((item) => item.classList.toggle("active", item === button));
+        setSegmentSelection(document.querySelectorAll("[data-advanced-prayer-match]"), button);
+        selectReportPreset();
         renderAdvancedReportResults();
       });
     });
@@ -7107,7 +7050,10 @@
 
     const caption = document.getElementById("reportsPeriodCaption");
     if (caption) {
-      caption.textContent = `${period.label || "بازه انتخابی"}، از ${formatIsoToJalaliDisplay(period.start_date)} تا ${formatIsoToJalaliDisplay(period.end_date)}`;
+      const rangeName = period.label || periodPicker.selectedOptions[0]?.textContent || "بازهٔ انتخابی";
+      caption.textContent = period.start_date && period.end_date
+        ? `${rangeName}، از ${formatIsoToJalaliDisplay(period.start_date)} تا ${formatIsoToJalaliDisplay(period.end_date)}`
+        : rangeName;
     }
 
     const warnings = document.getElementById("reportsWarnings");
@@ -7242,6 +7188,7 @@
     const requestId = ++reportsRequestId;
     const periodButton = reportPeriodButtons.find((button) => button.dataset.reportPeriod === period);
     currentReportPeriod = period;
+    periodPicker.value = period;
     setSegmentSelection(reportPeriodButtons, periodButton);
     const kpis = document.getElementById("reportsKpiGrid");
     if (dataCache.reports.has(period)) {
@@ -7292,6 +7239,7 @@
     button.setAttribute("aria-pressed", String(button.classList.contains("active")));
     button.addEventListener("click", () => {
       const target = button.dataset.reportSectionTarget || "overview";
+      reportPicker.value = target;
       setSegmentSelection(reportSectionButtons, button);
       document.querySelectorAll("[data-report-section]").forEach((panel) => {
         panel.hidden = panel.dataset.reportSection !== target;
@@ -7365,51 +7313,6 @@
       const name = noteOptionLabel(item);
       return `<option value="${escapeReportText(name)}">${escapeReportText(localizeNoteLabel(name))}</option>`;
     }).join("");
-    syncNotesCustomSelect(select);
-  }
-
-  function syncNotesCustomSelect(select) {
-    if (!select) return;
-    let control = select.closest(".notes-custom-select");
-    if (!control) {
-      control = document.createElement("div");
-      control.className = "notes-custom-select";
-      select.parentNode.insertBefore(control, select);
-      control.appendChild(select);
-      select.classList.add("notes-native-select");
-      select.hidden = true;
-      select.tabIndex = -1;
-      select.setAttribute("aria-hidden", "true");
-      control.insertAdjacentHTML("beforeend", '<button type="button" class="notes-select-trigger" aria-haspopup="listbox" aria-expanded="false"><span></span><i data-lucide="chevron-down"></i></button><div class="notes-select-menu" role="listbox"></div>');
-      const fieldLabel = select.closest("label")?.childNodes?.[0]?.textContent?.trim() || select.getAttribute("aria-label") || "انتخاب گزینه";
-      control.querySelector(".notes-select-trigger")?.setAttribute("aria-label", fieldLabel);
-      control.querySelector(".notes-select-trigger")?.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const shouldOpen = !control.classList.contains("open");
-        document.querySelectorAll(".notes-custom-select.open").forEach((item) => item.classList.remove("open"));
-        control.classList.toggle("open", shouldOpen);
-        control.querySelector(".notes-select-trigger")?.setAttribute("aria-expanded", String(shouldOpen));
-      });
-      control.querySelector(".notes-select-menu")?.addEventListener("click", (event) => {
-        const option = event.target.closest("[data-select-value]");
-        if (!option) return;
-        select.value = option.dataset.selectValue || "";
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-        control.classList.remove("open");
-        syncNotesCustomSelect(select);
-      });
-      select.addEventListener("change", () => syncNotesCustomSelect(select));
-    }
-    const triggerText = control.querySelector(".notes-select-trigger span");
-    const selected = select.options[select.selectedIndex];
-    if (triggerText) triggerText.textContent = selected?.textContent || "انتخاب کنید";
-    const menu = control.querySelector(".notes-select-menu");
-    if (menu) menu.innerHTML = Array.from(select.options).map((option) => `<button type="button" role="option" data-select-value="${escapeReportText(option.value)}" aria-selected="${option.value === select.value}">${escapeReportText(option.textContent || "")}</button>`).join("");
-    refreshIconography();
-  }
-
-  function initNotesCustomSelects() {
-    ["notesStatusFilter", "notesTypeFilter", "notesAuthorFilter", "notesSort", "notesPageSize", "notesTagLimit", "noteStatus", "noteTopicParent"].forEach((id) => syncNotesCustomSelect(document.getElementById(id)));
   }
 
   function renderNoteInlineChoices(containerId, options, inputName) {
@@ -7536,7 +7439,6 @@
     renderNoteTagChoices();
     renderNotesTagFilters();
     renderNoteSchemaManager();
-    initNotesCustomSelects();
     return notesSchemaData;
   }
 
@@ -7817,36 +7719,15 @@
     dialog.style.setProperty("--note-reader-font-family", readerFontFamily);
     dialog.style.setProperty("--md-font-family", readerFontFamily);
     dialog.querySelector(".markdown-editor")?.style.setProperty("--md-font-family", readerFontFamily);
-    const font = document.getElementById("noteReaderFontSize");
-    const line = document.getElementById("noteReaderLineHeight");
-    const width = document.getElementById("noteReaderWidth");
-    const compact = document.getElementById("noteReaderCompact");
-    const fontFamily = document.getElementById("noteReaderFontFamily");
-    const themeSelect = document.getElementById("noteReaderThemeSelect");
-    if (font) font.value = settings.fontSize;
-    if (line) line.value = settings.lineHeight;
-    if (width) width.value = settings.width;
-    if (compact) compact.checked = Boolean(settings.compact);
-    if (fontFamily) fontFamily.value = settings.font;
-    if (themeSelect) themeSelect.value = settings.theme;
-    const fontNames = { vazirmatn: "وزیرمتن", yekan: "یکان", iransans: "ایران‌سنس", bnazanin: "بی‌نازنین", bzar: "بی‌زر", naskh: "نسخ", tahoma: "Tahoma", inter: "Inter", georgia: "Georgia", merriweather: "Merriweather", monospace: "Monospace" };
-    const themeNames = { paper: "سفید", dawn: "کاغذی", mint: "نعنایی", midnight: "نیمه‌شب", aurora: "شفق", obsidian: "مشکی", cyberpunk: "سایبرپانک", slate: "ذغالی", evergreen: "جنگل", rosepine: "رز", solarized: "اقیانوسی" };
-    const fontLabel = document.getElementById("noteReaderFontLabel");
-    const themeLabel = document.getElementById("noteReaderThemeLabel");
-    if (fontLabel) fontLabel.textContent = fontNames[settings.font] || settings.font;
-    if (themeLabel) themeLabel.textContent = themeNames[settings.theme] || settings.theme;
-    document.querySelectorAll("[data-reader-font]").forEach((button) => button.classList.toggle("active", button.dataset.readerFont === settings.font));
-    document.querySelectorAll("[data-reader-theme]").forEach((button) => button.classList.toggle("active", button.dataset.readerTheme === settings.theme));
-    const fontValue = document.getElementById("noteReaderFontValue");
-    const lineValue = document.getElementById("noteReaderLineValue");
-    const widthValue = document.getElementById("noteReaderWidthValue");
-    if (fontValue) fontValue.textContent = `${toPersianDigits(settings.fontSize)}px`;
-    if (lineValue) lineValue.textContent = toPersianDigits(settings.lineHeight);
-    if (widthValue) widthValue.textContent = toPersianDigits(settings.width);
-    document.querySelectorAll("[data-note-theme]").forEach((button) => button.classList.toggle("active", button.dataset.noteTheme === settings.theme));
-    document.querySelectorAll("[data-note-reader-align]").forEach((button) => button.classList.toggle("active", button.dataset.noteReaderAlign === settings.align));
-    document.getElementById("btnNoteWrap")?.classList.toggle("active", settings.wrap !== false);
-    document.getElementById("btnNoteFullWidth")?.classList.toggle("active", Boolean(settings.fullWidth));
+    document.getElementById("noteReaderCompact").checked = Boolean(settings.compact);
+    document.getElementById("noteReaderFontFamily").value = settings.font;
+    document.getElementById("noteReaderThemeSelect").value = settings.theme;
+    document.getElementById("noteReaderFontValue").textContent = toPersianDigits(settings.fontSize);
+    document.getElementById("noteReaderLineValue").textContent = toPersianDigits(settings.lineHeight);
+    const alignButtons = [...document.querySelectorAll("[data-note-reader-align]")];
+    setSegmentSelection(alignButtons, alignButtons.find((button) => button.dataset.noteReaderAlign === settings.align));
+    document.getElementById("btnNoteWrap").setAttribute("aria-pressed", String(settings.wrap !== false));
+    document.getElementById("btnNoteFullWidth").setAttribute("aria-pressed", String(Boolean(settings.fullWidth)));
     const directionButton = document.getElementById("btnNoteDirection");
     if (directionButton) directionButton.querySelector("span").textContent = settings.direction === "ltr" ? "از چپ" : "از راست";
     if (persist) localStorage.setItem("notionyar_note_reader_settings", JSON.stringify(settings));
@@ -7854,6 +7735,16 @@
     const markdownSettings = window.MarkdownEditor?.settings?.() || {};
     const markdownNext = { theme: markdownTheme, font: settings.font, fontSize: settings.fontSize, lineHeight: settings.lineHeight, direction: settings.direction, align: settings.align, wrap: settings.wrap, fullWidth: settings.fullWidth };
     if (Object.entries(markdownNext).some(([key, value]) => markdownSettings[key] !== value)) window.MarkdownEditor?.saveSettings(markdownNext);
+    const sample = document.getElementById("readerSample");
+    Object.assign(sample.style, {
+      fontFamily: readerFontFamily,
+      fontSize: `${settings.fontSize}px`,
+      lineHeight: settings.lineHeight,
+      direction: settings.direction,
+      textAlign: settings.align,
+      color: dialog.style.getPropertyValue("--md-text"),
+      backgroundColor: dialog.style.getPropertyValue("--md-editor-background"),
+    });
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
   }
 
@@ -7886,7 +7777,7 @@
       const readingActions = document.getElementById("noteReadingActions");
       if (readingActions) readingActions.hidden = !noteReadingSessionChanged;
     }
-    document.getElementById("noteReaderSettings")?.removeAttribute("open");
+    document.getElementById("noteReaderSettings").close();
     hideNoteSelectionToolbar();
     requestAnimationFrame(() => document.querySelectorAll("#noteBlocksEditor textarea").forEach(autoSizeNoteTextarea));
   }
@@ -8218,7 +8109,6 @@
       activeNoteDetail = { tag_ids: notesSelectedTagId ? [notesSelectedTagId] : [], blocks: [] };
       const status = document.getElementById("noteStatus");
       if (status && Array.from(status.options).some((option) => option.value === "Inbox")) status.value = "Inbox";
-      syncNotesCustomSelect(status);
       updateNoteDateControl(currentDateIso || getDateFromOffset(0));
       renderNoteTagChoices();
       setCheckedValues("note-tag", activeNoteDetail.tag_ids);
@@ -8239,7 +8129,6 @@
       if (heading) heading.textContent = detail.title || "بدون عنوان";
       if (kicker) kicker.textContent = "یادداشت";
       document.getElementById("noteStatus").value = detail.status || "";
-      syncNotesCustomSelect(document.getElementById("noteStatus"));
       updateNoteDateControl(detail.date);
       document.getElementById("noteExternalUrl").value = detail.external_url || "";
       document.getElementById("noteMore").value = detail.more || "";
@@ -8419,7 +8308,6 @@
     const parent = document.getElementById("noteTopicParent");
     parent.innerHTML = '<option value="">بدون موضوع والد</option>' + (notesSchemaData.tags || []).filter((item) => item.id !== tag.id).map((item) => `<option value="${escapeReportText(item.id)}">${escapeReportText(localizeNoteLabel(item.name))}</option>`).join("");
     parent.value = tag.parent_id || "";
-    syncNotesCustomSelect(parent);
     const dialog = document.getElementById("noteTopicDialog");
     if (dialog?.showModal) dialog.showModal(); else dialog?.setAttribute("open", "");
   }
@@ -8457,7 +8345,7 @@
 
   async function archiveActiveNote() {
     const id = document.getElementById("noteEditorId")?.value || "";
-    if (!id || !window.confirm("این یادداشت به بایگانی منتقل شود؟")) return;
+    if (!id || !await askAction("بایگانی یادداشت", "این یادداشت به بایگانی منتقل شود؟", "بایگانی")) return;
     const button = document.getElementById("btnDeleteNote");
     if (button) button.disabled = true;
     try {
@@ -8482,10 +8370,12 @@
     if (dialog) delete dialog.dataset.fullscreenMode;
   });
   document.getElementById("noteEditorDialog")?.addEventListener("cancel", (event) => {
-    if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) event.preventDefault();
+    if (!window.MarkdownEditor?.isDirty()) return;
+    event.preventDefault();
+    document.getElementById("btnCloseNoteEditor").click();
   });
   document.getElementById("btnCloseNoteEditor")?.addEventListener("click", async () => {
-    if (window.MarkdownEditor?.isDirty() && !window.confirm("تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوید؟")) return;
+    if (window.MarkdownEditor?.isDirty() && !await askAction("خروج از ویرایشگر", "تغییرات ذخیره نشده‌اند. بدون ذخیره خارج می‌شوی؟", "خروج بدون ذخیره", { danger: true })) return;
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     const dialog = document.getElementById("noteEditorDialog");
     dialog?.classList.remove("note-reader-minimal", "note-reader-fullscreen", "is-note-loading");
@@ -8521,7 +8411,7 @@
       button.title = hidden ? "نمایش نوار ابزار" : "مخفی کردن نوار ابزار";
       button.setAttribute("aria-label", button.title);
     }
-    if (hidden) document.getElementById("noteReaderSettings")?.removeAttribute("open");
+    if (hidden) document.getElementById("noteReaderSettings").close();
   });
   document.getElementById("btnNoteMinimal")?.addEventListener("click", () => {
     const dialog = document.getElementById("noteEditorDialog");
@@ -8536,14 +8426,14 @@
     }
   });
   document.getElementById("btnExitNoteMinimal")?.addEventListener("click", () => document.getElementById("btnNoteMinimal")?.click());
-  document.querySelectorAll("[data-note-theme]").forEach((button) => button.addEventListener("click", () => {
-    applyNoteReaderSettings({ theme: button.dataset.noteTheme }, true);
-    const markdownTheme = ({ night: "midnight", charcoal: "slate", clear: "paper" })[button.dataset.noteTheme] || button.dataset.noteTheme;
-    window.MarkdownEditor?.saveSettings({ theme: markdownTheme });
-  }));
+  const readerSettingsDialog = document.getElementById("noteReaderSettings");
+  document.getElementById("btnReaderSettings").addEventListener("click", () => {
+    applyNoteReaderSettings();
+    readerSettingsDialog.showModal();
+  });
+  document.getElementById("btnReaderDone").addEventListener("click", () => readerSettingsDialog.close());
   document.querySelectorAll("[data-note-reader-align]").forEach((button) => button.addEventListener("click", () => {
     applyNoteReaderSettings({ align: button.dataset.noteReaderAlign }, true);
-    window.MarkdownEditor?.saveSettings({ align: button.dataset.noteReaderAlign === "auto" ? "start" : button.dataset.noteReaderAlign });
   }));
   document.querySelectorAll("[data-reader-step]").forEach((button) => button.addEventListener("click", () => {
     const key = button.dataset.readerStep;
@@ -8555,25 +8445,10 @@
   }));
   document.getElementById("noteReaderFontFamily")?.addEventListener("change", (event) => applyNoteReaderSettings({ font: event.target.value }, true));
   document.getElementById("noteReaderThemeSelect")?.addEventListener("change", (event) => applyNoteReaderSettings({ theme: event.target.value }, true));
-  document.querySelectorAll("[data-reader-font]").forEach((button) => button.addEventListener("click", () => {
-    applyNoteReaderSettings({ font: button.dataset.readerFont }, true);
-    document.getElementById("noteReaderFontDropdown")?.removeAttribute("open");
-  }));
-  document.querySelectorAll("[data-reader-theme]").forEach((button) => button.addEventListener("click", () => {
-    applyNoteReaderSettings({ theme: button.dataset.readerTheme }, true);
-    document.getElementById("noteReaderThemeDropdown")?.removeAttribute("open");
-  }));
   document.getElementById("btnNoteDirection")?.addEventListener("click", () => applyNoteReaderSettings({ direction: noteReaderSettings().direction === "rtl" ? "ltr" : "rtl" }, true));
   document.getElementById("btnNoteWrap")?.addEventListener("click", () => applyNoteReaderSettings({ wrap: noteReaderSettings().wrap === false }, true));
   document.getElementById("btnNoteFullWidth")?.addEventListener("click", () => applyNoteReaderSettings({ fullWidth: !noteReaderSettings().fullWidth }, true));
   document.getElementById("btnNoteQuickTheme")?.addEventListener("click", () => applyNoteReaderSettings({ theme: ["midnight", "aurora", "obsidian", "cyberpunk", "slate", "evergreen", "rosepine", "solarized", "night", "charcoal"].includes(noteReaderSettings().theme) ? "paper" : "midnight" }, true));
-  [["noteReaderFontSize", "fontSize"], ["noteReaderLineHeight", "lineHeight"], ["noteReaderWidth", "width"]].forEach(([id, key]) => {
-    document.getElementById(id)?.addEventListener("input", (event) => {
-      applyNoteReaderSettings({ [key]: Number(event.target.value) }, true);
-      if (key !== "width") window.MarkdownEditor?.saveSettings({ [key]: Number(event.target.value) });
-      else window.MarkdownEditor?.saveSettings({ fullWidth: Number(event.target.value) >= 1100 });
-    });
-  });
   document.getElementById("noteReaderCompact")?.addEventListener("change", (event) => applyNoteReaderSettings({ compact: event.target.checked }, true));
   document.addEventListener("selectionchange", updateNoteSelectionToolbar);
   document.getElementById("noteSelectionToolbar")?.addEventListener("pointerdown", (event) => {
@@ -8626,7 +8501,7 @@
   document.getElementById("btnCloseTagTree")?.addEventListener("click", () => {
     notesCurrentView = "all";
     notesSelectedTagId = "";
-    document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item.dataset.notesView === "all"));
+    syncNotesView();
     syncNotesTopicBrowser();
     loadNotes({ reset: true });
   });
@@ -8765,6 +8640,11 @@
     loadNotes({ reset: true });
   });
 
+  function syncNotesView() {
+    notesPicker.value = notesCurrentView;
+    setSegmentSelection(document.querySelectorAll("[data-notes-view]"), document.querySelector(`[data-notes-view="${notesCurrentView}"]`));
+  }
+  syncNotesView();
   document.querySelectorAll("[data-notes-view]").forEach((button) => {
     button.addEventListener("click", () => {
       notesCurrentView = button.dataset.notesView || "all";
@@ -8772,7 +8652,7 @@
         const statusFilter = document.getElementById("notesStatusFilter");
         if (statusFilter) statusFilter.value = "";
       }
-      document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item === button));
+      syncNotesView();
       syncNotesTopicBrowser();
       loadNotes({ reset: true });
     });
@@ -8804,7 +8684,7 @@
     if (!button) return;
     notesSelectedTagId = button.dataset.noteTag || "";
     notesCurrentView = notesSelectedTagId ? "tags" : "all";
-    document.querySelectorAll("[data-notes-view]").forEach((item) => item.classList.toggle("active", item.dataset.notesView === notesCurrentView));
+    syncNotesView();
     syncNotesTopicBrowser();
     loadNotes({ reset: true });
   });
@@ -8827,17 +8707,10 @@
   document.getElementById("notesPagination")?.addEventListener("click", handleNotesPagination);
   document.getElementById("notesPaginationTop")?.addEventListener("click", handleNotesPagination);
   document.addEventListener("click", (event) => {
-    document.querySelectorAll(".notes-custom-select.open").forEach((control) => {
-      if (!control.contains(event.target)) {
-        control.classList.remove("open");
-        control.querySelector(".notes-select-trigger")?.setAttribute("aria-expanded", "false");
-      }
-    });
     document.querySelectorAll(".note-choice-dropdown[open]").forEach((details) => {
       if (!details.contains(event.target)) details.open = false;
     });
   });
-  initNotesCustomSelects();
 
   // ==========================================
   // START APPLICATION

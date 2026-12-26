@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0c0f15">
-  <meta name="app-version" content="6.37.0">
+  <meta name="app-version" content="6.38.0">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.37.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.38.0">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
-  <link rel="stylesheet" href="/static/ui.css?v=6.37.0">
+  <link rel="stylesheet" href="/static/ui.css?v=6.38.0">
 </head>
 
 <body class="auth-pending">
@@ -122,7 +122,7 @@
             </div>
 
             <!-- Details Form -->
-            <form id="formLifeTracker" class="form-grid" style="margin-top: 14px;">
+            <form id="formLifeTracker" class="form-grid">
               <div class="form-group">
                 <div class="day-picker" data-day-picker="life" role="group" aria-label="تاریخ ثبت فعالیت"></div>
               </div>
@@ -296,7 +296,7 @@
                 <button type="button" class="seg-btn active" data-life-history-view="date">روزانه</button>
                 <button type="button" class="seg-btn" data-life-history-view="week">هفتگی</button>
                 <button type="button" class="seg-btn" data-life-history-view="type">🌱 گروه‌بندی فعالیت</button>
-                <button type="button" class="seg-btn" data-life-history-view="list">☷ فهرست ساده</button>
+                <button type="button" class="seg-btn" data-life-history-view="list"><i data-lucide="list"></i>فهرست ساده</button>
               </div>
               <div class="history-view-meta">
                 <span id="lifeHistoryResultCount" class="history-result-count">۰ نتیجه</span>
@@ -355,7 +355,7 @@
               <button type="button" class="btn-magic-bulk" id="btnBulkComplete">
                 <i data-lucide="check-check"></i><span>تکمیل همه</span>
               </button>
-              <button type="button" class="btn-presets-menu" id="btnOpenPresetsModal">
+              <button type="button" class="btn-presets-menu" id="btnOpenPresetsModal" aria-haspopup="dialog" aria-controls="presetModal">
                 <i data-lucide="layout-template"></i><span>قالب‌های ثبت</span>
               </button>
             </div>
@@ -554,16 +554,17 @@
               <button type="button" class="btn-sp-magic-bulk" id="btnSpiritualBulkAda">
                 <span>تکمیل روز</span>
               </button>
-              <button type="button" class="btn-sp-range-bulk" id="btnOpenSpiritualBulkRangeModal">
+              <button type="button" class="btn-sp-range-bulk" id="btnOpenSpiritualBulkRangeModal" aria-haspopup="dialog" aria-controls="spiritualBulkRangeModal">
                 <span>ثبت چند روز</span>
               </button>
               <button type="button" class="btn-sp-lock" id="btnSpiritualDayLock"><i data-lucide="lock"></i><span>قفل روز</span></button>
             </div>
             <details class="spiritual-day-tools">
-              <summary>گزینه‌های بیشتر</summary>
+              <summary><i data-lucide="sliders-horizontal"></i><span>گزینه‌های بیشتر</span><i data-lucide="chevron-down"></i></summary>
               <div class="spiritual-secondary-actions">
-                <button type="button" class="btn-sp-template" id="btnOpenPrayerTemplate"><i data-lucide="layout-template"></i><span>قالب خودکار</span></button>
-                <button type="button" class="btn-sp-reset" id="btnSpiritualResetDay"><span>پاک‌کردن ثبت روز</span></button>
+                <button type="button" class="btn-sp-template" id="btnOpenPrayerTemplate" aria-haspopup="dialog" aria-controls="prayerTemplateModal">
+                  <i data-lucide="layout-template"></i><span>قالب خودکار</span><small id="prayerTemplateState"></small><i data-lucide="chevron-left"></i></button>
+                <button type="button" class="btn-sp-reset" id="btnSpiritualResetDay" aria-haspopup="dialog"><i data-lucide="rotate-ccw"></i><span>پاک کردن ثبت‌های روز</span></button>
               </div>
             </details>
           </div>
@@ -574,7 +575,7 @@
           </div>
 
           <!-- Daily Spiritual Notes Card -->
-          <div class="card" style="margin-top: 14px;">
+          <div class="card">
             <div class="card-title">
               <span class="icon">📝</span>
               <span>یادداشت و دعای روز</span>
@@ -785,7 +786,7 @@
         </div>
 
         <details class="notes-filter-panel" id="notesFilterPanel">
-          <summary><span><i data-lucide="sliders-horizontal"></i> فیلتر و مرتب‌سازی</span><small id="notesFilterSummary">بدون فیلتر</small></summary>
+          <summary><span><i data-lucide="sliders-horizontal"></i> فیلتر و مرتب‌سازی</span><small id="notesFilterSummary">بدون فیلتر</small><i data-lucide="chevron-down"></i></summary>
           <div class="notes-filter-body">
             <div class="notes-filter-grid">
               <label>وضعیت<select id="notesStatusFilter"></select></label>
@@ -869,6 +870,10 @@
           </div>
         </div>
 
+        <div class="report-mobile-filters">
+          <label id="reportMobilePeriod">بازهٔ گزارش</label>
+          <label id="reportMobileSection">بخش گزارش</label>
+        </div>
         <div class="reports-range">
           <h2 id="reportsRangeLabel">بازهٔ گزارش</h2>
           <div class="report-period-selector reports-periods" role="group" aria-labelledby="reportsRangeLabel">
@@ -957,13 +962,13 @@
                 <h2 id="advancedReportTitle">کاوشگر پیشرفته گزارش‌ها</h2>
               </div>
               <div class="segmented-control advanced-view-switch" aria-label="نمای نتایج گزارش پیشرفته">
-                <button type="button" class="seg-btn active" data-advanced-view="cards">▦ کارت‌ها</button>
-                <button type="button" class="seg-btn" data-advanced-view="compact">☷ فهرست</button>
+                <button type="button" class="seg-btn active" data-advanced-view="cards"><i data-lucide="layout-grid"></i>کارت‌ها</button>
+                <button type="button" class="seg-btn" data-advanced-view="compact"><i data-lucide="list"></i>فهرست</button>
               </div>
             </div>
 
             <details class="advanced-filters-panel" id="advancedFiltersPanel">
-              <summary><span><i data-lucide="sliders-horizontal"></i> فیلترها و شروط</span><small>برای تنظیم باز کنید</small></summary>
+              <summary><span><i data-lucide="sliders-horizontal"></i> فیلترها و شرط‌ها</span><i data-lucide="chevron-down"></i></summary>
               <div class="advanced-filters-body">
                 <div class="advanced-report-presets" aria-label="فیلترهای آماده">
                   <button type="button" class="advanced-preset" data-advanced-preset="life-missing">روزهای بدون روزمرگی</button>
@@ -974,56 +979,28 @@
                 </div>
 
                 <div class="advanced-filter-grid">
-              <div class="filter-col">
-                <label>حوزه گزارش</label>
-                <div class="custom-dropdown" id="advancedDomainDropdown" data-report-filter-dropdown>
-                  <input type="hidden" id="advancedDomain" value="life">
-                  <button type="button" class="custom-dropdown-trigger" id="advancedDomainTrigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="custom-dropdown-selected" id="advancedDomainSelected">🌱 روزمرگی</span><span class="custom-dropdown-arrow">▾</span>
-                  </button>
-                  <div class="custom-dropdown-menu" id="advancedDomainMenu" role="listbox">
-                    <div class="custom-dropdown-item active" data-value="life"><span class="item-title">🌱 روزمرگی</span></div>
-                    <div class="custom-dropdown-item" data-value="habit"><span class="item-title">🎯 عادت‌ها</span></div>
-                    <div class="custom-dropdown-item" data-value="prayer"><span class="item-title">🕌 نمازها</span></div>
-                    <div class="custom-dropdown-item" data-value="quran"><span class="item-title">📖 تلاوت قرآن</span></div>
-                  </div>
+                  <label class="filter-col">حوزهٔ گزارش
+                    <select id="advancedDomain">
+                      <option value="life">روزمرگی</option>
+                      <option value="habit">عادت‌ها</option>
+                      <option value="prayer">نمازها</option>
+                      <option value="quran">تلاوت قرآن</option>
+                    </select>
+                  </label>
+                  <label class="filter-col" id="advancedItemField">مورد
+                    <select id="advancedItem"></select>
+                  </label>
+                  <label class="filter-col" id="advancedConditionField">شرط
+                    <select id="advancedCondition"></select>
+                  </label>
+                  <label class="filter-col">مرتب‌سازی
+                    <select id="advancedSort">
+                      <option value="newest">جدیدترین</option>
+                      <option value="oldest">قدیمی‌ترین</option>
+                      <option value="severity">مهم‌ترین وضعیت</option>
+                    </select>
+                  </label>
                 </div>
-              </div>
-              <div class="filter-col" id="advancedItemField">
-                <label>مورد</label>
-                <div class="custom-dropdown" id="advancedItemDropdown" data-report-filter-dropdown>
-                  <input type="hidden" id="advancedItem" value="">
-                  <button type="button" class="custom-dropdown-trigger" id="advancedItemTrigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="custom-dropdown-selected" id="advancedItemSelected">همه فعالیت‌ها</span><span class="custom-dropdown-arrow">▾</span>
-                  </button>
-                  <div class="custom-dropdown-menu" id="advancedItemMenu" role="listbox"></div>
-                </div>
-              </div>
-              <div class="filter-col" id="advancedConditionField">
-                <label>شرط</label>
-                <div class="custom-dropdown" id="advancedConditionDropdown" data-report-filter-dropdown>
-                  <input type="hidden" id="advancedCondition" value="missing">
-                  <button type="button" class="custom-dropdown-trigger" id="advancedConditionTrigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="custom-dropdown-selected" id="advancedConditionSelected">ثبت نشده</span><span class="custom-dropdown-arrow">▾</span>
-                  </button>
-                  <div class="custom-dropdown-menu" id="advancedConditionMenu" role="listbox"></div>
-                </div>
-              </div>
-              <div class="filter-col">
-                <label>مرتب‌سازی</label>
-                <div class="custom-dropdown" id="advancedSortDropdown" data-report-filter-dropdown>
-                  <input type="hidden" id="advancedSort" value="newest">
-                  <button type="button" class="custom-dropdown-trigger" id="advancedSortTrigger" aria-haspopup="listbox" aria-expanded="false">
-                    <span class="custom-dropdown-selected" id="advancedSortSelected">جدیدترین</span><span class="custom-dropdown-arrow">▾</span>
-                  </button>
-                  <div class="custom-dropdown-menu" id="advancedSortMenu" role="listbox">
-                    <div class="custom-dropdown-item active" data-value="newest"><span class="item-title">جدیدترین</span></div>
-                    <div class="custom-dropdown-item" data-value="oldest"><span class="item-title">قدیمی‌ترین</span></div>
-                    <div class="custom-dropdown-item" data-value="severity"><span class="item-title">مهم‌ترین وضعیت</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
 
                 <div class="advanced-multi-panel" id="advancedLifeMultiPanel" hidden>
                   <div class="advanced-multi-heading"><strong>فعالیت‌ها</strong><span>چند مورد را هم‌زمان انتخاب کنید</span></div>
@@ -1036,7 +1013,7 @@
                 </div>
 
                 <div class="advanced-multi-panel" id="advancedPrayerRulesPanel" hidden>
-                  <div class="advanced-multi-heading"><strong>شرط هر نماز</strong><span>نمازهای دلخواه را فعال و وضعیت هر کدام را تعیین کنید</span></div>
+                  <div class="advanced-multi-heading"><strong>شرط هر نماز</strong><span>برای نمازهای دلخواه وضعیت انتخاب کن.</span></div>
                   <div class="advanced-prayer-rules" id="advancedPrayerRules"></div>
                   <div class="advanced-match-control">
                     <span>ترکیب شروط:</span>
@@ -1069,7 +1046,7 @@
           </header>
           <nav class="segmented-control appearance-section-tabs" aria-label="بخش‌های ظاهر و خوانایی">
             <button type="button" class="seg-btn active" data-appearance-section="appearance-theme"><i data-lucide="palette"></i><span>تم و رنگ</span></button>
-            <button type="button" class="seg-btn" data-appearance-section="appearance-interface"><i data-lucide="panel-top"></i><span>رابط</span></button>
+            <button type="button" class="seg-btn" data-appearance-section="appearance-interface"><i data-lucide="panel-top"></i><span>متن و چیدمان</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-reports"><i data-lucide="chart-no-axes-combined"></i><span>گزارش‌ها</span></button>
             <button type="button" class="seg-btn" data-appearance-section="appearance-markdown"><i data-lucide="notebook-pen"></i><span>ویرایشگر</span></button>
           </nav>
@@ -1103,14 +1080,17 @@
                   <output id="uiFontScaleValue" for="uiFontScale">۱۱۰٪</output>
                 </div>
                 <input id="uiFontScale" type="range" min="90" max="140" step="5" value="110">
-                <div class="segmented-control font-scale-presets" aria-label="اندازه‌های آماده متن رابط">
-                  <button type="button" class="seg-btn" data-ui-font-scale="95">جمع‌وجور</button>
-                  <button type="button" class="seg-btn" data-ui-font-scale="110">خوانا</button>
-                  <button type="button" class="seg-btn" data-ui-font-scale="125">درشت</button>
-                  <button type="button" class="seg-btn" data-ui-font-scale="140">خیلی درشت</button>
-                </div>
+                <details class="settings-details">
+                  <summary>اندازه‌های آماده<i data-lucide="chevron-down"></i></summary>
+                  <div class="segmented-control font-scale-presets" aria-label="اندازه‌های آماده متن رابط">
+                    <button type="button" class="seg-btn" data-ui-font-scale="95">جمع‌وجور</button>
+                    <button type="button" class="seg-btn" data-ui-font-scale="110">خوانا</button>
+                    <button type="button" class="seg-btn" data-ui-font-scale="125">درشت</button>
+                    <button type="button" class="seg-btn" data-ui-font-scale="140">خیلی درشت</button>
+                  </div>
+                </details>
                 <div class="font-scale-preview interface-font-preview" aria-live="polite">
-                  <button type="button" class="btn-step">نمونه دکمه</button>
+                  <span class="appearance-preview-action">نمونه دکمه</span>
                   <span>نمونه متن فرم و توضیحات رابط</span>
                 </div>
               </div>
@@ -1129,12 +1109,15 @@
                   <output id="reportFontScaleValue" for="reportFontScale">۱۱۰٪</output>
                 </div>
                 <input id="reportFontScale" type="range" min="90" max="140" step="5" value="110">
-                <div class="segmented-control font-scale-presets" aria-label="اندازه‌های آماده متن گزارش">
-                  <button type="button" class="seg-btn" data-report-font-scale="95">جمع‌وجور</button>
-                  <button type="button" class="seg-btn" data-report-font-scale="110">خوانا</button>
-                  <button type="button" class="seg-btn" data-report-font-scale="125">درشت</button>
-                  <button type="button" class="seg-btn" data-report-font-scale="140">خیلی درشت</button>
-                </div>
+                <details class="settings-details">
+                  <summary>اندازه‌های آماده<i data-lucide="chevron-down"></i></summary>
+                  <div class="segmented-control font-scale-presets" aria-label="اندازه‌های آماده متن گزارش">
+                    <button type="button" class="seg-btn" data-report-font-scale="95">جمع‌وجور</button>
+                    <button type="button" class="seg-btn" data-report-font-scale="110">خوانا</button>
+                    <button type="button" class="seg-btn" data-report-font-scale="125">درشت</button>
+                    <button type="button" class="seg-btn" data-report-font-scale="140">خیلی درشت</button>
+                  </div>
+                </details>
                 <div class="font-scale-preview report-font-preview" aria-live="polite">
                   <strong>۸۴٪ مداومت</strong>
                   <span>۲۱ روز فعال از ۳۰ روز اخیر</span>
@@ -1147,7 +1130,7 @@
               <div class="setting-group-heading">
                 <div>
                   <strong id="themeTitle">تم و رنگ‌بندی</strong>
-                  <span>یک ترکیب آماده انتخاب کن یا رنگ اصلی را خودت بساز.</span>
+                  <span>یک تم انتخاب کن و در صورت تمایل رنگ اصلی را تغییر بده.</span>
                 </div>
               </div>
               <div class="theme-compact-toolbar">
@@ -1157,16 +1140,19 @@
                   <button type="button" class="seg-btn" data-theme-mode="system"><i data-lucide="monitor"></i><span>دستگاه</span></button>
                 </div>
               </div>
-              <div class="appearance-color-row">
-                <label class="compact-color-picker" for="customAccentColor" title="رنگ اصلی سفارشی">
-                  <i data-lucide="pipette"></i>
-                  <input id="customAccentColor" type="color" value="#087f8c" aria-label="انتخاب رنگ اصلی سفارشی">
-                </label>
-                <label class="appearance-hex-label" for="customAccentHex">کد رنگ
-                  <input id="customAccentHex" dir="ltr" type="text" maxlength="7" placeholder="#087f8c" spellcheck="false" autocomplete="off" aria-describedby="appearanceColorError">
-                </label>
-                <button type="button" class="btn-step" id="btnClearCustomAccent">رنگ پالت</button>
-              </div>
+              <details class="settings-details accent-details">
+                <summary><span class="accent-sample"></span>رنگ سفارشی<i data-lucide="chevron-down"></i></summary>
+                <div class="appearance-color-row">
+                  <label class="compact-color-picker" for="customAccentColor" title="رنگ اصلی سفارشی">
+                    <i data-lucide="pipette"></i>
+                    <input id="customAccentColor" type="color" value="#087f8c" aria-label="انتخاب رنگ اصلی سفارشی">
+                  </label>
+                  <label class="appearance-hex-label" for="customAccentHex">کد رنگ
+                    <input id="customAccentHex" dir="ltr" type="text" maxlength="7" placeholder="#087f8c" spellcheck="false" autocomplete="off" aria-describedby="appearanceColorError">
+                  </label>
+                  <button type="button" class="btn-step" id="btnClearCustomAccent">رنگ پیش‌فرض</button>
+                </div>
+              </details>
               <p id="appearanceColorError" class="settings-feedback" role="status" hidden></p>
               <div class="theme-preset-grid" role="group" aria-label="تم‌های آماده">
                 <button type="button" class="theme-preset" data-theme-palette="midnight">
@@ -1265,10 +1251,13 @@
             </div>
             <div class="offline-cache-meter" aria-hidden="true"><span id="offlineCacheMeter"></span></div>
             <div class="offline-cache-coverage" id="offlineCacheCoverage"></div>
-            <div class="offline-cache-actions">
-              <button type="button" class="btn-primary" id="btnPrimeOfflineData"><i data-lucide="download-cloud"></i><span>آماده‌سازی آفلاین</span></button>
-              <button type="button" class="btn-step" id="btnPruneOfflineCache"><i data-lucide="sparkles"></i><span>پاک‌سازی داده‌های قدیمی</span></button>
-            </div>
+            <details class="settings-details">
+              <summary>مدیریت داده‌های آفلاین<i data-lucide="chevron-down"></i></summary>
+              <div class="offline-cache-actions">
+                <button type="button" class="btn-primary" id="btnPrimeOfflineData"><i data-lucide="download-cloud"></i><span>آماده‌سازی آفلاین</span></button>
+                <button type="button" class="btn-step" id="btnPruneOfflineCache"><i data-lucide="sparkles"></i><span>پاک‌سازی داده‌های قدیمی</span></button>
+              </div>
+            </details>
           </section>
           <div class="admin-quick-actions">
             <button type="button" class="btn-primary" id="btnAdminSyncNow"><i data-lucide="cloud-upload"></i><span>همگام‌سازی موارد منتظر</span></button>
@@ -1475,47 +1464,7 @@
           <div class="note-reader-actions" role="group" aria-label="فرمان‌های مطالعه">
             <button type="button" data-note-mode="edit"><i data-lucide="pencil"></i><span>ویرایش</span></button>
             <button type="button" id="btnNoteToggleAll" aria-label="کپی همه متن" title="کپی همه متن"><i data-lucide="copy"></i><span>کپی</span></button>
-            <details class="note-reader-settings" id="noteReaderSettings">
-              <summary aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i><span>نمایش</span></summary>
-              <div class="note-reader-settings-panel">
-                <span class="note-reader-live-count" id="noteReaderLiveCount" title="تعداد واژه">۰ واژه</span>
-                <div class="note-reader-selects">
-                  <details class="note-reader-dropdown" id="noteReaderFontDropdown">
-                    <summary aria-label="انتخاب فونت"><span id="noteReaderFontLabel">وزیرمتن</span><i data-lucide="chevron-down"></i></summary>
-                    <div class="note-reader-dropdown-menu" role="listbox" aria-label="فونت مطالعه">
-                      <button type="button" data-reader-font="vazirmatn">وزیرمتن</button><button type="button" data-reader-font="yekan">یکان</button><button type="button" data-reader-font="iransans">ایران‌سنس</button><button type="button" data-reader-font="bnazanin">بی‌نازنین</button><button type="button" data-reader-font="bzar">بی‌زر</button><button type="button" data-reader-font="naskh">نسخ</button><button type="button" data-reader-font="tahoma">Tahoma</button><button type="button" data-reader-font="inter">Inter</button><button type="button" data-reader-font="georgia">Georgia</button><button type="button" data-reader-font="merriweather">Merriweather</button><button type="button" data-reader-font="monospace">Monospace</button>
-                    </div>
-                  </details>
-                  <details class="note-reader-dropdown" id="noteReaderThemeDropdown">
-                    <summary aria-label="انتخاب تم"><span id="noteReaderThemeLabel">نیمه‌شب</span><i data-lucide="chevron-down"></i></summary>
-                    <div class="note-reader-dropdown-menu note-reader-theme-menu" role="listbox" aria-label="تم مطالعه">
-                      <button type="button" data-reader-theme="paper"><i style="--theme-swatch:#ffffff"></i>سفید</button><button type="button" data-reader-theme="dawn"><i style="--theme-swatch:#fff8ef"></i>کاغذی</button><button type="button" data-reader-theme="mint"><i style="--theme-swatch:#eefaf5"></i>نعنایی</button><button type="button" data-reader-theme="midnight"><i style="--theme-swatch:#0a0d16"></i>نیمه‌شب</button><button type="button" data-reader-theme="aurora"><i style="--theme-swatch:#172036"></i>شفق</button><button type="button" data-reader-theme="obsidian"><i style="--theme-swatch:#000000"></i>مشکی</button><button type="button" data-reader-theme="cyberpunk"><i style="--theme-swatch:#ff0055"></i>سایبرپانک</button><button type="button" data-reader-theme="slate"><i style="--theme-swatch:#1d202d"></i>ذغالی</button><button type="button" data-reader-theme="evergreen"><i style="--theme-swatch:#11231a"></i>جنگل</button><button type="button" data-reader-theme="rosepine"><i style="--theme-swatch:#26233a"></i>رز</button><button type="button" data-reader-theme="solarized"><i style="--theme-swatch:#002b36"></i>اقیانوسی</button>
-                    </div>
-                  </details>
-                </div>
-                <div class="note-reader-steppers">
-                  <div class="note-reader-stepper" title="اندازه متن"><i data-lucide="type"></i><button type="button" data-reader-step="fontSize" data-delta="-1" aria-label="کوچک‌تر کردن متن"><i data-lucide="minus"></i></button><output id="noteReaderFontValue">۱۷px</output><button type="button" data-reader-step="fontSize" data-delta="1" aria-label="بزرگ‌تر کردن متن"><i data-lucide="plus"></i></button></div>
-                  <div class="note-reader-stepper" title="فاصله خطوط"><i data-lucide="rows-3"></i><button type="button" data-reader-step="lineHeight" data-delta="-0.1" aria-label="کاهش فاصله خطوط"><i data-lucide="minus"></i></button><output id="noteReaderLineValue">۱٫۹</output><button type="button" data-reader-step="lineHeight" data-delta="0.1" aria-label="افزایش فاصله خطوط"><i data-lucide="plus"></i></button></div>
-                </div>
-                <input id="noteReaderFontSize" type="range" min="14" max="28" step="1" value="17" hidden>
-                <input id="noteReaderLineHeight" type="range" min="1.4" max="2.5" step="0.1" value="1.9" hidden>
-                <input id="noteReaderWidth" type="range" min="560" max="1400" step="20" value="860" hidden>
-                <output id="noteReaderWidthValue" hidden>۸۶۰</output>
-                <div class="note-reader-display-row">
-                  <div class="note-reader-align" role="group" aria-label="تراز متن">
-                  <button type="button" data-note-reader-align="right" title="راست‌چین"><i data-lucide="align-right"></i></button>
-                  <button type="button" data-note-reader-align="justify" title="تراز دو طرف"><i data-lucide="align-justify"></i></button>
-                  <button type="button" data-note-reader-align="center" title="وسط‌چین"><i data-lucide="align-center"></i></button>
-                  <button type="button" data-note-reader-align="left" title="چپ‌چین"><i data-lucide="align-left"></i></button>
-                  </div>
-                  <button type="button" class="note-reader-tool" id="btnNoteDirection" title="تغییر جهت متن" aria-label="تغییر جهت متن"><i data-lucide="arrow-left-right"></i><span class="sr-only">از راست</span></button>
-                  <button type="button" class="note-reader-tool" id="btnNoteWrap" title="شکستن خطوط" aria-label="شکستن خطوط"><i data-lucide="wrap-text"></i><span class="sr-only">شکستن خطوط</span></button>
-                  <button type="button" class="note-reader-tool" id="btnNoteFullWidth" title="عرض کامل" aria-label="عرض کامل"><i data-lucide="move-horizontal"></i><span class="sr-only">عرض کامل</span></button>
-                  <button type="button" class="note-reader-tool" id="btnNoteQuickTheme" title="روشن/تاریک" aria-label="روشن/تاریک"><i data-lucide="sun-moon"></i><span class="sr-only">روشن/تاریک</span></button>
-                </div>
-                <label class="note-reader-compact" title="حاشیه‌های حداقلی"><input id="noteReaderCompact" type="checkbox" aria-label="حاشیه‌های حداقلی"><i data-lucide="minimize-2"></i></label>
-              </div>
-            </details>
+            <button type="button" id="btnReaderSettings" aria-haspopup="dialog" aria-controls="noteReaderSettings" aria-label="تنظیمات مطالعه" title="تنظیمات مطالعه"><i data-lucide="sliders-horizontal"></i><span>نمایش</span></button>
             <button type="button" id="btnNoteFullscreen" aria-label="تمام صفحه" title="تمام صفحه"><i data-lucide="maximize-2"></i><span>تمام‌صفحه</span></button>
             <button type="button" id="btnNoteMinimal" aria-label="فقط متن" title="فقط متن"><i data-lucide="eye-off"></i><span>فقط متن</span></button>
           </div>
@@ -1611,7 +1560,70 @@
       </form>
     </dialog>
 
-    <dialog class="note-topic-dialog" id="noteTopicDialog">
+    <dialog id="noteReaderSettings" class="modal-backdrop app-sheet" aria-labelledby="readerSettingsTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title" id="readerSettingsTitle">تنظیمات مطالعه</span>
+          <button type="button" class="btn-modal-close" aria-label="بستن تنظیمات مطالعه"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body reader-preferences">
+          <p id="readerSample" aria-label="پیش‌نمایش متن">یادداشت امروز را از اینجا بخوان.</p>
+          <div class="reader-font-options">
+            <label>قلم
+              <select id="noteReaderFontFamily">
+                  <option value="vazirmatn">وزیرمتن</option>
+                  <option value="yekan">یکان</option>
+                  <option value="iransans">ایران‌سنس</option>
+                  <option value="bnazanin">بی‌نازنین</option>
+                  <option value="bzar">بی‌زر</option>
+                  <option value="naskh">نسخ</option>
+                  <option value="tahoma">Tahoma</option>
+                  <option value="inter">Inter</option>
+                  <option value="georgia">Georgia</option>
+                  <option value="merriweather">Merriweather</option>
+                  <option value="monospace">Monospace</option>
+              </select>
+            </label>
+            <label>تم مطالعه
+              <select id="noteReaderThemeSelect">
+                  <option value="paper">سفید</option>
+                  <option value="dawn">کاغذی</option>
+                  <option value="mint">نعنایی</option>
+                  <option value="midnight">نیمه‌شب</option>
+                  <option value="aurora">شفق</option>
+                  <option value="obsidian">مشکی</option>
+                  <option value="cyberpunk">سایبرپانک</option>
+                  <option value="slate">ذغالی</option>
+                  <option value="evergreen">جنگل</option>
+                  <option value="rosepine">رز</option>
+                  <option value="solarized">اقیانوسی</option>
+              </select>
+            </label>
+          </div>
+          <div class="reader-adjust"><span>اندازه متن</span><button type="button" data-reader-step="fontSize" data-delta="-1" aria-label="کوچک‌تر کردن متن"><i data-lucide="minus"></i></button><output id="noteReaderFontValue">۱۷px</output><button type="button" data-reader-step="fontSize" data-delta="1" aria-label="بزرگ‌تر کردن متن"><i data-lucide="plus"></i></button></div>
+          <div class="reader-adjust"><span>فاصله خطوط</span><button type="button" data-reader-step="lineHeight" data-delta="-0.1" aria-label="کاهش فاصله خطوط"><i data-lucide="minus"></i></button><output id="noteReaderLineValue">۱٫۹</output><button type="button" data-reader-step="lineHeight" data-delta="0.1" aria-label="افزایش فاصله خطوط"><i data-lucide="plus"></i></button></div>
+          <div class="reader-alignment" role="group" aria-label="تراز متن">
+            <button type="button" data-note-reader-align="right" title="راست‌چین"><i data-lucide="align-right"></i></button>
+            <button type="button" data-note-reader-align="justify" title="تراز دو طرف"><i data-lucide="align-justify"></i></button>
+            <button type="button" data-note-reader-align="center" title="وسط‌چین"><i data-lucide="align-center"></i></button>
+            <button type="button" data-note-reader-align="left" title="چپ‌چین"><i data-lucide="align-left"></i></button>
+          </div>
+          <div class="reader-options">
+            <button type="button" id="btnNoteDirection"><i data-lucide="arrow-left-right"></i><span>از راست</span></button>
+            <button type="button" id="btnNoteQuickTheme"><i data-lucide="sun-moon"></i>روشن و تاریک</button>
+            <button type="button" id="btnNoteWrap"><i data-lucide="wrap-text"></i>شکستن خطوط</button>
+            <button type="button" id="btnNoteFullWidth"><i data-lucide="move-horizontal"></i>عرض کامل</button>
+          </div>
+          <label class="template-enable-row"><input id="noteReaderCompact" type="checkbox">حاشیه‌های کم</label>
+          <div class="reader-preferences-footer">
+            <span id="noteReaderLiveCount">۰ واژه</span>
+            <button type="button" class="btn-primary" id="btnReaderDone">بازگشت به مطالعه</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="note-topic-dialog" id="noteTopicDialog" aria-label="ویرایش موضوع">
       <form method="dialog" class="note-topic-form" id="noteTopicForm">
         <header><strong>ویرایش موضوع</strong></header>
         <input type="hidden" id="noteTopicId">
@@ -1624,15 +1636,15 @@
     </dialog>
 
     <!-- Modal for Habit Level Selection (Cleaned: Freeze & Reset removed) -->
-    <div id="habitLevelModal" class="modal-backdrop" style="display: none;">
+    <dialog id="habitLevelModal" class="modal-backdrop app-sheet" aria-labelledby="modalHabitTitle">
       <div class="modal-card">
         <div class="modal-header">
           <span class="modal-title" id="modalHabitTitle">انتخاب کیفیت عادت</span>
-          <button type="button" class="btn-modal-close" id="btnModalClose" aria-label="بستن پنجره">&times;</button>
+          <button type="button" class="btn-modal-close" id="btnModalClose" aria-label="بستن پنجره"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body" id="modalLevelOptions"></div>
       </div>
-    </div>
+    </dialog>
 
     <dialog id="persianDateModal" class="modal-backdrop" aria-label="انتخاب تاریخ شمسی">
       <div class="persian-calendar">
@@ -1682,15 +1694,15 @@
     </dialog>
 
     <!-- Modal for Streak Freeze Reason -->
-    <div id="freezeModal" class="modal-backdrop" style="display: none;">
+    <dialog id="freezeModal" class="modal-backdrop app-sheet" aria-labelledby="freezeTitle">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title">❄️ ثبت روز فریز (Streak Freeze)</span>
-          <button type="button" class="btn-modal-close" id="btnFreezeModalClose" aria-label="بستن پنجره">&times;</button>
+          <span class="modal-title" id="freezeTitle">حفظ زنجیرهٔ عادت‌ها</span>
+          <button type="button" class="btn-modal-close" id="btnFreezeModalClose" aria-label="بستن پنجره"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
           <p style="font-size:12px; color:var(--hint-color); margin-bottom:12px;">
-            با فریز کردن، زنجیره متوالی عادات شما در این روز حفظ خواهد شد. علت را انتخاب کنید:
+            برای حفظ زنجیره در این روز، دلیل وقفه را انتخاب کن.
           </p>
           <div id="freezeReasonOptions">
             <button type="button" class="modal-option-btn" data-reason="استراحت و ریکاوری مجاز">🌿 استراحت و ریکاوری مجاز</button>
@@ -1700,20 +1712,20 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Modal for Custom Habit Presets -->
-    <div id="presetModal" class="modal-backdrop" style="display: none;">
+    <dialog id="presetModal" class="modal-backdrop app-sheet" aria-labelledby="presetModalTitle">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title" id="presetModalTitle">📑 قالب‌های سفارشی ثبت عادات</span>
-          <button type="button" class="btn-modal-close" id="btnPresetModalClose" aria-label="بستن قالب‌ها">&times;</button>
+          <span class="modal-title" id="presetModalTitle">قالب‌های ثبت عادت</span>
+          <button type="button" class="btn-modal-close" id="btnPresetModalClose" aria-label="بستن قالب‌ها"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
           <!-- View 1: Presets List -->
           <div id="presetViewList">
             <p style="font-size:12px; color:var(--hint-color); margin-bottom:12px;">
-              یک قالب را برای ثبت سریع عادات امروز انتخاب کنید یا قالب دلخواه خود را بسازید:
+              قالب را برای روز انتخابی اجرا کن یا یک قالب جدید بساز.
             </p>
 
             <div class="presets-list" id="presetsList">
@@ -1722,10 +1734,10 @@
 
             <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--card-border); display:flex; flex-direction:column; gap:8px;">
               <button type="button" class="btn-primary" id="btnOpenNewPresetBuilder" style="width:100%;">
-                <span>➕ ساخت قالب جدید با لیست عادات</span>
+                <span>ساخت قالب جدید</span>
               </button>
               <button type="button" class="btn-magic-bulk" id="btnSaveCurrentAsPreset" style="width:100%;">
-                <span>⚡ ذخیره وضعیت فعلی عادات به عنوان قالب</span>
+                <span>ساخت از ثبت‌های این روز</span>
               </button>
             </div>
           </div>
@@ -1737,30 +1749,30 @@
               <input type="text" id="builderPresetTitle" placeholder="مثلاً: روتین عصرگاهی" required>
             </div>
             <div style="font-size: 11px; font-weight: 700; color: var(--hint-color); margin-bottom: 8px;">
-              وضعیت هر عادت را برای این قالب مشخص کنید:
+              فقط عادت‌هایی که برایشان وضعیت انتخاب کنی در قالب ذخیره می‌شوند.
             </div>
-            <div id="presetBuilderHabitsList" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding-left: 4px;">
+            <div id="presetBuilderHabitsList">
               <!-- Generated list of 13 habits with status options -->
             </div>
-            <div style="display: flex; gap: 8px;">
+            <div class="sheet-actions">
               <button type="button" class="btn-step" id="btnCancelPresetBuilder" style="flex:1;">بازگشت</button>
-              <button type="button" class="btn-primary" id="btnSavePresetFromBuilder" style="flex:2;">💾 ذخیره قالب</button>
+              <button type="button" class="btn-primary" id="btnSavePresetFromBuilder" style="flex:2;">ذخیرهٔ قالب</button>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Modal for setting selected prayers across a date range -->
-    <div id="spiritualBulkRangeModal" class="modal-backdrop" style="display: none;">
+    <dialog id="spiritualBulkRangeModal" class="modal-backdrop app-sheet" aria-labelledby="spBulkTitle">
       <div class="modal-card spiritual-bulk-range-card">
         <div class="modal-header">
-          <span class="modal-title">🗓️ تنظیم نمازها در چند روز</span>
-          <button type="button" class="btn-modal-close" id="btnSpiritualBulkRangeClose" aria-label="بستن ثبت چند روز">&times;</button>
+          <span class="modal-title" id="spBulkTitle">ثبت نمازها برای چند روز</span>
+          <button type="button" class="btn-modal-close" id="btnSpiritualBulkRangeClose" aria-label="بستن ثبت چند روز"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
           <p class="spiritual-bulk-hint">
-            نمازها، وضعیت مقصد و بازه را انتخاب کن. روزهای ثبت‌نشده هنگام همگام‌سازی ساخته می‌شوند.
+            نمازها، وضعیت و بازهٔ زمانی را انتخاب کن. روزهای ثبت‌نشده هنگام همگام‌سازی ساخته می‌شوند.
           </p>
 
           <div class="section-subtitle">۱. نمازها</div>
@@ -1807,48 +1819,41 @@
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
 
-    <div id="prayerTemplateModal" class="modal-backdrop" style="display: none;">
+    <dialog id="prayerTemplateModal" class="modal-backdrop app-sheet" aria-labelledby="prayerTemplateTitle">
       <div class="modal-card prayer-template-card">
         <div class="modal-header">
-          <span class="modal-title">قالب ثبت خودکار نمازها</span>
-          <button type="button" class="btn-modal-close" id="btnPrayerTemplateClose" aria-label="بستن قالب خودکار">&times;</button>
+          <span class="modal-title" id="prayerTemplateTitle">قالب خودکار نمازها</span>
+          <button type="button" class="btn-modal-close" id="btnPrayerTemplateClose" aria-label="بستن قالب خودکار"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
-          <label class="template-enable-row"><input type="checkbox" id="prayerTemplateEnabled"><span>اعمال خودکار قالب برای روز امروز</span></label>
+          <label class="template-enable-row"><input type="checkbox" id="prayerTemplateEnabled"><span>اجرای خودکار روزانه</span></label>
           <div id="prayerTemplateRows" class="prayer-template-rows"></div>
-          <p class="settings-help">قالب یک‌بار برای امروز اجرا می‌شود، اگر روز باز باشد و همهٔ نمازها در وضعیت «نخوانده» باشند.</p>
+          <p class="settings-help">قالب روزی یک‌بار برای همان روز اجرا می‌شود، به شرطی که روز قفل نباشد و وضعیت همهٔ نمازها «نخوانده» باشد.</p>
           <button type="button" class="btn-primary" id="btnSavePrayerTemplate">ذخیره قالب</button>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Modal for Editing Life Tracker Entry -->
-    <div id="lifeEditModal" class="modal-backdrop" style="display: none;">
+    <dialog id="lifeEditModal" class="modal-backdrop app-sheet" aria-labelledby="lifeEditTitle">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title">✏️ ویرایش رکورد روزمرگی</span>
-          <button type="button" class="btn-modal-close" id="btnLifeEditModalClose" aria-label="بستن ویرایش ثبت">&times;</button>
+          <span class="modal-title" id="lifeEditTitle">ویرایش فعالیت</span>
+          <button type="button" class="btn-modal-close" id="btnLifeEditModalClose" aria-label="بستن ویرایش ثبت"><i data-lucide="x" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
           <form id="formEditLifeEntry" class="form-grid">
             <input type="hidden" id="editLifeEntryId">
 
             <div class="form-group">
-              <label>نوع فعالیت:</label>
-              <div class="custom-dropdown" id="editLifeTypeDropdown">
-                <input type="hidden" id="editLifeType" value="">
-                <button type="button" class="custom-dropdown-trigger" id="editLifeTypeTrigger" aria-haspopup="listbox" aria-expanded="false">
-                  <span class="custom-dropdown-selected" id="editLifeTypeSelected">انتخاب فعالیت...</span>
-                  <span class="custom-dropdown-arrow">▾</span>
-                </button>
-                <div class="custom-dropdown-menu" id="editLifeTypeMenu" role="listbox" style="max-height: 200px; overflow-y: auto;"></div>
-              </div>
+              <label for="editLifeType">نوع فعالیت</label>
+              <select id="editLifeType" required></select>
             </div>
 
             <div class="form-group" id="editLifeModesContainer" style="display: none;">
-              <label>حالت / مود:</label>
+              <label>حالت فعالیت</label>
               <div id="editLifeModesGrid" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
             </div>
 
@@ -1867,12 +1872,29 @@
 
             <div style="display: flex; gap: 8px; margin-top: 10px;">
               <button type="button" class="btn-step" id="btnCancelEditLife" style="flex: 1;">انصراف</button>
-              <button type="submit" class="btn-primary" id="btnSaveEditLife" style="flex: 2;">💾 ذخیره تغییرات</button>
+              <button type="submit" class="btn-primary" id="btnSaveEditLife" style="flex: 2;">ذخیرهٔ تغییرات</button>
             </div>
           </form>
         </div>
       </div>
-    </div>
+    </dialog>
+
+    <dialog id="actionDialog" class="modal-backdrop app-sheet" aria-labelledby="actionTitle" aria-describedby="actionMessage">
+      <form class="modal-card" method="dialog">
+        <div class="modal-header">
+          <strong id="actionTitle" class="modal-title"></strong>
+          <button type="button" class="btn-modal-close" aria-label="بستن"><i data-lucide="x"></i></button>
+        </div>
+        <div class="modal-body">
+          <p id="actionMessage"></p>
+          <input id="actionValue" type="text" aria-labelledby="actionTitle" hidden>
+          <div class="sheet-actions">
+            <button type="submit" class="btn-primary" id="actionConfirm" value="accept"></button>
+            <button type="button" class="btn-step" id="actionCancel">انصراف</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
 
     <!-- Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -1884,6 +1906,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.37.0"></script>
+  <script src="/static/app.js?v=6.38.0"></script>
 </body>
 </html>
