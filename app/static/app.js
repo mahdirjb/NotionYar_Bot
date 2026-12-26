@@ -751,6 +751,8 @@
     else if (count > 0) text.textContent = `${count} مورد در صف`;
     else text.textContent = "همگام";
 
+    document.getElementById("connectionLabel").textContent = text.textContent;
+    status.setAttribute("aria-label", `همگام‌سازی داده‌ها، ${text.textContent}`);
     const lastSync = Number(localStorage.getItem(LAST_DATA_SYNC_KEY) || localStorage.getItem(LAST_CACHE_WRITE_KEY) || 0);
     const lastSyncLabel = lastSync
       ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }).format(new Date(lastSync))
@@ -1017,7 +1019,7 @@
     const themeKey = "notionyar_theme_v4";
     const paletteKey = "notionyar_theme_palette";
     const accentKey = "notionyar_custom_accent";
-    const palettes = new Set(["slate", "signal", "citrus", "editorial", "pulse"]);
+    const palettes = new Set(["midnight", "slate", "signal", "citrus", "editorial", "pulse"]);
     const legacyPalettes = { balanced: "signal", ocean: "signal", forest: "citrus", graphite: "editorial" };
     const colorInput = document.getElementById("customAccentColor");
     const hexInput = document.getElementById("customAccentHex");
@@ -1031,8 +1033,8 @@
     const savedAccent = localStorage.getItem(accentKey);
     const migratedPalette = legacyPalettes[savedPalette] || savedPalette;
     let saved = {
-      mode: ["light", "dark", "system"].includes(savedMode) ? savedMode : "light",
-      palette: palettes.has(migratedPalette) ? migratedPalette : "slate",
+      mode: ["light", "dark", "system"].includes(savedMode) ? savedMode : (savedPalette ? "light" : "dark"),
+      palette: palettes.has(migratedPalette) ? migratedPalette : "midnight",
       accent: validAccent(savedAccent) ? savedAccent.toLowerCase() : "",
     };
     let draft = { ...saved };
@@ -1095,7 +1097,7 @@
         document.getElementById("themeToggleLabel").textContent = label;
       }
 
-      const chromeColor = getComputedStyle(document.body).getPropertyValue("--card-bg").trim();
+      const chromeColor = getComputedStyle(document.body).getPropertyValue("--bg-color").trim();
       const themeColor = document.querySelector('meta[name="theme-color"]');
       if (themeColor && validAccent(chromeColor)) themeColor.content = chromeColor;
       if (tg && validAccent(chromeColor)) {
@@ -1120,7 +1122,8 @@
       applyPalette(draft.palette);
       applyTheme(draft.mode);
       applyCustomAccent(draft.accent);
-      colorInput.value = draft.accent || getComputedStyle(document.body).getPropertyValue("--button-color").trim() || "#087f8c";
+      colorInput.value = draft.accent || getComputedStyle(document.body).getPropertyValue("--button-color").trim() || "#295de2";
+      hexInput.placeholder = colorInput.value;
       if (!keepHex) hexInput.value = draft.accent;
       updateActions();
     }
@@ -1527,7 +1530,6 @@
     currentSpiritualDateIso = todayIso;
     selectedQuranDateIso = todayIso;
 
-    document.getElementById("userName").textContent = currentUser.first_name || "کاربر گرامی";
     document.getElementById("currentDate").textContent = toPersianDigits(data.today_jalali || formatIsoToJalaliDisplay(todayIso));
     const roleBadge = document.getElementById("userRole");
     if (roleBadge) roleBadge.textContent = ROLE_PERSIAN_MAP[currentUser.role] || "کاربر";
@@ -1542,8 +1544,7 @@
     initLifeHistoryControls();
     initLifeEditModal();
     setupStealthModeUI();
-    updateDateBadge("life", 0);
-    updateSpiritualDateBadge(0);
+    renderDayPickers();
     updateQuranDateBadge(0);
     autoExpandTextareas();
     await Promise.all([
@@ -1586,7 +1587,6 @@
       currentSpiritualDateIso = data.today_iso;
       selectedQuranDateIso = data.today_iso;
 
-      document.getElementById("userName").textContent = currentUser.first_name || "کاربر گرامی";
       document.getElementById("currentDate").textContent = toPersianDigits(data.today_jalali);
 
       const roleBadge = document.getElementById("userRole");
@@ -1613,9 +1613,8 @@
       // Setup stealth mode initial UI
       setupStealthModeUI();
 
-      // Update date badges
-      updateDateBadge("life", 0);
-      updateSpiritualDateBadge(0);
+      // Initialize the date controls after authentication.
+      renderDayPickers();
       updateQuranDateBadge(0);
 
       autoExpandTextareas();
@@ -1648,23 +1647,16 @@
     }
   }
 
-  function updateDateBadge(target, offset = null, customIso = null) {
-    let text = "";
-    if (offset === 0) text = `امروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(0))})`;
-    else if (offset === 1) text = `دیروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(1))})`;
-    else if (offset === 2) text = `پریروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(2))})`;
-    else if (customIso) text = formatIsoToJalaliWithWeekday(customIso);
-
-    if (target === "life") {
-      const badge = document.getElementById("lifeSelectedDateBadge");
-      if (badge) badge.textContent = `تاریخ: ${text}`;
-    }
+  function renderUserIdentity() {
+    const name = isStealthMode ? "نوشن‌یار" : currentUser.first_name?.trim() || "نوشن‌یار";
+    document.getElementById("userName").textContent = name;
+    document.getElementById("userAvatar").textContent = Array.from(name)[0].toUpperCase();
   }
 
   // ==========================================
   // 2. NAVIGATION & TABS
   // ==========================================
-  const navItems = document.querySelectorAll(".nav-item");
+  const navItems = document.querySelectorAll(".bottom-nav [data-tab], .app-header [data-tab]");
   const tabPanels = document.querySelectorAll(".tab-panel");
   const WORKSPACE_TITLES = {
     "tab-habits": "عادت‌ها",
@@ -1722,12 +1714,12 @@
   const appearancePanel = document.getElementById("tab-appearance");
   let appearanceReturnTab = "tab-habits";
 
-  function activateMainTab(targetTabId) {
+  function activateMainTab(targetTabId, requestedSubtab = null) {
       const btn = Array.from(navItems).find((item) => item.getAttribute("data-tab") === targetTabId);
       const openingAppearance = targetTabId === "tab-appearance";
-      if (!btn && !openingAppearance) return;
+      if ((!btn && !openingAppearance) || (targetTabId === "tab-admin" && !currentUser?.is_admin)) return;
       if (openingAppearance) {
-        appearanceReturnTab = document.querySelector(".nav-item.active")?.dataset.tab || appearanceReturnTab;
+        appearanceReturnTab = document.querySelector("[data-tab].active")?.dataset.tab || appearanceReturnTab;
       } else if (appearancePanel.classList.contains("active")) {
         discardAppearancePreview();
       }
@@ -1752,7 +1744,8 @@
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
 
-      loadWorkspaceSubtab(targetPanel?.querySelector(".subtab-content.active")?.id);
+      if (requestedSubtab) requestedSubtab.click();
+      else loadWorkspaceSubtab(targetPanel?.querySelector(".subtab-content.active")?.id);
 
       if (targetTabId === "tab-admin") {
         loadAdminPanel();
@@ -1780,6 +1773,28 @@
     else activateMainTab("tab-appearance");
   });
   document.getElementById("btnBackFromAppearance").addEventListener("click", closeAppearance);
+
+  const quickActions = document.getElementById("quickActions");
+  document.getElementById("quickLaunch").addEventListener("click", () => quickActions.showModal());
+  quickActions.addEventListener("click", (event) => {
+    if (event.target === quickActions) {
+      const bounds = quickActions.getBoundingClientRect();
+      if (event.clientY < bounds.top || event.clientY > bounds.bottom ||
+          event.clientX < bounds.left || event.clientX > bounds.right) quickActions.close();
+      return;
+    }
+    const action = event.target.closest("[data-quick-target]");
+    if (!action) return;
+    quickActions.close();
+    const target = action.dataset.quickTarget;
+    if (target === "new-note") {
+      openNoteEditor();
+      return;
+    }
+    const subtab = document.querySelector(`[data-subtab="${target}"]`);
+    activateMainTab(subtab.closest(".tab-panel").id, subtab);
+    subtab.focus({ preventScroll: true });
+  });
 
   let swipeStartX = 0;
   let swipeStartY = 0;
@@ -1821,7 +1836,7 @@
     const dx = event.changedTouches[0].clientX - swipeStartX;
     const dy = event.changedTouches[0].clientY - swipeStartY;
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    const visibleItems = Array.from(navItems).filter((item) => getComputedStyle(item).display !== "none");
+    const visibleItems = [...document.querySelectorAll(".bottom-nav [data-tab]")];
     const current = visibleItems.findIndex((item) => item.classList.contains("active"));
     if (current < 0 || visibleItems.length < 2) return;
     // In RTL, a swipe toward the right advances through the visual tab order.
@@ -2041,20 +2056,67 @@
     return String(values[target] || currentDateIso).split(/[T ]/)[0];
   }
 
+  function renderDayPickers() {
+    document.querySelectorAll("[data-day-picker]").forEach((picker) => {
+      renderDayPicker(picker.dataset.dayPicker);
+    });
+  }
+
+  function renderDayPicker(target) {
+    const picker = document.querySelector(`[data-day-picker="${target}"]`);
+    const selected = getDatePickerValue(target);
+    const today = getDateFromOffset(0);
+    const fullDate = formatIsoToJalaliWithWeekday(selected);
+    const weekdays = ["یک", "دو", "سه", "چهار", "پنج", "جمعه", "شنبه"];
+    const days = [-2, -1, 0, 1, 2].map((offset) => {
+      const iso = shiftIsoDate(selected, offset);
+      const weekday = weekdays[new Date(iso + "T12:00:00Z").getUTCDay()];
+      const [, , day] = gregorianToJalali(...iso.split("-").map(Number));
+      const label = formatIsoToJalaliWithWeekday(iso);
+      return `<button type="button" data-iso="${iso}" aria-label="${label}" aria-pressed="${iso === selected}"
+        ${iso === today ? 'aria-current="date"' : ""}>
+        <span class="day-short">${iso === today ? "امروز" : weekday}</span>
+        <span class="day-long">${iso === today ? "امروز" : label.split(" ")[0]}</span>
+        <strong>${toPersianDigits(day)}</strong>
+      </button>`;
+    });
+    picker.innerHTML = `
+      <div class="day-heading">
+        <button type="button" data-calendar aria-label="تقویم شمسی، ${fullDate}">
+          <i data-lucide="calendar-days" aria-hidden="true"></i><span>${fullDate}</span>
+        </button>
+        <button type="button" data-iso="${today}" class="day-return" ${today === selected ? "hidden" : ""}>امروز</button>
+      </div>
+      <div class="day-strip">${days.join("")}</div>`;
+  }
+
+  document.querySelectorAll("[data-day-picker]").forEach((picker) => {
+    picker.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const target = picker.dataset.dayPicker;
+      if (button.hasAttribute("data-calendar")) {
+        openPersianDatePicker(target);
+      } else if (button.dataset.iso !== getDatePickerValue(target)) {
+        applyPersianDate(target, button.dataset.iso);
+        picker.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        haptic("light");
+      }
+    });
+  });
+
   function applyPersianDate(target, isoDate) {
     if (target === "life") {
       selectedLifeDate = isoDate;
-      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-life-today") && isoDate === getDateFromOffset(0)));
-      updateDateBadge("life", null, isoDate);
+      renderDayPicker(target);
     } else if (target === "habits") {
       currentHabitDateIso = isoDate;
-      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-habit-today") && isoDate === getDateFromOffset(0)));
-      loadHabitsForDate(currentHabitDateIso);
+      renderDayPicker(target);
+      loadHabitsForDate(isoDate);
     } else if (target === "spiritual") {
       currentSpiritualDateIso = isoDate;
-      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((b) => b.classList.toggle("active", b.hasAttribute("data-spiritual-today") && isoDate === getDateFromOffset(0)));
-      updateSpiritualDateBadge(null, isoDate);
-      loadSpiritualDay(currentSpiritualDateIso);
+      renderDayPicker(target);
+      loadSpiritualDay(isoDate);
     } else if (target === "quran") {
       selectedQuranDateIso = isoDate;
       document.querySelectorAll("[data-quran-offset]").forEach((b) => b.classList.remove("active"));
@@ -2246,11 +2308,8 @@
   }
 
   const openPersianDatePicker = initPersianDatePickerModal();
-  document.getElementById("btnOpenLifePicker")?.addEventListener("click", () => openPersianDatePicker("life"));
-  document.getElementById("btnOpenHabitPicker")?.addEventListener("click", () => openPersianDatePicker("habits"));
   document.getElementById("btnLifeRangeFrom")?.addEventListener("click", () => openPersianDatePicker("life_from"));
   document.getElementById("btnLifeRangeTo")?.addEventListener("click", () => openPersianDatePicker("life_to"));
-  document.getElementById("btnOpenSpiritualPicker")?.addEventListener("click", () => openPersianDatePicker("spiritual"));
   document.getElementById("btnOpenQuranDatePicker")?.addEventListener("click", () => openPersianDatePicker("quran"));
   document.getElementById("btnSpBulkFrom")?.addEventListener("click", () => openPersianDatePicker("spiritual_bulk_from"));
   document.getElementById("btnSpBulkTo")?.addEventListener("click", () => openPersianDatePicker("spiritual_bulk_to"));
@@ -2419,21 +2478,6 @@
     date.setUTCDate(date.getUTCDate() + delta);
     return date.toISOString().slice(0, 10);
   }
-
-  document.querySelectorAll("[data-life-shift]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      selectedLifeDate = shiftIsoDate(selectedLifeDate, Number(btn.dataset.lifeShift || 0));
-      document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-life-today") && selectedLifeDate === getDateFromOffset(0)));
-      updateDateBadge("life", null, selectedLifeDate);
-      haptic("light");
-    });
-  });
-  document.querySelector("[data-life-today]")?.addEventListener("click", (event) => {
-    selectedLifeDate = getDateFromOffset(0);
-    document.querySelectorAll("[data-life-today], [data-life-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
-    updateDateBadge("life", 0);
-    haptic("light");
-  });
 
   const formLifeTracker = document.getElementById("formLifeTracker");
   formLifeTracker?.addEventListener("submit", async (e) => {
@@ -3398,6 +3442,7 @@
     const btnToggle = document.getElementById("btnToggleStealth");
 
     function applyStealthState() {
+      renderUserIdentity();
       document.body.classList.toggle("stealth-active", isStealthMode);
       tabHabits?.classList.toggle("stealth-active", isStealthMode);
       tabSpiritual?.classList.toggle("stealth-active", isStealthMode);
@@ -3436,43 +3481,42 @@
 
   }
 
-  document.querySelectorAll("[data-habit-shift]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentHabitDateIso = shiftIsoDate(currentHabitDateIso, Number(btn.dataset.habitShift || 0));
-      document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-habit-today") && currentHabitDateIso === getDateFromOffset(0)));
-      loadHabitsForDate(currentHabitDateIso);
-      haptic("light");
-    });
-  });
-  document.querySelector("[data-habit-today]")?.addEventListener("click", (event) => {
-    currentHabitDateIso = getDateFromOffset(0);
-    document.querySelectorAll("[data-habit-today], [data-habit-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
-    loadHabitsForDate(currentHabitDateIso);
-    haptic("light");
-  });
-
+  document.getElementById("journalDate").addEventListener("click", () => openPersianDatePicker("habits"));
+  let habitRequestId = 0;
   async function loadHabitsForDate(dateIso) {
+    if (dateIso !== currentHabitDateIso) return;
+    const requestId = ++habitRequestId;
     const container = document.getElementById("habitsGroupedContainer");
+    document.querySelector("#journalDate span").textContent = formatIsoToJalaliWithWeekday(dateIso);
+    const journal = document.getElementById("journalStatus");
     if (dataCache.habits.has(dateIso)) {
       habitDayData = dataCache.habits.get(dateIso);
       renderHabitDay(habitDayData);
       return;
     }
-    container.innerHTML = '<div class="loading-state">در حال دریافت وضعیت عادات...</div>';
+    habitDayData = null;
+    journal.hidden = false;
+    journal.textContent = "در حال دریافت دفترچه…";
+    document.getElementById("btnBulkComplete").disabled = true;
+    container.innerHTML = '<div class="loading-state">در حال دریافت عادت‌ها…</div>';
+    document.getElementById("habitPercent").textContent = "—";
+    document.getElementById("habitCountDisplay").textContent = "—";
+    document.getElementById("habitCheerleader").textContent = "در حال دریافت…";
+    document.getElementById("habitProgressFill").style.width = "0%";
 
     try {
       const res = await fetch(`/api/habits/day?date_iso=${dateIso}`, { headers: getHeaders() });
       if (!res.ok) throw await loadResponseError(res, "خطا در دریافت اطلاعات عادات");
 
-      habitDayData = await res.json();
-      dataCache.habits.set(dateIso, habitDayData);
+      let day = await res.json();
+      if (requestId !== habitRequestId) return;
 
       // Check for daily auto-apply preset on today
       const todayIso = getDateFromOffset(0);
       const autoPresetId = localStorage.getItem("notionyar_auto_apply_preset_id");
       const lastAutoDate = localStorage.getItem("notionyar_last_auto_applied_date");
 
-      if (dateIso === todayIso && autoPresetId && lastAutoDate !== todayIso && habitDayData?.page_id && (habitDayData.completed_count === 0)) {
+      if (dateIso === todayIso && autoPresetId && lastAutoDate !== todayIso && day?.page_id && (day.completed_count === 0)) {
         const customPresets = getCustomPresets();
         const autoPreset = customPresets.find((p) => p.id === autoPresetId);
         if (autoPreset && autoPreset.habits && Object.keys(autoPreset.habits).length > 0) {
@@ -3481,7 +3525,7 @@
               method: "POST",
               headers: getHeaders(),
               body: JSON.stringify({
-                page_id: habitDayData.page_id,
+                page_id: day.page_id,
                 updates: autoPreset.habits
               })
             });
@@ -3491,7 +3535,7 @@
             showToast(queued ? `قالب «${autoPreset.title}» در صف همگام‌سازی است` : `⭐ قالب خودکار «${autoPreset.title}» برای امروز اعمال شد`, queued ? "warning" : "success");
             if (!queued) {
               const refreshedRes = await fetch(`/api/habits/day?date_iso=${dateIso}`, { headers: getHeaders() });
-              if (refreshedRes.ok) habitDayData = await refreshedRes.json();
+              if (refreshedRes.ok) day = await refreshedRes.json();
             }
           } catch (e) {
             console.error("Auto apply preset error:", e);
@@ -3500,44 +3544,30 @@
         }
       }
 
-      document.getElementById("habitDateTitle").textContent = formatIsoToJalaliWithWeekday(dateIso);
-      document.getElementById("habitPercent").textContent = `${toPersianDigits(habitDayData.progress_percent)}٪`;
-      document.getElementById("habitCountDisplay").textContent = `${toPersianDigits(habitDayData.completed_count)} از ${toPersianDigits(habitDayData.total_habits)}`;
-
-      document.getElementById("habitCheerleader").textContent = habitDayData.cheerleader;
-
-      const fillPct = `${habitDayData.progress_percent}%`;
-      document.getElementById("habitProgressFill").style.width = fillPct;
-      document.querySelector(".progress-ring-box")?.style.setProperty("--p-fill", fillPct);
-
-      // Fill Journal Inputs (Separate full-width rows)
-      const bookInput = document.getElementById("habitBook");
-      if (bookInput) bookInput.value = habitDayData.book_detail || "";
-
-      const quranInput = document.getElementById("habitQuran");
-      if (quranInput) quranInput.value = habitDayData.quran_detail || "";
-
-      const notesInput = document.getElementById("habitNotes");
-      if (notesInput) notesInput.value = habitDayData.notes || "";
-
-      // Initialize Gratitude Items
-      initGratitudeItems(habitDayData);
-
-      renderGroupedHabits(habitDayData.categories);
-      autoExpandTextareas();
+      if (requestId !== habitRequestId) return;
+      habitDayData = day;
+      dataCache.habits.set(dateIso, day);
+      renderHabitDay(day);
     } catch (err) {
+      if (requestId !== habitRequestId) return;
+      renderRetryState(journal, "دریافت دفترچه ممکن نشد", () => loadHabitsForDate(dateIso));
       renderRetryState(container, loadRequestError(err, "دریافت عادت‌ها ممکن نشد"), () => loadHabitsForDate(dateIso));
     }
   }
 
-  function renderHabitDay(habitDayData) {
-      document.getElementById("habitDateTitle").textContent = formatIsoToJalaliWithWeekday(habitDayData.date_iso || currentHabitDateIso);
+  function renderHabitProgress(habitDayData) {
       document.getElementById("habitPercent").textContent = `${toPersianDigits(habitDayData.progress_percent)}٪`;
       document.getElementById("habitCountDisplay").textContent = `${toPersianDigits(habitDayData.completed_count)} از ${toPersianDigits(habitDayData.total_habits)}`;
-      document.getElementById("habitCheerleader").textContent = habitDayData.cheerleader;
+      document.getElementById("habitCheerleader").textContent = "پیشرفت روز";
       const fillPct = `${habitDayData.progress_percent}%`;
       document.getElementById("habitProgressFill").style.width = fillPct;
       document.querySelector(".progress-ring-box")?.style.setProperty("--p-fill", fillPct);
+  }
+
+  function renderHabitDay(habitDayData) {
+      document.getElementById("journalStatus").hidden = true;
+      document.getElementById("btnBulkComplete").disabled = false;
+      renderHabitProgress(habitDayData);
       const bookInput = document.getElementById("habitBook");
       if (bookInput) bookInput.value = habitDayData.book_detail || "";
       const quranInput = document.getElementById("habitQuran");
@@ -3639,6 +3669,7 @@
             e.stopPropagation();
             const textVal = inputEl.value.trim();
             if (!habitDayData?.page_id) return;
+            const day = habitDayData;
             haptic("medium");
             saveBtn.disabled = true;
             saveBtn.textContent = "⏳...";
@@ -3657,8 +3688,9 @@
               if (!res.ok) throw new Error("خطا در ذخیره تلاوت قرآن");
               showToast("جزئیات تلاوت ذخیره شد", "success");
 
-              if (habitDayData) habitDayData.quran_detail = textVal;
               invalidateDataCache("habits");
+              if (habitDayData !== day) return;
+              day.quran_detail = textVal;
               const globalQuranInput = document.getElementById("habitQuran");
               if (globalQuranInput) globalQuranInput.value = textVal;
 
@@ -3691,6 +3723,7 @@
             e.stopPropagation();
             const textVal = inputEl.value.trim();
             if (!habitDayData?.page_id) return;
+            const day = habitDayData;
             haptic("medium");
             saveBtn.disabled = true;
             saveBtn.textContent = "⏳...";
@@ -3710,7 +3743,8 @@
               showToast("جزئیات مطالعه کتاب ذخیره شد! 📚", "success");
               invalidateDataCache("habits");
 
-              if (habitDayData) habitDayData.book_detail = textVal;
+              if (habitDayData !== day) return;
+              day.book_detail = textVal;
               const globalBookInput = document.getElementById("habitBook");
               if (globalBookInput) globalBookInput.value = textVal;
 
@@ -3761,67 +3795,39 @@
     });
   }
 
+  function refreshHabitProgress(day, dateIso) {
+    const habits = Object.values(day.categories).flatMap((cat) => cat.habits || []);
+    day.completed_count = habits.filter((h) => h.is_done).length;
+    day.total_habits = habits.length;
+    day.progress_percent = habits.length ? Math.round(day.completed_count * 100 / habits.length) : 0;
+    if (day === habitDayData) {
+      renderHabitProgress(day);
+      renderGroupedHabits(day.categories);
+    }
+    dataCache.habits.set(dateIso, day);
+    persistOfflineJson(`/api/habits/day?date_iso=${encodeURIComponent(dateIso)}`, day);
+  }
+
   async function setHabitStatus(habitObj, selectVal) {
     if (!habitDayData?.page_id) {
       showToast("خطا در یافتن روز انتخابی", "error");
       return;
     }
 
-    // Backup for rollback on network failure
+    const day = habitDayData;
+    const dateIso = currentHabitDateIso;
     const prevStatus = habitObj.status;
     const prevIsDone = habitObj.is_done;
-
-    // 1. Optimistic in-memory update (0ms immediate UI response)
-    const doneValues = ["1-💪 کامل", "2-🏃‍♂️ نیمه‌کامل", "3-🐢 سبک"];
     habitObj.status = selectVal;
-    habitObj.is_done = doneValues.includes(selectVal);
+    habitObj.is_done = ["1-💪 کامل", "2-🏃‍♂️ نیمه‌کامل", "3-🐢 سبک"].includes(selectVal);
+    refreshHabitProgress(day, dateIso);
 
-    let doneCount = 0;
-    let totalCount = 0;
-    if (habitDayData.categories) {
-      Object.values(habitDayData.categories).forEach((cat) => {
-        (cat.habits || []).forEach((h) => {
-          totalCount++;
-          if (h.is_done) doneCount++;
-        });
-      });
-    }
-
-    const totalHabits = totalCount || 13;
-    const progressPercent = Math.round((doneCount / totalHabits) * 100);
-    habitDayData.completed_count = doneCount;
-    habitDayData.total_habits = totalHabits;
-    habitDayData.progress_percent = progressPercent;
-
-    let cheerleader = "هر روز یک فرصت جدیده، شروع کن! 🌱";
-    if (progressPercent >= 100) cheerleader = "عالی! امروز رو ترکوندی! 🎉";
-    else if (progressPercent >= 70) cheerleader = "فوق‌العاده! بیش از نصف راه رو رفتی! 💪";
-    else if (progressPercent >= 40) cheerleader = "خوبه، ادامه بده! قدم‌های کوچک مهمه! ✨";
-    habitDayData.cheerleader = cheerleader;
-
-    // Immediate DOM update
-    renderGroupedHabits(habitDayData.categories);
-    const percentEl = document.getElementById("habitPercent");
-    if (percentEl) percentEl.textContent = `${toPersianDigits(progressPercent)}٪`;
-    const countEl = document.getElementById("habitCountDisplay");
-    if (countEl) countEl.textContent = `${toPersianDigits(doneCount)} از ${toPersianDigits(totalHabits)}`;
-    const cheerEl = document.getElementById("habitCheerleader");
-    if (cheerEl) cheerEl.textContent = cheerleader;
-
-    const fillPct = `${progressPercent}%`;
-    const fillEl = document.getElementById("habitProgressFill");
-    if (fillEl) fillEl.style.width = fillPct;
-    document.querySelector(".progress-ring-box")?.style.setProperty("--p-fill", fillPct);
-    dataCache.habits.set(currentHabitDateIso, habitDayData);
-    persistOfflineJson(`/api/habits/day?date_iso=${encodeURIComponent(currentHabitDateIso)}`, habitDayData);
-
-    // 2. Asynchronous backend sync
     try {
       const res = await fetch("/api/habits/update-status", {
         method: "POST",
         headers: getHeaders(),
         body: JSON.stringify({
-          page_id: habitDayData.page_id,
+          page_id: day.page_id,
           habit_prop: habitObj.prop,
           select_val: selectVal,
         }),
@@ -3829,11 +3835,11 @@
 
       if (!res.ok) throw new Error();
     } catch (e) {
-      // Revert optimistic changes on failure
+      // A newer edit or a reload can supersede this request while the user switches days.
+      if (habitObj.status !== selectVal || dataCache.habits.get(dateIso) !== day) return;
       habitObj.status = prevStatus;
       habitObj.is_done = prevIsDone;
-      renderGroupedHabits(habitDayData.categories);
-      persistOfflineJson(`/api/habits/day?date_iso=${encodeURIComponent(currentHabitDateIso)}`, habitDayData);
+      refreshHabitProgress(day, dateIso);
       showToast("خطا در همگام‌سازی با نوشن", "error");
     }
   }
@@ -3841,7 +3847,7 @@
   // Bulk Complete Button
   document.getElementById("btnBulkComplete")?.addEventListener("click", async () => {
     if (!habitDayData?.page_id) return;
-    if (!confirm("آیا مایلید تمام عادات امروز به عنوان «کامل» ثبت شوند؟")) return;
+    if (!confirm(`همهٔ عادت‌های ${formatIsoToJalaliDisplay(currentHabitDateIso)} کامل ثبت شوند؟`)) return;
 
     haptic("medium");
     showToast("در حال تکمیل تمام عادات...", "info");
@@ -4468,7 +4474,7 @@
     if (!listEl) return;
 
     if (gratitudeItems.length === 0) {
-      listEl.innerHTML = '<div class="loading-state" style="padding:10px;">هنوز موردی اضافه نشده است. نعمات امروز خود را ثبت کنید 🌸</div>';
+      listEl.innerHTML = '<div class="loading-state">برای این روز هنوز موردی ثبت نشده است.</div>';
       return;
     }
 
@@ -4477,17 +4483,17 @@
       const row = document.createElement("div");
       row.className = "grat-item-row";
       row.innerHTML = `
-        <span class="grat-item-tag">${item.tag}</span>
-        <span class="grat-item-text">${item.text}</span>
+        <span class="grat-item-tag">${escapeReportText(item.tag)}</span>
+        <span class="grat-item-text">${escapeReportText(item.text)}</span>
         <div class="grat-item-actions">
-          <button type="button" class="btn-grat-action btn-edit" title="ویرایش">✏️</button>
-          <button type="button" class="btn-grat-action btn-delete" title="حذف">🗑️</button>
+          <button type="button" class="btn-grat-action btn-edit" aria-label="ویرایش شکرگزاری"><i data-lucide="pencil"></i></button>
+          <button type="button" class="btn-grat-action btn-delete" aria-label="حذف شکرگزاری"><i data-lucide="trash-2"></i></button>
         </div>
       `;
 
       // Edit
       row.querySelector(".btn-edit").addEventListener("click", () => {
-        const newText = prompt("ویرایش متن شکرگزاری:", item.text);
+        const newText = prompt("متن شکرگزاری را ویرایش کن", item.text);
         if (newText !== null && newText.trim() !== "") {
           item.text = newText.trim();
           renderGratitudeList();
@@ -4554,6 +4560,15 @@
     haptic("light");
   });
 
+  function cacheJournalDay(day, dateIso) {
+    // Never replace a newer copy fetched while the write was in flight.
+    const cached = dataCache.habits.get(dateIso);
+    if (cached && cached !== day) return;
+    if (dateIso === currentHabitDateIso && habitDayData !== day) return;
+    dataCache.habits.set(dateIso, day);
+    persistOfflineJson(`/api/habits/day?date_iso=${encodeURIComponent(dateIso)}`, day);
+  }
+
   document.getElementById("btnSaveGratitudeJournal")?.addEventListener("click", async () => {
     if (!habitDayData?.page_id) {
       showToast("خطا در یافتن روز انتخابی", "error");
@@ -4561,29 +4576,31 @@
     }
 
     const btn = document.getElementById("btnSaveGratitudeJournal");
+    const day = habitDayData;
+    const dateIso = currentHabitDateIso;
+    const items = gratitudeItems.map(({ tag, text }) => ({ tag, text }));
     btn.disabled = true;
-    btn.querySelector("span").textContent = "در حال ذخیره در نوشن...";
+    btn.querySelector("span").textContent = "در حال ذخیره…";
     haptic("medium");
 
     try {
       const res = await fetch("/api/habits/gratitude/save", {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify({
-          page_id: habitDayData.page_id,
-          date_iso: currentHabitDateIso,
-          items: gratitudeItems.map((i) => ({ tag: i.tag, text: i.text })),
-        }),
+        body: JSON.stringify({ page_id: day.page_id, date_iso: dateIso, items }),
       });
 
       if (!res.ok) throw new Error();
-      showToast("دفتر شکرگزاری با موفقیت در نوشن ذخیره شد 🌸", "success");
-      invalidateDataCache("habits");
+      day.gratitude_items = items;
+      day.gratitude = "";
+      cacheJournalDay(day, dateIso);
+      const queued = res.headers.get("X-Offline-Queued") === "1";
+      showToast(queued ? "شکرگزاری‌ها در صف همگام‌سازی هستند" : "شکرگزاری‌ها ذخیره شدند", queued ? "info" : "success");
     } catch (e) {
       showToast("خطا در ذخیره دفتر شکرگزاری", "error");
     } finally {
       btn.disabled = false;
-      btn.querySelector("span").textContent = "💾 ذخیره کل شکرگزاری‌ها در نوشن";
+      btn.querySelector("span").textContent = "ذخیرهٔ شکرگزاری‌ها";
     }
   });
 
@@ -4591,6 +4608,8 @@
     btn.addEventListener("click", async () => {
       if (!habitDayData?.page_id) return;
       const field = btn.getAttribute("data-field");
+      const day = habitDayData;
+      const dateIso = currentHabitDateIso;
       let text = "";
       if (field === "notes") text = document.getElementById("habitNotes")?.value || "";
       if (field === "book") text = document.getElementById("habitBook")?.value || "";
@@ -4605,13 +4624,17 @@
           method: "POST",
           headers: getHeaders(),
           body: JSON.stringify({
-            page_id: habitDayData.page_id,
-            field: field,
+            page_id: day.page_id,
+            date_iso: dateIso,
+            field,
             text: text.trim(),
           }),
         });
         if (!res.ok) throw new Error();
-        showToast("با موفقیت در نوشن ذخیره شد ✨", "success");
+        day[field === "notes" ? "notes" : `${field}_detail`] = text.trim();
+        cacheJournalDay(day, dateIso);
+        const queued = res.headers.get("X-Offline-Queued") === "1";
+        showToast(queued ? "یادداشت در صف همگام‌سازی است" : "یادداشت ذخیره شد", queued ? "info" : "success");
       } catch (e) {
         showToast("خطا در ذخیره یادداشت", "error");
       } finally {
@@ -5168,6 +5191,7 @@
   }
 
   function setSpiritualLockedUi(locked) {
+    document.getElementById("spiritualNotesInput").disabled = Boolean(locked);
     document.getElementById("spiritual-sub-salah")?.classList.toggle("is-day-locked", Boolean(locked));
     const lockButton = document.getElementById("btnSpiritualDayLock");
     if (lockButton) {
@@ -5178,15 +5202,6 @@
     document.querySelectorAll("#btnSpiritualBulkAda, #btnSpiritualResetDay, #btnOpenSpiritualBulkRangeModal, #btnSaveSpiritualNotes").forEach((button) => {
       button.disabled = Boolean(locked);
     });
-  }
-
-  function updateSpiritualDateBadge(offset = null, customIso = null) {
-    let text = "";
-    if (offset === 0) text = `امروز (${formatIsoToJalaliWithWeekday(getDateFromOffset(0))})`;
-    else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliWithWeekday(customIso)})` : formatIsoToJalaliWithWeekday(customIso);
-
-    const badge = document.getElementById("spiritualSelectedDateBadge");
-    if (badge) badge.textContent = `📅 تاریخ: ${text}`;
   }
 
   function updateQuranDateBadge(offset = null, customIso = null) {
@@ -5200,12 +5215,21 @@
   }
 
   async function loadSpiritualDay(dateIso, { preserveNotes = false } = {}) {
+    if (dateIso !== currentSpiritualDateIso) return;
     const container = document.getElementById("prayersListContainer");
     if (!container) return;
 
     try {
       let data = dataCache.spiritual.get(dateIso);
       if (!data) {
+        spiritualDayData = null;
+        const notes = document.getElementById("spiritualNotesInput");
+        notes.disabled = true;
+        if (!preserveNotes) notes.value = "";
+        container.innerHTML = '<div class="loading-state">در حال دریافت نمازها…</div>';
+        document.querySelectorAll("#spiritualPercent, #spiritualCountDisplay, #spiritualAdaCount, #spiritualQazaCount, #spiritualPendingCount")
+          .forEach((element) => { element.textContent = "—"; });
+        document.getElementById("spiritualProgressFill").style.width = "0%";
         const res = await fetch(`/api/spiritual/day?date_iso=${dateIso}`, { headers: getHeaders() });
         if (!res.ok) throw await loadResponseError(res, "خطا در بارگذاری روز نماز");
         data = await res.json();
@@ -5216,9 +5240,6 @@
       if (dateIso !== currentSpiritualDateIso) return;
       spiritualDayData = data;
       setSpiritualLockedUi(data.locked);
-
-      // Update Date Badge
-      updateSpiritualDateBadge(null, dateIso);
 
       // Progress & Counters
       const pct = data.progress_percent || 0;
@@ -5404,6 +5425,7 @@
   // Bulk Ada button (single day)
   document.getElementById("btnSpiritualBulkAda")?.addEventListener("click", async () => {
     if (!spiritualDayData || !spiritualDayData.page_id) return;
+    const day = spiritualDayData;
     haptic("medium");
 
     try {
@@ -5414,7 +5436,7 @@
       });
       if (!res.ok) throw new Error("خطا در تکمیل خودکار");
       invalidateSpiritualDependentCaches();
-      ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((key) => applyLocalPrayerStatus(key, "ada"));
+      if (day === spiritualDayData) PRAYER_KEYS.forEach((key) => applyLocalPrayerStatus(key, "ada"));
       showToast("تمام ۵ نماز با موفقیت «اداء» علامت خوردند! 🟢", "success");
     } catch (err) {
       showToast(err.message, "error");
@@ -5481,15 +5503,18 @@
 
   document.getElementById("btnSpiritualDayLock")?.addEventListener("click", async () => {
     if (!spiritualDayData?.page_id) return;
-    const nextLocked = !spiritualDayData.locked;
+    const day = spiritualDayData;
+    const dateIso = currentSpiritualDateIso;
+    const nextLocked = !day.locked;
     try {
       const response = await fetch("/api/spiritual/day-lock", {
         method: "POST", headers: getHeaders(),
         body: JSON.stringify({ page_id: spiritualDayData.page_id, locked: nextLocked })
       });
       if (!response.ok) throw new Error("تغییر قفل روز انجام نشد");
-      spiritualDayData.locked = nextLocked;
-      dataCache.spiritual.set(currentSpiritualDateIso, spiritualDayData);
+      if (spiritualDayData !== day || dateIso !== currentSpiritualDateIso) return;
+      day.locked = nextLocked;
+      dataCache.spiritual.set(dateIso, day);
       setSpiritualLockedUi(nextLocked);
       renderPrayersList(spiritualDayData);
       showToast(nextLocked ? "روز قفل شد" : "قفل روز باز شد", "success");
@@ -5716,6 +5741,7 @@
   // Reset Day button
   document.getElementById("btnSpiritualResetDay")?.addEventListener("click", async () => {
     if (!spiritualDayData || !spiritualDayData.page_id) return;
+    const day = spiritualDayData;
     haptic("warning");
 
     try {
@@ -5726,7 +5752,7 @@
       });
       if (!res.ok) throw new Error("خطا در بازنشانی");
       invalidateSpiritualDependentCaches();
-      ["sobh", "zohr", "asr", "maghreb", "eshsa"].forEach((key) => applyLocalPrayerStatus(key, "none"));
+      if (day === spiritualDayData) PRAYER_KEYS.forEach((key) => applyLocalPrayerStatus(key, "none"));
       showToast("وضعیت نمازهای روز بازنشانی شد ⚪", "info");
     } catch (err) {
       showToast(err.message, "error");
@@ -5737,6 +5763,8 @@
   document.getElementById("btnSaveSpiritualNotes")?.addEventListener("click", async () => {
     if (!spiritualDayData || !spiritualDayData.page_id) return;
     const notes = document.getElementById("spiritualNotesInput")?.value || "";
+    const day = spiritualDayData;
+    const dateIso = currentSpiritualDateIso;
     haptic("light");
 
     try {
@@ -5746,29 +5774,17 @@
         body: JSON.stringify({ page_id: spiritualDayData.page_id, notes: notes })
       });
       if (!res.ok) throw new Error("خطا در ذخیره یادداشت");
-        showToast("یادداشت معنوی در نوشن ذخیره شد 💾", "success");
-        invalidateSpiritualDependentCaches();
+      day.notes = notes;
+      invalidateSpiritualDependentCaches();
+      if (day === spiritualDayData && dateIso === currentSpiritualDateIso) {
+        dataCache.spiritual.set(dateIso, day);
+        persistOfflineJson(`/api/spiritual/day?date_iso=${encodeURIComponent(dateIso)}`, day);
+      }
+      const queued = res.headers.get("X-Offline-Queued") === "1";
+      showToast(queued ? "یادداشت در صف همگام‌سازی است" : "یادداشت معنوی ذخیره شد", queued ? "info" : "success");
     } catch (err) {
       showToast(err.message, "error");
     }
-  });
-
-  // Relative day navigation for Spiritual
-  document.querySelectorAll("[data-spiritual-shift]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentSpiritualDateIso = shiftIsoDate(currentSpiritualDateIso, Number(btn.dataset.spiritualShift || 0));
-      document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((item) => item.classList.toggle("active", item.hasAttribute("data-spiritual-today") && currentSpiritualDateIso === getDateFromOffset(0)));
-      updateSpiritualDateBadge(null, currentSpiritualDateIso);
-      loadSpiritualDay(currentSpiritualDateIso);
-      haptic("light");
-    });
-  });
-  document.querySelector("[data-spiritual-today]")?.addEventListener("click", (event) => {
-    currentSpiritualDateIso = getDateFromOffset(0);
-    document.querySelectorAll("[data-spiritual-today], [data-spiritual-shift]").forEach((item) => item.classList.toggle("active", item === event.currentTarget));
-    updateSpiritualDateBadge(0);
-    loadSpiritualDay(currentSpiritualDateIso);
-    haptic("light");
   });
 
   // Quran Reading Section

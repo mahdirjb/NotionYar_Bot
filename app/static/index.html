@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#087f8c">
-  <meta name="app-version" content="6.36.30">
+  <meta name="theme-color" content="#0c0f15">
+  <meta name="app-version" content="6.37.0">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.36.30">
+  <link rel="stylesheet" href="/static/app.css?v=6.37.0">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
-  <link rel="stylesheet" href="/static/ui.css?v=6.36.30">
+  <link rel="stylesheet" href="/static/ui.css?v=6.37.0">
 </head>
 
 <body class="auth-pending">
@@ -52,25 +52,24 @@
     <!-- Header -->
     <header class="app-header">
       <div class="user-info">
-        <div class="user-avatar" id="userAvatar">ن</div>
-        <div>
-          <div class="brand-eyebrow">نوشن‌یار</div>
-          <div class="user-name-row">
-            <span class="user-name" id="userName">در حال دریافت…</span>
-            <span class="user-role-badge" id="userRole">کاربر</span>
-          </div>
-          <div class="current-date" id="currentDate">...</div>
+        <button type="button" id="syncStatus" class="sync-status is-online" aria-label="همگام‌سازی داده‌های آفلاین">
+          <span class="user-avatar" id="userAvatar" aria-hidden="true">ن</span>
+          <span class="sync-dot"></span>
+          <span class="sr-only" id="syncStatusText">آنلاین</span>
+        </button>
+        <div class="identity">
+          <span id="currentDate" class="current-date"></span>
+          <strong class="user-name" id="userName">نوشن‌یار</strong>
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" class="sync-status is-online" id="syncStatus" title="وضعیت اتصال؛ برای همگام‌سازی دستی بزنید" aria-label="همگام‌سازی داده‌های آفلاین">
-          <span class="sync-dot"></span>
-          <span id="syncStatusText">آنلاین</span>
-        </button>
-        <button type="button" class="btn-icon header-tool" id="btnAppearance" aria-controls="tab-appearance" aria-expanded="false" aria-label="ظاهر و خوانایی" title="ظاهر و خوانایی"><i data-lucide="palette"></i></button>
+        <button type="button" class="header-tool" data-tab="tab-reports" aria-label="گزارش‌ها" title="گزارش‌ها"><i data-lucide="chart-pie"></i></button>
+        <button type="button" class="header-tool" id="btnAppearance" aria-controls="tab-appearance" aria-expanded="false" aria-label="ظاهر و خوانایی" title="ظاهر و خوانایی"><i data-lucide="settings"></i></button>
         <details class="header-tools" id="headerTools">
           <summary class="header-tool" aria-label="ابزارهای برنامه" title="ابزارهای برنامه"><i data-lucide="ellipsis" aria-hidden="true"></i></summary>
           <div class="header-tools-list">
+            <div class="account-status"><span id="userRole"></span><span id="connectionLabel" role="status"></span></div>
+            <button type="button" id="navItemAdmin" data-tab="tab-admin" style="display:none"><i data-lucide="sliders-horizontal"></i><span>مدیریت</span></button>
             <button type="button" id="btnRefresh"><i data-lucide="refresh-cw" aria-hidden="true"></i><span>به‌روزرسانی داده‌ها</span></button>
             <button type="button" id="btnToggleTheme"><span id="themeIcon"><i data-lucide="moon" aria-hidden="true"></i></span><span id="themeToggleLabel">تغییر به تم تاریک</span></button>
             <button type="button" id="btnToggleStealth" aria-pressed="false"><i data-lucide="eye-off" aria-hidden="true"></i><span>حالت مخفی</span></button>
@@ -125,14 +124,7 @@
             <!-- Details Form -->
             <form id="formLifeTracker" class="form-grid" style="margin-top: 14px;">
               <div class="form-group">
-                <label>تاریخ ثبت</label>
-                <div class="date-quick-picker">
-                  <button type="button" class="btn-pill" data-life-shift="-1">روز قبل</button>
-                  <button type="button" class="btn-pill active" data-life-today>امروز</button>
-                  <button type="button" class="btn-pill" data-life-shift="1">روز بعد</button>
-                  <button type="button" class="btn-pill btn-custom-date" id="btnOpenLifePicker">📅 تقویم شمسی</button>
-                </div>
-                <div class="selected-date-badge" id="lifeSelectedDateBadge">📅 تاریخ: امروز</div>
+                <div class="day-picker" data-day-picker="life" role="group" aria-label="تاریخ ثبت فعالیت"></div>
               </div>
 
               <div class="form-group">
@@ -334,7 +326,7 @@
       <section id="tab-habits" class="tab-panel active">
         <!-- Sub-navigation Pills -->
         <nav class="segmented-control workspace-subnav" aria-label="بخش‌های عادت‌ها">
-          <button class="seg-btn active" data-subtab="habit-sub-today">ثبت عادت‌ها</button>
+          <button class="seg-btn active" data-subtab="habit-sub-today">روزانه</button>
           <button class="seg-btn" data-subtab="habit-sub-analytics">آمار و مداومت</button>
           <button class="seg-btn" data-subtab="habit-sub-journal">دفترچه</button>
         </nav>
@@ -343,19 +335,7 @@
         <div id="habit-sub-today" class="subtab-content active">
           <!-- Hero Progress Card -->
           <div class="hero-progress-card">
-            <div class="hero-top-row">
-              <div>
-                <h2 class="daily-section-title" id="habitDateTitle">در حال دریافت…</h2>
-              </div>
-            </div>
-
-            <!-- Date Selector in Habits: امروز / دیروز / پریروز / تقویم -->
-            <div class="habit-date-selector-row">
-              <button class="btn-pill" data-habit-shift="-1">روز قبل</button>
-              <button class="btn-pill active" data-habit-today>امروز</button>
-              <button class="btn-pill" data-habit-shift="1">روز بعد</button>
-              <button class="btn-pill btn-custom-date" id="btnOpenHabitPicker">📅 تقویم شمسی</button>
-            </div>
+            <div class="day-picker" data-day-picker="habits" role="group" aria-label="تاریخ عادت‌ها"></div>
 
             <!-- Visual Progress Circle & Bar -->
             <div class="progress-hero-container">
@@ -373,10 +353,10 @@
 
             <div class="habit-actions-row">
               <button type="button" class="btn-magic-bulk" id="btnBulkComplete">
-                <span>تکمیل همه</span>
+                <i data-lucide="check-check"></i><span>تکمیل همه</span>
               </button>
               <button type="button" class="btn-presets-menu" id="btnOpenPresetsModal">
-                <span>قالب‌های ثبت</span>
+                <i data-lucide="layout-template"></i><span>قالب‌های ثبت</span>
               </button>
             </div>
           </div>
@@ -462,18 +442,18 @@
 
         <!-- Subtab 3: Reflections & Journal (Enhanced) -->
         <div id="habit-sub-journal" class="subtab-content">
-          <div class="card">
-            <div class="card-title">
-              <span class="icon">🌸</span>
-              <span>دفترچه شکرگزاری و بازتاب روز</span>
-            </div>
+          <button type="button" class="btn-step" id="journalDate" aria-haspopup="dialog">
+            <i data-lucide="calendar-days" aria-hidden="true"></i><span></span>
+          </button>
+          <div id="journalStatus" role="status" hidden></div>
+          <div class="journal-sections">
 
             <!-- 1. Interactive Gratitude Builder -->
             <div class="journal-block">
-              <div class="journal-block-title">🌸 دفترچه شکرگزاری روزانه (مورد به مورد با دسته‌بندی)</div>
+              <h2 class="journal-block-title">شکرگزاری</h2>
               
               <!-- Gratitude category dropdown -->
-              <div class="grat-tags-label">حوزه نعمات را انتخاب کنید:</div>
+              <div class="grat-tags-label">دسته‌بندی</div>
               <div class="custom-dropdown gratitude-tag-dropdown" id="gratitudeTagDropdown">
                 <input type="hidden" id="gratitudeTagFilter" value="سلامتی و جسم">
                 <button type="button" class="custom-dropdown-trigger" id="gratitudeTagTrigger" aria-haspopup="listbox" aria-expanded="false">
@@ -493,8 +473,8 @@
 
               <!-- Input row -->
               <div class="grat-input-row">
-                <input type="text" id="gratitudeItemInput" placeholder="خدایا شکرت بابت...">
-                <button type="button" class="btn-add-grat" id="btnAddGratitudeItem">➕ افزودن</button>
+                <input type="text" id="gratitudeItemInput" aria-label="متن شکرگزاری" placeholder="خدایا شکرت بابت…">
+                <button type="button" class="btn-add-grat" id="btnAddGratitudeItem">افزودن</button>
               </div>
 
               <!-- List of added items -->
@@ -503,34 +483,34 @@
               </div>
 
               <button type="button" class="btn-save-gratitude" id="btnSaveGratitudeJournal">
-                <span>💾 ذخیره کل شکرگزاری‌ها در نوشن</span>
+                <span>ذخیرهٔ شکرگزاری‌ها</span>
               </button>
             </div>
 
             <!-- 2. Book Reading (Separate Row) -->
-            <div class="journal-block" style="margin-top: 18px;">
-              <div class="journal-block-title">📚 مطالعه کتاب</div>
+            <div class="journal-block">
+              <label class="journal-block-title" for="habitBook">مطالعهٔ کتاب</label>
               <div class="input-with-action">
-                <input type="text" id="habitBook" placeholder="نام کتاب، فصل یا صفحات مطالعه‌شده...">
-                <button type="button" class="btn-action" data-field="book">ذخیره</button>
+                <input type="text" id="habitBook" placeholder="نام کتاب، فصل یا صفحه‌ها">
+                <button type="button" class="btn-action" data-field="book" aria-label="ذخیرهٔ مطالعه">ذخیره</button>
               </div>
             </div>
 
             <!-- 3. Quran Reading (Separate Row) -->
-            <div class="journal-block" style="margin-top: 14px;">
-              <div class="journal-block-title">📖 تلاوت قرآن</div>
+            <div class="journal-block">
+              <label class="journal-block-title" for="habitQuran">تلاوت قرآن</label>
               <div class="input-with-action">
-                <input type="text" id="habitQuran" placeholder="نام سوره، صفحه یا آیات تلاوت‌شده...">
-                <button type="button" class="btn-action" data-field="quran">ذخیره</button>
+                <input type="text" id="habitQuran" placeholder="نام سوره، صفحه یا آیات">
+                <button type="button" class="btn-action" data-field="quran" aria-label="ذخیرهٔ تلاوت">ذخیره</button>
               </div>
             </div>
 
             <!-- 4. Daily Notes -->
-            <div class="journal-block" style="margin-top: 14px;">
-              <div class="journal-block-title">📝 یادداشت و احوالات روز</div>
+            <div class="journal-block">
+              <label class="journal-block-title" for="habitNotes">یادداشت روز</label>
               <div class="input-with-action">
-                <textarea id="habitNotes" rows="5" style="min-height: 120px; line-height: 1.6;" placeholder="دستاوردهای مهم، احساسات یا یادداشت‌های امروز..."></textarea>
-                <button type="button" class="btn-action" data-field="notes">ذخیره</button>
+                <textarea id="habitNotes" rows="5" placeholder="از این روز چه چیزی یادت بماند؟"></textarea>
+                <button type="button" class="btn-action" data-field="notes" aria-label="ذخیرهٔ یادداشت روز">ذخیره</button>
               </div>
             </div>
           </div>
@@ -549,16 +529,7 @@
         <!-- Subtab 1: Daily Salah Checklist & Hub -->
         <div id="spiritual-sub-salah" class="subtab-content active">
           <div class="card">
-            <h2 class="daily-section-title">نمازهای روزانه</h2>
-
-            <!-- Persian Date Selector in Spiritual -->
-            <div class="spiritual-date-selector-row">
-              <button type="button" class="btn-pill" data-spiritual-shift="-1">روز قبل</button>
-              <button type="button" class="btn-pill active" data-spiritual-today>امروز</button>
-              <button type="button" class="btn-pill" data-spiritual-shift="1">روز بعد</button>
-              <button type="button" class="btn-pill btn-custom-date" id="btnOpenSpiritualPicker">📅 تقویم شمسی</button>
-            </div>
-            <div class="selected-date-badge" id="spiritualSelectedDateBadge" style="margin-bottom: 14px;">📅 تاریخ: امروز</div>
+            <div class="day-picker" data-day-picker="spiritual" role="group" aria-label="تاریخ نمازها"></div>
 
             <!-- Visual Progress Hero Box -->
             <div class="progress-hero-container">
@@ -1198,6 +1169,11 @@
               </div>
               <p id="appearanceColorError" class="settings-feedback" role="status" hidden></p>
               <div class="theme-preset-grid" role="group" aria-label="تم‌های آماده">
+                <button type="button" class="theme-preset" data-theme-palette="midnight">
+                  <span class="theme-preset-preview" style="--preview-bg:#0e1016;--preview-card:#1a1e29;--preview-text:#f4f6ff;--preview-a:#488bff;--preview-b:#ec5982;--preview-c:#ffb250"></span>
+                  <strong>شب آبی</strong>
+                  <small>آبی، کهربایی و صورتی</small>
+                </button>
                 <button type="button" class="theme-preset" data-theme-palette="slate">
                   <span class="theme-preset-preview" style="--preview-bg:#eef1f6;--preview-card:#ffffff;--preview-text:#172033;--preview-a:#4338ca;--preview-b:#64748b;--preview-c:#a5b4fc"></span>
                   <strong>نیلی</strong>
@@ -1448,6 +1424,9 @@
         <span class="nav-icon"><i data-lucide="notebook-pen"></i></span>
         <span class="nav-label">روزمرگی</span>
       </button>
+      <button class="quick-launch" type="button" id="quickLaunch" aria-haspopup="dialog" aria-controls="quickActions" aria-label="ثبت سریع">
+        <i data-lucide="plus" aria-hidden="true"></i>
+      </button>
       <button class="nav-item" data-tab="tab-spiritual">
         <span class="nav-icon"><i data-lucide="moon-star"></i></span>
         <span class="nav-label">معنوی</span>
@@ -1456,16 +1435,19 @@
         <span class="nav-icon"><i data-lucide="library-big"></i></span>
         <span class="nav-label">یادداشت‌ها</span>
       </button>
-      <button class="nav-item" data-tab="tab-reports">
-        <span class="nav-icon"><i data-lucide="chart-no-axes-combined"></i></span>
-        <span class="nav-label">گزارش‌ها</span>
-      </button>
-
-      <button class="nav-item" id="navItemAdmin" data-tab="tab-admin" style="display: none;">
-        <span class="nav-icon"><i data-lucide="settings-2"></i></span>
-        <span class="nav-label">مدیریت</span>
-      </button>
     </nav>
+
+    <dialog class="quick-actions" id="quickActions" aria-labelledby="quickTitle">
+      <header>
+        <h2 id="quickTitle">ثبت سریع</h2>
+        <form method="dialog"><button class="header-tool" aria-label="بستن"><i data-lucide="x"></i></button></form>
+      </header>
+      <button type="button" data-quick-target="life-sub-log"><i data-lucide="list-plus"></i>ثبت فعالیت</button>
+      <button type="button" data-quick-target="new-note"><i data-lucide="square-pen"></i>یادداشت جدید</button>
+      <button type="button" data-quick-target="habit-sub-today"><i data-lucide="circle-check-big"></i>ثبت عادت</button>
+      <button type="button" data-quick-target="spiritual-sub-salah"><i data-lucide="moon-star"></i>ثبت نماز</button>
+      <button type="button" data-quick-target="spiritual-sub-quran"><i data-lucide="book-open"></i>ثبت تلاوت</button>
+    </dialog>
 
     <button type="button" class="scroll-top-button" id="btnScrollTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">
       <i data-lucide="arrow-up"></i>
@@ -1902,6 +1884,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.36.30"></script>
+  <script src="/static/app.js?v=6.37.0"></script>
 </body>
 </html>
