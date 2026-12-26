@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0c0f15">
-  <meta name="app-version" content="6.38.0">
+  <meta name="app-version" content="6.39.0">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.38.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.39.0">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
-  <link rel="stylesheet" href="/static/ui.css?v=6.38.0">
+  <link rel="stylesheet" href="/static/ui.css?v=6.39.0">
 </head>
 
 <body class="auth-pending">
@@ -143,25 +143,24 @@
         <div id="life-sub-radar" class="subtab-content">
           <div class="card">
             <div class="card-title">
-              <span class="icon">📊</span>
               <div>
-                <span>رادار روتین‌های روزمرگی</span>
-                <div class="sub-date">بررسی فواصل زمانی و هشدارهای موعد فعالیت‌ها</div>
+                <span>روند فعالیت‌ها</span>
+                <div class="sub-date">آخرین ثبت و فاصلهٔ معمول بین فعالیت‌ها</div>
               </div>
             </div>
 
             <div class="radar-summary-box">
               <div class="radar-stat">
                 <span class="stat-num" id="radarGoodCount">۰</span>
-                <span class="stat-lbl">🟢 به‌موقع</span>
+                <span class="stat-lbl">به‌موقع</span>
               </div>
               <div class="radar-stat">
                 <span class="stat-num" id="radarNearCount">۰</span>
-                <span class="stat-lbl">🟡 نزدیک به موعد</span>
+                <span class="stat-lbl">نزدیک موعد</span>
               </div>
               <div class="radar-stat">
                 <span class="stat-num" id="radarOverdueCount">۰</span>
-                <span class="stat-lbl">🔴 گذشته از موعد</span>
+                <span class="stat-lbl">عقب‌افتاده</span>
               </div>
             </div>
 
@@ -175,8 +174,7 @@
         <div id="life-sub-history" class="subtab-content">
           <div class="card">
             <div class="card-title">
-              <span class="icon">📜</span>
-              <span>گزارش‌های روزمرگی</span>
+              <span>تاریخچهٔ روزمرگی</span>
             </div>
 
             <div class="history-summary-grid" id="lifeHistorySummary">
@@ -189,7 +187,7 @@
             <details class="history-filter-panel" id="lifeHistoryFiltersPanel">
               <summary>
                 <span><i data-lucide="sliders-horizontal"></i> فیلتر و جست‌وجو</span>
-                <span class="history-filter-state">برای نمایش گزینه‌ها باز کنید</span>
+                <i data-lucide="chevron-down" aria-hidden="true"></i>
               </summary>
               <div class="history-filter-panel-body">
             <div class="history-search-row">
@@ -295,20 +293,19 @@
               <div class="segmented-control history-view-switch" aria-label="نحوه نمایش تاریخچه">
                 <button type="button" class="seg-btn active" data-life-history-view="date">روزانه</button>
                 <button type="button" class="seg-btn" data-life-history-view="week">هفتگی</button>
-                <button type="button" class="seg-btn" data-life-history-view="type">🌱 گروه‌بندی فعالیت</button>
-                <button type="button" class="seg-btn" data-life-history-view="list"><i data-lucide="list"></i>فهرست ساده</button>
+                <button type="button" class="seg-btn" data-life-history-view="type">نوع فعالیت</button>
+                <button type="button" class="seg-btn" data-life-history-view="list">فهرست</button>
               </div>
               <div class="history-view-meta">
                 <span id="lifeHistoryResultCount" class="history-result-count">۰ نتیجه</span>
                 <div class="page-size-control report-page-size-dropdown" id="lifeHistoryPageSizeDropdown">
                   <span>هر صفحه</span>
-                  <button type="button" class="report-page-size-trigger" id="lifeHistoryPageSizeTrigger" aria-haspopup="listbox" aria-expanded="false"><span id="lifeHistoryPageSizeLabel">۲۰ مورد</span><i data-lucide="chevron-down"></i></button>
-                  <div class="report-page-size-menu" id="lifeHistoryPageSizeMenu" role="listbox" hidden>
-                    <button type="button" data-life-page-size="10">۱۰ مورد</button>
-                    <button type="button" class="active" data-life-page-size="20">۲۰ مورد</button>
-                    <button type="button" data-life-page-size="50">۵۰ مورد</button>
-                    <button type="button" data-life-page-size="100">۱۰۰ مورد</button>
-                  </div>
+                  <select id="lifeHistoryPageSize" aria-label="تعداد موارد در هر صفحه" class="report-page-size-trigger">
+                    <option value="10">۱۰ مورد</option>
+                    <option value="20" selected>۲۰ مورد</option>
+                    <option value="50">۵۰ مورد</option>
+                    <option value="100">۱۰۰ مورد</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -371,37 +368,36 @@
         <div id="habit-sub-analytics" class="subtab-content">
           <div class="card">
             <div class="card-title">
-              <span class="icon">📈</span>
-              <span>تحلیل زنجیره و مداومت عادات</span>
+              <span>مداومت عادت‌ها</span>
             </div>
 
             <!-- Streaks Hero Widget -->
             <div class="streak-hero-box">
               <div class="streak-card highlight">
-                <span class="streak-icon">🔥</span>
+                <i class="streak-icon" data-lucide="flame"></i>
                 <div class="streak-data">
                   <span class="streak-value" id="overallCurrentStreak">۰ روز</span>
-                  <span class="streak-label">زنجیره فعلی روزهای موفق</span>
+                  <span class="streak-label">زنجیرهٔ فعلی</span>
                 </div>
               </div>
               <div class="streak-card">
-                <span class="streak-icon">🏆</span>
+                <i class="streak-icon" data-lucide="trophy"></i>
                 <div class="streak-data">
                   <span class="streak-value" id="overallBestStreak">۰ روز</span>
-                  <span class="streak-label">بهترین رکورد متوالی</span>
+                  <span class="streak-label">بهترین زنجیره</span>
                 </div>
               </div>
             </div>
 
             <!-- Actions: Freeze Day & Reset Day moved here -->
             <div class="day-management-box">
-              <div class="management-title">⚙️ مدیریت وضعیت روز انتخابی</div>
+              <div class="management-title"><span id="habitManagementDate"></span></div>
               <div class="management-btns">
                 <button type="button" class="btn-freeze-day" id="btnActionFreeze">
-                  <span>❄️ فریز روز</span>
+                  <span>فریز روز</span>
                 </button>
                 <button type="button" class="btn-reset-day" id="btnActionReset">
-                  <span>⚪ پاک‌کردن ثبت روز</span>
+                  <span>پاک‌کردن ثبت روز</span>
                 </button>
               </div>
             </div>
@@ -413,7 +409,7 @@
                 <button type="button" class="btn-pill active" data-habit-analytics-period="7d">۷ روز</button>
                 <button type="button" class="btn-pill" data-habit-analytics-period="30d">۳۰ روز</button>
                 <button type="button" class="btn-pill" data-habit-analytics-period="month">ماه جاری</button>
-                <button type="button" class="btn-pill" data-habit-analytics-period="custom">📅 بازه دلخواه</button>
+                <button type="button" class="btn-pill" data-habit-analytics-period="custom">دلخواه</button>
               </div>
             </div>
             <div class="analytics-custom-range" id="habitAnalyticsCustomRange" hidden>
@@ -509,7 +505,7 @@
             <div class="journal-block">
               <label class="journal-block-title" for="habitNotes">یادداشت روز</label>
               <div class="input-with-action">
-                <textarea id="habitNotes" rows="5" placeholder="از این روز چه چیزی یادت بماند؟"></textarea>
+                <textarea id="habitNotes" rows="1" placeholder="یادداشت امروز…"></textarea>
                 <button type="button" class="btn-action" data-field="notes" aria-label="ذخیرهٔ یادداشت روز">ذخیره</button>
               </div>
             </div>
@@ -594,7 +590,7 @@
 
             <form id="formQuranTracker" class="form-grid">
               <div class="form-group">
-                <label for="quranPagesInput">صفحات یا آیات تلاوت‌شده <span class="required">*</span></label>
+                <label for="quranPagesInput">صفحات یا آیات تلاوت‌شده</label>
                 <input type="text" id="quranPagesInput" placeholder="مثال: ۴۲۴ یا ص ۱ تا ۱۰ یا سوره واقعه" required>
               </div>
 
@@ -608,9 +604,9 @@
                 <div class="spiritual-quran-date-pills">
                   <button type="button" class="btn-pill active" data-quran-offset="0">امروز</button>
                   <button type="button" class="btn-pill" data-quran-offset="1">دیروز</button>
-                  <button type="button" class="btn-pill btn-custom-date" id="btnOpenQuranDatePicker">📅 تقویم شمسی</button>
+                  <button type="button" class="btn-pill btn-custom-date" id="btnOpenQuranDatePicker">تقویم شمسی</button>
                 </div>
-                <div class="selected-date-badge" id="quranSelectedDateBadge" style="margin-top: 6px;">📅 تاریخ: امروز</div>
+                <div class="selected-date-badge" id="quranSelectedDateBadge">امروز</div>
               </div>
 
               <button type="submit" class="btn-primary" id="btnSubmitQuran">
@@ -633,22 +629,21 @@
         <div id="spiritual-sub-report" class="subtab-content">
           <div class="card">
             <div class="card-title">
-              <span class="icon">📊</span>
               <span>تحلیل و آمار معنوی</span>
             </div>
 
             <nav class="spiritual-analysis-nav" aria-label="بخش‌های تحلیل معنوی">
-              <button type="button" class="seg-btn active" data-sp-analysis-section="timeline"><i data-lucide="rows-3"></i><span>نمازها در بازه</span></button>
-              <button type="button" class="seg-btn" data-sp-analysis-section="summary"><i data-lucide="layout-dashboard"></i><span>خلاصه آماری</span></button>
-              <button type="button" class="seg-btn" data-sp-analysis-section="rates"><i data-lucide="chart-no-axes-column-increasing"></i><span>نرخ هر نماز</span></button>
+              <button type="button" class="seg-btn active" data-sp-analysis-section="timeline"><i data-lucide="rows-3"></i><span>روند نمازها</span></button>
+              <button type="button" class="seg-btn" data-sp-analysis-section="summary"><i data-lucide="layout-dashboard"></i><span>خلاصهٔ آمار</span></button>
+              <button type="button" class="seg-btn" data-sp-analysis-section="rates"><i data-lucide="chart-no-axes-column-increasing"></i><span>درصد به‌موقع</span></button>
             </nav>
 
             <div class="report-period-selector" aria-label="بازه گزارش معنوی">
-              <button type="button" class="btn-pill active" data-sp-report-period="7d">۷ روز اخیر</button>
+              <button type="button" class="btn-pill active" data-sp-report-period="7d">۷ روز</button>
               <button type="button" class="btn-pill" data-sp-report-period="month">ماه جاری</button>
               <button type="button" class="btn-pill" data-sp-report-period="year">سال جاری</button>
-              <button type="button" class="btn-pill" data-sp-report-period="30d">۳۰ روز اخیر</button>
-              <button type="button" class="btn-pill" data-sp-report-period="custom">📅 بازه دلخواه</button>
+              <button type="button" class="btn-pill" data-sp-report-period="30d">۳۰ روز</button>
+              <button type="button" class="btn-pill" data-sp-report-period="custom">دلخواه</button>
             </div>
             <div class="analytics-custom-range" id="spiritualReportCustomRange" hidden>
               <button type="button" class="btn-range-date-select" id="btnSpReportFrom">📅 از تاریخ</button>
@@ -656,8 +651,8 @@
             </div>
 
             <div class="history-pagination pagination-top" id="spiritualReportPaginationTop" data-sp-analysis-panel="timeline" hidden></div>
-            <details class="spiritual-report-options" data-sp-analysis-panel="timeline" open>
-              <summary><i data-lucide="sliders-horizontal"></i><span>تنظیمات نمایش و فیلتر</span><i data-lucide="chevron-down"></i></summary>
+            <details class="spiritual-report-options" data-sp-analysis-panel="timeline">
+              <summary><i data-lucide="sliders-horizontal"></i><span>نمایش و فیلتر</span><i data-lucide="chevron-down"></i></summary>
             <div class="spiritual-report-viewbar" aria-label="نوع نمایش گزارش نماز">
               <div>
                 <strong>نمای نمازها در بازه</strong>
@@ -676,16 +671,12 @@
               </div>
               <div class="page-size-control report-page-size-dropdown" id="spiritualPageSizeDropdown">
                 <span>هر صفحه</span>
-                <button type="button" class="report-page-size-trigger" id="spiritualReportPageSizeTrigger" aria-haspopup="listbox" aria-expanded="false">
-                  <span id="spiritualReportPageSizeLabel">۷ مورد</span>
-                  <i data-lucide="chevron-down"></i>
-                </button>
-                <div class="report-page-size-menu" id="spiritualReportPageSizeMenu" role="listbox" hidden>
-                  <button type="button" class="active" data-sp-page-size="7" role="option" aria-selected="true">۷ مورد</button>
-                  <button type="button" data-sp-page-size="14" role="option" aria-selected="false">۱۴ مورد</button>
-                  <button type="button" data-sp-page-size="30" role="option" aria-selected="false">۳۰ مورد</button>
-                  <button type="button" data-sp-page-size="60" role="option" aria-selected="false">۶۰ مورد</button>
-                </div>
+                <select id="spiritualReportPageSize" aria-label="تعداد موارد در هر صفحه" class="report-page-size-trigger">
+                  <option value="7" selected>۷ مورد</option>
+                  <option value="14">۱۴ مورد</option>
+                  <option value="30">۳۰ مورد</option>
+                  <option value="60">۶۰ مورد</option>
+                </select>
               </div>
               <div class="custom-dropdown spiritual-report-sort" id="spiritualReportSortDropdown">
                 <input type="hidden" id="spiritualReportSort" value="newest">
@@ -696,7 +687,7 @@
                   <div class="custom-dropdown-item" data-value="completion" role="option"><span class="item-title">بیشترین تکمیل</span></div>
                 </div>
               </div>
-              <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-pressed="false" title="ویرایش وضعیت نمازها">
+              <button type="button" class="btn-step spiritual-report-edit-toggle" id="btnToggleSpiritualReportEdit" aria-label="ویرایش وضعیت نمازها" aria-pressed="false" title="ویرایش وضعیت نمازها">
                 <i data-lucide="square-pen"></i>
                 <span>ویرایش</span>
               </button>
@@ -743,7 +734,7 @@
             </details>
 
             <!-- Prayer Breakdown Bars -->
-            <div class="analytics-section-title" data-sp-analysis-panel="rates" hidden>🕌 نرخ ادای به‌موقع هر نماز</div>
+            <div class="analytics-section-title" data-sp-analysis-panel="rates" hidden>درصد نمازهای به‌موقع</div>
             <div id="spiritualPrayerBarsContainer" data-sp-analysis-panel="rates" hidden>
               <div class="loading-state">در حال بارگذاری تفکیک نمازها...</div>
             </div>
@@ -1038,11 +1029,11 @@
 
       <section class="tab-panel personal-appearance" id="tab-appearance" aria-labelledby="appearanceTitle">
           <header class="appearance-header">
+            <button type="button" class="btn-step" id="btnBackFromAppearance" aria-label="بازگشت" title="بازگشت"><i data-lucide="arrow-right"></i></button>
             <div>
               <h1 id="appearanceTitle" tabindex="-1">ظاهر و خوانایی</h1>
               <p>تنظیمات این صفحه در همین مرورگر ذخیره می‌شود.</p>
             </div>
-            <button type="button" class="btn-step" id="btnBackFromAppearance"><i data-lucide="arrow-right"></i><span>بازگشت</span></button>
           </header>
           <nav class="segmented-control appearance-section-tabs" aria-label="بخش‌های ظاهر و خوانایی">
             <button type="button" class="seg-btn active" data-appearance-section="appearance-theme"><i data-lucide="palette"></i><span>تم و رنگ</span></button>
@@ -1906,6 +1897,6 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.38.0"></script>
+  <script src="/static/app.js?v=6.39.0"></script>
 </body>
 </html>

@@ -90,6 +90,8 @@ body[data-palette="midnight"][data-interface-font="default"] {
   --ui-control-size: 44px;
   --ui-control-radius: 13px;
   --ui-panel-radius: 20px;
+  --control-radius: var(--ui-control-radius);
+  --surface-radius: var(--ui-panel-radius);
   --ui-gap: 8px;
 }
 body {
@@ -198,7 +200,7 @@ body.authenticated #app .app-header {
   z-index: 1;
   inset-block-start: calc(100% + 6px);
   inset-inline-end: 0;
-  inline-size: min(15rem, calc(100vw - 24px));
+  inline-size: min(270px, calc(100vw - 30px));
   max-block-size: calc(100dvh - 96px - env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -245,14 +247,6 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
 #app :is(.card-title, .report-panel-heading, .setting-group-heading, .daily-section-title) {
   overflow-wrap: anywhere;
 }
-#app :is(.workspace-subnav, .notes-view-nav, .reports-section-nav, .admin-section-tabs,
-  .appearance-section-tabs) {
-  border: 1px solid var(--card-border);
-  border-radius: var(--ui-panel-radius);
-  background: var(--secondary-bg-color);
-  box-shadow: none;
-}
-
 #app :is(.btn-primary, .btn-submit, .btn-save, .btn-step, .btn-action,
   .btn-pill, .seg-btn, .btn-magic-bulk, .btn-presets-menu, .btn-sp-magic-bulk,
   .btn-sp-range-bulk, .btn-sp-reset, .btn-sp-lock, .btn-sp-template, .btn-habit-level) {
@@ -442,12 +436,9 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   min-width: 0;
   padding: clamp(12px, 3vw, 20px);
   background: var(--card-bg);
-  border-radius: 17px;
+  border-radius: var(--ui-panel-radius);
 }
 #app .journal-block-title { display: block; font-size: calc(15px * var(--ui-font-scale)); color: var(--text-color); }
-#app .journal-block :is(.grat-input-row, .input-with-action) { flex-wrap: wrap; align-items: start; gap: 8px; }
-#app .journal-block :is(input, textarea) { min-width: 0; min-height: 44px; flex: 1 1 10rem; }
-#app .journal-block textarea { min-height: 120px; line-height: 1.8; }
 #app .journal-block :is(.btn-action, .btn-add-grat, .btn-save-gratitude) {
   min-height: 44px;
   padding: 8px 14px;
@@ -458,7 +449,6 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   white-space: normal;
 }
 #app .journal-block :is(.btn-action, .btn-add-grat) { flex: 1 0 auto; max-width: 100%; }
-#app .journal-block .btn-save-gratitude { background: var(--selected-fill); color: var(--selected-text); }
 #app .grat-item-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -476,38 +466,6 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   .journal-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .journal-sections > :first-child { grid-row: 1 / 4; }
 }
-@container (max-width: 540px) {
-  #habit-sub-today .habit-card {
-    display: grid;
-    grid-template-columns: var(--ui-control-size) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 6px;
-    row-gap: 4px;
-  }
-  #habit-sub-today .habit-card .habit-info {
-    min-inline-size: 0;
-    inline-size: auto;
-  }
-  #habit-sub-today .habit-card .habit-actions-inline {
-    grid-column: 2;
-    max-inline-size: 100%;
-    margin: 0;
-    flex-wrap: wrap;
-    direction: rtl;
-  }
-  #habit-sub-today .habit-card .habit-actions-inline > button {
-    flex: 0 1 auto;
-    padding-inline: 7px;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    white-space: normal;
-  }
-  #habit-sub-today .habit-card .habit-inline-detail-box {
-    grid-column: 1 / -1;
-    min-inline-size: 0;
-  }
-}
-
 @media (max-width: 360px) {
   .app-header .header-actions { gap: 2px; }
   #tab-notes .notes-toolbar { align-items: flex-start; }
@@ -524,13 +482,15 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   gap: 6px;
   background: transparent;
   border: none;
+  border-radius: 0;
+  box-shadow: none;
   position: static;
 }
 #app :is(.workspace-subnav, .notes-view-nav, .reports-section-nav, .admin-section-tabs, .appearance-section-tabs) .seg-btn {
   color: var(--hint-color);
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 14px;
+  border-radius: var(--ui-control-radius);
 }
 #app :is(.workspace-subnav, .notes-view-nav, .reports-section-nav, .admin-section-tabs, .appearance-section-tabs) .seg-btn:is(.active, :hover) {
   color: var(--text-color);
@@ -567,13 +527,18 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   text-align: start;
 }
 .day-heading [data-calendar] .lucide { flex: none; color: var(--link-color); width: 19px; height: 19px; }
+.day-heading .day-return[hidden] { display: none; }
 .day-heading .day-return { flex: none; padding-inline: 7px; color: var(--link-color); }
 .day-heading button:hover { background: var(--subtle-surface); }
 .day-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(4px, 1.6vw, 12px);
   container-type: inline-size;
+  --day-gap: clamp(4px, 1.6vw, 12px);
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 4 * var(--day-gap)) / 5);
+  gap: var(--day-gap);
+  /* Show five days, reserving three offscreen buttons on each side for dragging. */
+  transform: translateX(calc(60% + .6 * var(--day-gap) + var(--day-drag, 0px)));
 }
 .day-strip button {
   display: grid;
@@ -832,17 +797,8 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   #app #habit-sub-today .habit-cat-group:first-child .habit-cat-title { margin-top: 0; }
 }
 @media (max-width: 600px) {
-  #app .personal-appearance .appearance-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-  }
-  .appearance-header > div { display: contents; }
-  .appearance-header p { grid-area: 2 / 1 / 3 / -1; margin: 0; }
   #app .appearance-header h1 { font-size: min(5.4vw, calc(19px * var(--ui-font-scale))); }
-  #app .appearance-header .btn-step { padding-inline: 8px; }
-  #app .day-strip button { padding-block: 8px; border-radius: 16px; }
+  #app .day-strip button { padding-block: 8px; }
 }
 @media (max-width: 360px) {
   body.authenticated #app .app-header { padding-inline: 10px; gap: 5px; }
@@ -850,7 +806,6 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   #app .day-heading [data-calendar] { font-size: calc(12px * var(--ui-font-scale)); }
   #app .day-strip span { font-size: min(12px, calc(10px * var(--ui-font-scale))); }
   body.authenticated #app .bottom-nav { gap: 1px; padding-inline: 3px; }
-  #app .appearance-header .btn-step .lucide { display: none; }
 }
 
 /* Shared dialog shell. Keep the heading visible while the form scrolls. */
@@ -1436,4 +1391,526 @@ body[data-theme="dark"] #app :is(.notes-filter-grid, .advanced-filter-grid, .pra
   #app .advanced-match-control button { width: 100%; white-space: normal; }
   #app .advanced-multi-panel { padding: 8px; }
   #app .notes-filter-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The open list is positioned from its trigger, including inside native dialogs. */
+#app select:not([multiple]) { cursor: pointer; }
+#app select[aria-expanded="true"] { outline: 2px solid var(--link-color); outline-offset: 1px; }
+.option-list, .history-filter-portal-menu {
+  direction: rtl;
+  padding: 5px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  border: 1px solid var(--input-border);
+  border-radius: var(--ui-control-radius) !important;
+  box-shadow: 0 10px 30px #0003;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  text-align: start;
+  font-family: var(--interface-font), sans-serif;
+  font-size: calc(13px * var(--ui-font-scale));
+  outline: none;
+}
+.option-list [role="option"]:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  border-radius: 9px;
+  cursor: pointer;
+  padding: 7px 10px;
+}
+.option-list [aria-disabled="true"] { opacity: .55; cursor: default; }
+.option-list [aria-selected="true"] { background: var(--subtle-surface); color: var(--link-color); font-weight: 700; }
+.option-list [aria-selected="true"]::after { content: "✓"; margin-inline-start: auto; }
+.option-list:focus-visible .pointed { outline: 1px solid var(--link-color); outline-offset: -1px; }
+@media (hover: hover) and (pointer: fine) {
+  .option-list [role="option"]:not([aria-disabled="true"]):hover { background: var(--subtle-surface); }
+}
+
+/* One radius for panels and another for controls. Circles are reserved for icons and indicators. */
+#app :is(.card, .report-panel, .journal-block, .notes-filter-panel, .notes-list-panel, .history-filter-panel,
+  .note-list-item, .habit-card, .prayer-card, .life-group-card, .reports-range, .appearance-header, .appearance-settings,
+  .modal-card, .quick-actions, .header-tools-list, .admin-section-card, .report-mobile-filters, .advanced-filters-panel,
+  .persian-calendar, .spiritual-report-options, .spiritual-matrix-card, .radar-card, .history-group, .note-topic-dialog) {
+  border-radius: var(--ui-panel-radius) !important;
+}
+#app :is(.segmented-control, .workspace-subnav, .report-period-selector, .reports-section-nav,
+  .spiritual-analysis-nav, .spiritual-quran-date-pills) > button,
+#app :is(.seg-btn, .btn-step, .btn-action, .btn-primary, .btn-submit, .btn-pill, .btn-habit-level,
+  .habit-detail-toggle, .custom-dropdown-trigger, .btn-inline-save, .btn-save-gratitude, .btn-add-grat,
+  .daily-activity-search input, .management-btns button, .report-page-size-trigger, .modal-option-btn, .day-strip button),
+#app :is(.form-group, .input-with-action, .journal-block, .app-sheet, .appearance-setting-panel)
+  :is(select, textarea, input[type="text"], input[type="number"], input[type="password"]) {
+  border-radius: var(--ui-control-radius) !important;
+}
+#app .personal-appearance .appearance-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+}
+#app .appearance-header > div { display: block; min-width: 0; }
+#app #btnBackFromAppearance {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--card-bg);
+}
+#app #btnBackFromAppearance .lucide { display: block; }
+#app .appearance-header p { margin-top: 4px; font-size: calc(12px * var(--ui-font-scale)); }
+#app .header-tools-list {
+  padding: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 24%);
+  transform-origin: left top;
+}
+#app .header-tools-list > button {
+  font-size: calc(13px * var(--ui-font-scale));
+  padding: 10px 12px;
+  gap: 12px;
+  min-height: 46px;
+  border-radius: var(--ui-control-radius);
+}
+#app .header-tools-list .lucide { width: 19px; height: 19px; color: var(--link-color); }
+#app .header-tools-list .account-status {
+  padding: 12px;
+  margin-bottom: 5px;
+  background: var(--day-wash);
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  font-size: calc(12px * var(--ui-font-scale));
+  color: var(--text-color);
+}
+#app #btnWebLogout {
+  width: 100%;
+  justify-content: start;
+  margin: 5px 0 0;
+  white-space: normal;
+  color: var(--danger-color);
+  background: color-mix(in srgb, var(--danger-color) 9%, var(--card-bg));
+}
+#app #btnWebLogout .lucide { color: currentColor; }
+
+#app dialog.modal-backdrop { animation: none; backdrop-filter: none; }
+#app dialog.modal-backdrop .modal-card, #app .persian-calendar { animation: none; }
+@keyframes panel-in {
+  from { transform: var(--panel-entry, translateY(5px) scale(.985)); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app :is(dialog.modal-backdrop, dialog.quick-actions, dialog.note-topic-dialog) {
+    transition: opacity 120ms ease-out, display 120ms allow-discrete, overlay 120ms allow-discrete;
+  }
+  #app :is(dialog.modal-backdrop, dialog.quick-actions, dialog.note-topic-dialog):not([open]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @starting-style {
+    #app dialog.modal-backdrop[open] { opacity: 0; }
+  }
+  #app dialog.modal-backdrop[open] :is(.modal-card, .persian-calendar),
+  #app dialog.quick-actions[open], #app dialog.note-topic-dialog[open] {
+    animation: panel-in 190ms cubic-bezier(.22,1,.36,1);
+  }
+  #app .header-tools[open] .header-tools-list {
+    --panel-entry: translateY(-4px) scale(.975);
+    animation: panel-in 155ms cubic-bezier(.22,1,.36,1);
+  }
+  @media (max-width: 600px) {
+    #app dialog.modal-backdrop .modal-card, #app dialog.quick-actions { --panel-entry: translateY(24px); }
+  }
+}
+
+.day-picker { touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.day-viewport { min-width: 0; overflow: clip; padding-block: 8px; margin-block: -8px; }
+.day-strip.dragging button { pointer-events: none; }
+.day-strip.dragging [aria-pressed="true"]:not(.drag-current) {
+  background: var(--card-bg);
+  color: var(--text-color);
+  box-shadow: none;
+}
+.day-strip.dragging .drag-current { background: var(--selected-fill); color: var(--selected-text); }
+.day-strip.dragging .drag-current span { color: inherit; }
+
+/* Keep the name and both actions on the same baseline, even in a narrow column. */
+#app #habit-sub-today .habit-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+}
+#app #habit-sub-today .habit-card .habit-info { min-width: 0; width: auto; }
+#app .habit-name-row { display: flex; align-items: center; gap: 7px; }
+#app .habit-name-row .habit-title { min-width: 0; }
+#app #habit-sub-today .habit-card .habit-actions-inline {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  direction: rtl;
+  max-width: none;
+  margin: 0;
+}
+#app #habit-sub-today .habit-card .btn-habit-level { max-width: 9em; min-width: 44px; }
+#app .habit-card .habit-detail-toggle { justify-content: center; min-width: 44px; display: flex; gap: 4px; }
+#app .habit-card .habit-detail-toggle .lucide:first-child { display: none; transform: none; }
+#app .habit-card .habit-detail-toggle[aria-expanded="true"] { background: var(--subtle-surface); color: var(--link-color); }
+#app .habit-card.details-open .habit-inline-detail-box {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--card-border);
+  border-radius: 0;
+  padding: 10px 0 0;
+  margin-top: 4px;
+}
+#app .habit-inline-detail-box .habit-inline-input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--input-bg);
+  color: var(--text-color);
+  border: 1px solid var(--input-border);
+  min-height: 44px;
+  border-radius: var(--ui-control-radius);
+  font-size: calc(12px * var(--ui-font-scale));
+}
+#app .habit-inline-detail-box .btn-inline-save {
+  min-height: 44px;
+  padding-inline: 14px;
+  background: var(--selected-fill);
+  color: var(--selected-text);
+  border: 0;
+}
+@container (max-width: 500px) {
+  #app #habit-sub-today .habit-card { padding: 8px 6px; gap: 4px; }
+  #app .habit-card .habit-detail-toggle :is(span, .lucide:last-child) { display: none; }
+  #app .habit-card .habit-detail-toggle .lucide:first-child { display: block; width: 18px; height: 18px; }
+  #app #habit-sub-today .habit-card .btn-habit-level { padding-inline: 5px; max-width: min(8.5em, 29cqi); }
+  #app .habit-card .habit-actions-inline { gap: 4px; }
+}
+@container (max-width: 370px) {
+  #app .habit-card .habit-emoji { display: none; }
+}
+#app #habit-sub-journal #habitNotes {
+  min-height: 44px;
+  max-height: 210px;
+  max-height: min(210px, 34dvh);
+  padding: 8px 10px;
+  resize: none;
+  overflow-y: auto;
+  line-height: 1.7;
+}
+#app .journal-block :is(.grat-input-row, .input-with-action),
+#app #spiritual-sub-salah .input-with-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+#app .journal-block :is(input, textarea, .custom-dropdown-trigger),
+#app :is(#formQuranTracker, #formLifeTracker) :is(input[type="text"], textarea) {
+  padding: 10px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--ui-control-radius);
+  min-height: 44px;
+  color: var(--text-color);
+  background: var(--input-bg);
+  min-width: 0;
+}
+#app .journal-block :is(.btn-save-gratitude, .btn-add-grat, .btn-action) {
+  margin-block: 0;
+  padding: 8px 12px;
+  min-height: 44px;
+  color: var(--link-color);
+  background: var(--subtle-surface);
+  border: 0;
+}
+#app .journal-block .btn-save-gratitude { background: var(--selected-fill); color: var(--selected-text); }
+#app #journalDate { width: 100%; margin-bottom: 12px; min-height: 52px; background: var(--day-wash),var(--card-bg); }
+#app .journal-block-title { margin-bottom: 12px; }
+
+/* Shared report layout. The outer section is the page, each data set has one surface. */
+#app :is(#life-sub-history, #life-sub-radar, #habit-sub-analytics, #spiritual-sub-report) > .card:not(.spiritual-report-fullscreen):not(:fullscreen) {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+#app :is(#life-sub-history, #life-sub-radar, #habit-sub-analytics, #spiritual-sub-report) .card-title {
+  margin: 18px 0 12px;
+  padding: 0;
+  border: none;
+  font-size: calc(17px * var(--report-font-scale));
+  line-height: 1.7;
+  color: var(--text-color);
+}
+#app :is(.radar-summary-box, .streak-hero-box, .history-summary-grid, .spiritual-report-grid) {
+  --columns: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  margin: 12px 0;
+  gap: 0;
+  padding: 10px 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--day-wash), var(--card-bg);
+}
+#app .radar-summary-box { --columns: 3; }
+#app .streak-hero-box { --columns: 2; }
+#app :is(.streak-card, .history-summary-item, .radar-stat, .sp-stat-card) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 8px 5px;
+  gap: 4px;
+  min-width: 0;
+  box-shadow: none;
+  border: none;
+  background: none;
+  border-radius: 0 !important;
+  overflow-wrap: anywhere;
+}
+#app :is(.streak-card, .history-summary-item, .radar-stat, .sp-stat-card):not(:first-child) {
+  border-inline-start: 1px solid var(--card-border);
+}
+#app :is(.history-summary-item strong, .streak-value, .sp-stat-value, .radar-stat .stat-num) {
+  font-size: calc(21px * var(--report-font-scale));
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--text-color);
+}
+#app .history-summary-item:last-child strong {
+  max-width: 100%;
+  white-space: normal;
+  font-size: calc(14px * var(--report-font-scale));
+}
+#app :is(.history-summary-item span, .streak-label, .sp-stat-label, .radar-stat .stat-lbl) {
+  font-size: calc(12px * var(--report-font-scale));
+  line-height: 1.6;
+  white-space: normal;
+  color: var(--hint-color);
+}
+#app .streak-card .lucide { width: 22px; height: 22px; color: var(--link-color); }
+#app :is(#radarGoodCount, .sp-stat-success) { color: var(--success-color); }
+#app :is(#radarNearCount, .sp-stat-warning) { color: var(--warning-color); }
+#app #radarOverdueCount { color: var(--danger-color); }
+#app :is(#lifeRadarGrid, #habitRankingsList, #spiritualPrayerBarsContainer, #habitHeatmapContainer,
+  .history-group, .history-filter-panel, .spiritual-report-options, .qaza-report-list) {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-panel-radius);
+  box-shadow: none;
+  min-width: 0;
+}
+#app :is(#lifeRadarGrid, #habitRankingsList, #spiritualPrayerBarsContainer) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 2px clamp(12px, 3vw, 20px);
+}
+#app :is(.history-group .history-entry-row, .radar-card, .sp-bar-item, .ranking-item, .reading-entry) {
+  margin: 0;
+  padding: 14px 0;
+  background: none;
+  border: 0;
+  border-radius: 0 !important;
+  box-shadow: none;
+  transform: none;
+}
+#app :is(.radar-card, .sp-bar-item, .ranking-item, .reading-entry) + *,
+#app .history-group .history-entry-row + .history-entry-row { border-top: 1px solid var(--card-border); }
+#app .radar-card { --state: var(--success-color); gap: 9px; }
+#app .radar-card.near { --state: var(--warning-color); }
+#app .radar-card.overdue { --state: var(--danger-color); }
+#app .radar-name { overflow-wrap: anywhere; }
+#app .radar-card .radar-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  color: var(--text-color);
+  padding: 0;
+  font-size: calc(12px * var(--report-font-scale));
+}
+#app .radar-status-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
+#app .radar-card :is(.radar-details, .radar-dates) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--hint-color);
+  margin: 0;
+  padding: 0;
+  border: none;
+  line-height: 1.8;
+}
+#app .radar-details b { color: var(--text-color); }
+#app .radar-card .radar-dates { gap: 6px; font-size: calc(11px * var(--report-font-scale)); }
+#app .radar-date-badge { padding: 3px 6px; border: none; background: var(--subtle-surface); color: var(--text-color); }
+#app .history-group > header { background: var(--day-wash); padding: 12px 14px; }
+#app #lifeHistoryList[data-view="list"] .history-entry-row { border-radius: var(--ui-panel-radius); }
+#app .history-group .history-entry-row { padding-inline: 14px; }
+#app .history-filter-panel > summary::after { content: none; }
+#app .history-filter-panel > summary > .lucide { margin-inline-start: auto; width: 17px; }
+#app .history-filter-panel[open] > summary > .lucide { transform: rotate(180deg); }
+#app :is(.history-filter-panel, .spiritual-report-options) > summary {
+  padding: 10px 14px;
+  min-height: 48px;
+  background: none;
+  font-size: calc(13px * var(--report-font-scale));
+}
+#app :is(.history-view-switch, .spiritual-analysis-nav, .matrix-periods,
+  #spiritual-sub-report .report-period-selector, .spiritual-quran-date-pills) {
+  display: grid;
+  gap: 5px !important;
+  padding: 0;
+  background: none;
+  border: none;
+  overflow: visible;
+}
+#app :is(.history-view-switch, .matrix-periods) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#app :is(.spiritual-analysis-nav, .spiritual-quran-date-pills) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#app #spiritual-sub-report .report-period-selector { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#app :is(.history-view-switch, .spiritual-analysis-nav, .matrix-periods, #spiritual-sub-report .report-period-selector,
+  .spiritual-quran-date-pills) > button {
+  margin: 0;
+  min-height: 44px;
+  height: auto;
+  min-width: 0;
+  width: 100%;
+  white-space: normal;
+  padding: 6px 3px;
+  font-size: calc(12px * var(--report-font-scale)) !important;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--text-color);
+}
+#app :is(.history-view-switch, .spiritual-analysis-nav, .matrix-periods,
+  #spiritual-sub-report .report-period-selector, .spiritual-quran-date-pills) > button.active {
+  background: var(--selected-fill);
+  color: var(--selected-text);
+  border-color: transparent;
+}
+#app .day-management-box { padding: 0; margin: 14px 0 22px; border: none; background: none; }
+#app .management-btns { display: grid; gap: 8px !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#app .management-btns > button {
+  border: 1px solid var(--card-border);
+  border-radius: var(--ui-control-radius);
+  min-height: 44px;
+  background: var(--card-bg);
+  color: var(--link-color);
+  padding: 6px;
+  white-space: normal;
+}
+#app .management-btns #btnActionReset { color: var(--danger-color); }
+#app :is(.analytics-toolbar, .matrix-heading-row) { flex-wrap: wrap; margin: 20px 0 10px; gap: 10px; }
+#app .analytics-section-title { color: var(--text-color); font-size: calc(14px * var(--report-font-scale)); margin-block: 0; }
+#app .matrix-periods { width: min(100%, 420px); margin: 0; }
+#app .ranking-item { gap: 14px; }
+#app .ranking-item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#app :is(.sp-bar-rate, .ranking-value) { color: var(--link-color); font-weight: 800; }
+#app .sp-bar-header small { color: var(--hint-color); margin-inline-start: 8px; font-size: .95em; }
+#app :is(.ranking-bar-box, .sp-bar-track) {
+  margin-top: 8px;
+  width: 100%;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--subtle-surface);
+}
+#app :is(.ranking-bar-fill, .sp-bar-fill) { background: var(--selected-fill); border-radius: inherit; }
+#app #habitHeatmapContainer { max-width: 100%; overflow-x: auto; padding: 10px; }
+
+#app #spiritual-sub-quran .card { min-width: 0; padding: clamp(14px, 3vw, 22px); }
+#app #spiritual-sub-quran > .card:first-child { background: var(--day-wash), var(--card-bg); }
+#app #formQuranTracker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+#app #formQuranTracker .form-group { min-width: 0; margin: 0; gap: 7px; }
+#app #formQuranTracker label { color: var(--text-color); font-weight: 600; }
+#app #quranSelectedDateBadge {
+  background: none;
+  border: none;
+  color: var(--hint-color);
+  padding: 0;
+  font-size: calc(12px * var(--ui-font-scale));
+}
+#app #quranHistoryList { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+#app .reading-entry { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+#app .reading-entry > div { display: grid; gap: 4px; overflow-wrap: anywhere; min-width: 0; }
+#app .reading-entry strong { font-size: calc(14px * var(--ui-font-scale)); }
+#app .reading-entry span { color: var(--link-color); }
+#app .reading-entry time { font-size: calc(12px * var(--ui-font-scale)); color: var(--hint-color); }
+#app .reading-entry .btn-del-quran { min-width: 44px; min-height: 44px; background: var(--subtle-surface); border-radius: var(--ui-control-radius); }
+#app #spiritual-sub-report :is(.spiritual-report-viewbar, .spiritual-prayer-filter, .spiritual-timeline-legend) {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+#app .spiritual-report-viewbar :is(.segmented-control, .page-size-control) { background: none; padding: 0; border: 0; gap: 4px; }
+#app :is(.spiritual-prayer-filter button, .spiritual-report-viewbar button, .report-page-size-trigger) {
+  min-height: 44px;
+  border-radius: var(--ui-control-radius);
+}
+#app select.report-page-size-trigger {
+  display: block;
+  padding: 7px;
+  min-width: 0;
+  background: var(--input-bg);
+  font-family: inherit;
+  color: var(--text-color);
+  border: 1px solid var(--input-border);
+}
+#app .spiritual-report-options { margin-bottom: 12px; }
+#app .spiritual-matrix-scroll { border-radius: var(--ui-panel-radius); }
+#app .spiritual-matrix-head { background: var(--day-wash), var(--card-bg); }
+#app .view-cards .spiritual-matrix-row:not(.spiritual-matrix-head) { background: var(--card-bg); }
+#app .view-cards .spiritual-matrix-row.is-locked { background: var(--subtle-surface); }
+#app .spiritual-prayer-timeline { min-width: 0; }
+@media (min-width: 900px) {
+  #app #spiritual-sub-quran.active {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  #app #spiritual-sub-quran > .card { margin: 0 !important; }
+  #app .streak-card { flex-direction: row; gap: 16px; }
+  #app .streak-card .lucide { width: 30px; height: 30px; }
+}
+@media (max-width: 720px) {
+  #app :is(.history-summary-grid, .spiritual-report-grid) { --columns: 2; }
+  #app :is(.history-summary-item, .sp-stat-card):nth-child(odd) { border-inline-start: 0; }
+  #app :is(.history-summary-item, .sp-stat-card):nth-child(n+3) { border-top: 1px solid var(--card-border); }
+  #app .spiritual-analysis-nav .seg-btn { flex-direction: column; gap: 4px; }
+  #app .spiritual-analysis-nav .seg-btn span { white-space: normal; }
+  #app .view-cards .spiritual-matrix-row:not(.spiritual-matrix-head) { border-radius: var(--ui-panel-radius); padding: 12px; }
+  #app .spiritual-report-viewbar .btn-icon { min-width: 44px; }
+  #app .spiritual-report-viewbar .seg-btn { padding-inline: 3px; min-width: 0; white-space: normal; }
+  #app .spiritual-report-viewbar .spiritual-display-control .lucide { display: none; }
+  #app #spiritual-sub-report .report-period-selector > button { font-size: calc(11px * var(--report-font-scale)) !important; }
+}
+@media (max-width: 480px) {
+  #app .history-view-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app .spiritual-report-viewbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; }
+  #app .spiritual-report-viewbar .spiritual-report-edit-toggle { width: 44px; padding: 0; }
+  #app .spiritual-report-viewbar .spiritual-report-edit-toggle span { display: none; }
+  #app .spiritual-report-viewbar .seg-btn { font-size: calc(11px * var(--report-font-scale)); }
+  #app .spiritual-report-options .spiritual-prayer-filter { display: flex; flex-wrap: wrap; }
+  #app .spiritual-prayer-filter button { min-width: 44px; flex: 1; }
 }

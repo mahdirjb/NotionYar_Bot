@@ -1,5 +1,5 @@
 // app/static/app.js
-// NotionYar Telegram Mini App v6.28.0
+// NotionYar Telegram Mini App
 
 (function () {
   const tg = window.Telegram?.WebApp;
@@ -1222,7 +1222,7 @@
     selectedSpan.textContent = `${opt.title} (${opt.desc})`;
 
     if (dropdown) {
-      dropdown.querySelectorAll(".custom-dropdown-item").forEach(item => {
+      getDropdownMenu(dropdown)?.querySelectorAll(".custom-dropdown-item").forEach(item => {
         item.classList.toggle("active", item.getAttribute("data-value") === role);
       });
     }
@@ -1236,8 +1236,8 @@
 
     trigger.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
+      if (dropdown.classList.contains("open")) closeDropdown(dropdown);
+      else openDropdown(dropdown, trigger);
       haptic("light");
     });
 
@@ -1246,7 +1246,7 @@
         e.stopPropagation();
         const val = item.getAttribute("data-value");
         setAdminRoleDropdown(val);
-        dropdown.classList.remove("open");
+        closeDropdown(dropdown);
         trigger.setAttribute("aria-expanded", "false");
         haptic("selection");
       });
@@ -1254,7 +1254,7 @@
 
     document.addEventListener("click", (e) => {
       if (!dropdown.contains(e.target)) {
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
       }
     });
   }
@@ -1379,8 +1379,18 @@
   }
 
   // Auto-expand Textareas (no ugly resize handle, matches content height)
+  function fitJournalNote() {
+    const field = document.getElementById("habitNotes");
+    if (!field?.clientWidth) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.max(44, field.scrollHeight + 2)}px`;
+  }
+  document.getElementById("habitNotes").addEventListener("input", fitJournalNote);
+  window.addEventListener("resize", fitJournalNote);
+
   function autoExpandTextareas() {
-    document.querySelectorAll("textarea").forEach((el) => {
+    fitJournalNote();
+    document.querySelectorAll("textarea:not(#habitNotes)").forEach((el) => {
       const resize = () => {
         el.style.height = "auto";
         el.style.height = Math.max(el.scrollHeight, 42) + "px";
@@ -1570,11 +1580,11 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (document.getElementById("persianDateModal")?.open) return;
-    document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach(closeHistoryDropdown);
-    document.querySelectorAll(".custom-dropdown.open").forEach((item) => {
-      item.classList.remove("open");
-      item.querySelector(".custom-dropdown-trigger")?.setAttribute("aria-expanded", "false");
-    });
+    const opened = document.querySelector(".custom-dropdown.open");
+    if (opened) {
+      closeFilterMenus();
+      opened.querySelector(".custom-dropdown-trigger")?.focus({ preventScroll: true });
+    }
   });
 
   // ==========================================
@@ -1866,7 +1876,7 @@
     if (!(target instanceof Element)) return false;
     if (target.closest(
       "button, a, input, select, textarea, [role='button'], [role='listbox'], "
-      + ".custom-dropdown, .reports-section-nav, .report-period-selector, "
+      + ".day-picker, .custom-dropdown, .reports-section-nav, .report-period-selector, "
       + ".advanced-report-presets, .segmented-control, .bottom-nav, dialog, [role='dialog']"
     )) return true;
 
@@ -2039,6 +2049,7 @@
     function selectSubtab(button) {
       setSegmentSelection(buttons, button);
       sections.forEach((section) => section.classList.toggle("active", section.id === button.dataset.subtab));
+      if (button.dataset.subtab === "habit-sub-journal") fitJournalNote();
     }
 
     const savedSubtab = sessionStorage.getItem(savedKey);
@@ -2077,6 +2088,166 @@
   // ==========================================
   // 3. PERSIAN DATE PICKER MODAL
   // ==========================================
+  // Keep the select as the value, form control and accessible label. Use one
+  // anchored list for static fields, dynamically rendered forms and calendars.
+  const optionList = document.createElement("div");
+  optionList.id = "appOptionList";
+  optionList.className = "option-list";
+  optionList.setAttribute("role", "listbox");
+  optionList.tabIndex = -1;
+  if (optionList.showPopover) optionList.popover = "manual";
+  let optionField = null;
+  let optionCursor = -1;
+  let typed = "";
+  let typedAt = 0;
+
+  function closeOptions(restoreFocus = false) {
+    if (!optionField) return;
+    const field = optionField;
+    optionField = null;
+    field.setAttribute("aria-expanded", "false");
+    field.removeAttribute("aria-controls");
+    if (optionList.isConnected) optionList.hidePopover?.();
+    optionList.remove();
+    if (restoreFocus && field.isConnected) field.focus({ preventScroll: true });
+  }
+
+  function pointOption(index) {
+    const item = optionList.children[index];
+    if (!item) return;
+    optionList.children[optionCursor]?.classList.remove("pointed");
+    optionCursor = index;
+    item.classList.add("pointed");
+    optionList.setAttribute("aria-activedescendant", item.id);
+    if (item.offsetTop < optionList.scrollTop) optionList.scrollTop = item.offsetTop;
+    if (item.offsetTop + item.offsetHeight > optionList.scrollTop + optionList.clientHeight) {
+      optionList.scrollTop = item.offsetTop + item.offsetHeight - optionList.clientHeight;
+    }
+  }
+
+  function chooseOption(index) {
+    const field = optionField;
+    const item = optionList.children[index];
+    if (!field || !item || item.getAttribute("aria-disabled") === "true") return;
+    const changed = field.selectedIndex !== index;
+    closeOptions(true);
+    if (!changed) return;
+    field.selectedIndex = index;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function toggleOptions(field) {
+    if (field === optionField) return closeOptions(true);
+    closeOptions();
+    closeFilterMenus();
+    headerTools.open = false;
+    if (!field.options.length) return;
+    const dialog = field.closest("dialog[open], :fullscreen, .spiritual-report-fullscreen");
+    const current = field.selectedIndex;
+    optionField = field;
+    optionCursor = -1;
+    typed = "";
+    optionList.replaceChildren(...Array.from(field.options, (option, index) => {
+      const item = document.createElement("div");
+      item.id = `appChoice-${index}`;
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(index === current));
+      item.setAttribute("aria-disabled", String(option.matches(":disabled")));
+      item.hidden = option.hidden;
+      item.textContent = option.label;
+      return item;
+    }));
+    optionList.setAttribute("aria-label", field.getAttribute("aria-label") || field.labels?.[0]?.firstChild?.textContent?.trim() || "انتخاب گزینه");
+    field.setAttribute("aria-controls", optionList.id);
+    field.setAttribute("aria-expanded", "true");
+    (dialog || document.body).append(optionList);
+    optionList.showPopover?.();
+    placePortalMenu(optionList, field, { minWidth: 148, avoidBottomNav: !dialog });
+    optionList.focus({ preventScroll: true });
+    optionList.scrollTop = 0;
+    const selected = optionList.children[current];
+    if (selected) optionList.scrollTop = selected.offsetTop - (optionList.clientHeight - selected.offsetHeight) / 2;
+    pointOption(current);
+  }
+
+  function singleSelect(target) {
+    return target instanceof HTMLSelectElement && !target.matches(":disabled") && !target.multiple && target.size <= 1;
+  }
+  // Stop the platform picker before its default mouse/touch action. A drag
+  // over a field should still scroll the page without opening a list.
+  let fieldTouch;
+  document.addEventListener("touchstart", (event) => {
+    const touch = event.touches[0];
+    fieldTouch = event.touches.length === 1 && singleSelect(event.target)
+      ? { clientX: touch.clientX, clientY: touch.clientY, field: event.target } : null;
+  }, { capture: true, passive: true });
+  document.addEventListener("touchcancel", () => { fieldTouch = null; }, { capture: true, passive: true });
+  document.addEventListener("touchend", (event) => {
+    if (fieldTouch?.field !== event.target || !singleSelect(event.target)) return;
+    const end = event.changedTouches[0];
+    const start = fieldTouch;
+    fieldTouch = null;
+    if (!end || Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) > 9) return;
+    event.preventDefault();
+    toggleOptions(event.target);
+  }, { capture: true, passive: false });
+  document.addEventListener("mousedown", (event) => {
+    if (event.button === 0 && singleSelect(event.target)) event.preventDefault();
+  }, true);
+  document.addEventListener("click", (event) => {
+    if (!singleSelect(event.target)) return;
+    event.preventDefault();
+    toggleOptions(event.target);
+  }, true);
+  optionList.addEventListener("click", (event) => {
+    const item = event.target.closest('[role="option"]');
+    if (item) chooseOption(Array.prototype.indexOf.call(optionList.children, item));
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (optionField && event.target !== optionField && !optionList.contains(event.target)) closeOptions();
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    if (!optionField) {
+      if (singleSelect(event.target) && ["Enter", " ", "ArrowUp", "ArrowDown", "F4"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleOptions(event.target);
+      }
+      return;
+    }
+    if (event.key === "Tab") return closeOptions(true);
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") return closeOptions(true);
+    if (event.key === "Enter" || event.key === " ") return chooseOption(optionCursor);
+    const items = Array.from(optionList.children);
+    const valid = (item) => !item.hidden && item.getAttribute("aria-disabled") !== "true";
+    const step = ["ArrowUp", "End"].includes(event.key) ? -1 : 1;
+    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      let index = event.key === "Home" ? -1 : event.key === "End" ? items.length : optionCursor;
+      while (items[index += step]) if (valid(items[index])) return pointOption(index);
+    } else if (event.key.length === 1) {
+      const now = performance.now();
+      typed = (now - typedAt < 650 ? typed : "") + event.key.toLowerCase();
+      typedAt = now;
+      const index = items.findIndex(item => valid(item) && item.textContent.toLowerCase().startsWith(typed));
+      if (index >= 0) pointOption(index);
+    }
+  }, true);
+  document.addEventListener("close", (event) => {
+    if (optionField && event.target.contains(optionField)) closeOptions();
+  }, true);
+  document.addEventListener("scroll", (event) => {
+    if (optionField && !optionList.contains(event.target)) closeOptions();
+  }, { capture: true, passive: true });
+  window.addEventListener("resize", () => {
+    closeOptions();
+    closeFilterMenus();
+  });
+  window.visualViewport?.addEventListener("resize", () => closeOptions(), { passive: true });
+
   function placePortalMenu(menu, trigger, options = {}) {
     if (!menu || !trigger) return;
     const rect = trigger.getBoundingClientRect();
@@ -2100,8 +2271,8 @@
     }
     const gap = options.gap ?? 6;
     const edge = options.edge ?? 8;
-    const width = Math.min(rect.width, viewportWidth - edge * 2);
-    const left = Math.max(viewportLeft + edge, Math.min(rect.left, viewportRight - width - edge));
+    const width = Math.min(Math.max(rect.width, options.minWidth || 0), viewportWidth - edge * 2);
+    const left = Math.max(viewportLeft + edge, Math.min(rect.right - width, viewportRight - width - edge));
     const maxHeight = Math.min(options.maxHeight || 280, viewportBottom - viewportTop - edge * 2);
 
     ["inset", "inset-inline", "inset-block", "right", "bottom", "margin", "transform"].forEach((property) => {
@@ -2123,10 +2294,12 @@
     if (placement === "auto") placement = spaceBelow >= Math.min(actualHeight, 150) || spaceBelow >= spaceAbove ? "below" : "above";
     if (placement === "above" && spaceAbove < Math.min(actualHeight, 80) && spaceBelow > spaceAbove) placement = "below";
     if (placement === "below" && spaceBelow < Math.min(actualHeight, 80) && spaceAbove > spaceBelow) placement = "above";
-    const top = placement === "above"
-      ? Math.max(viewportTop + edge, rect.top - actualHeight - gap)
-      : Math.min(viewportBottom - actualHeight - edge, rect.bottom + gap);
-
+    const available = Math.max(44, placement === "above" ? spaceAbove : spaceBelow);
+    const height = Math.min(actualHeight, available);
+    const top = placement === "above" ? rect.top - height - gap : rect.bottom + gap;
+    menu.dataset.placement = placement;
+    menu.style.setProperty("margin", "0", "important");
+    menu.style.setProperty("max-height", `${height}px`, "important");
     menu.style.setProperty("top", `${top}px`, "important");
     menu.style.removeProperty("visibility");
   }
@@ -2163,12 +2336,13 @@
     const today = getDateFromOffset(0);
     const fullDate = formatIsoToJalaliWithWeekday(selected);
     const weekdays = ["یک", "دو", "سه", "چهار", "پنج", "جمعه", "شنبه"];
-    const days = [-2, -1, 0, 1, 2].map((offset) => {
+    // Three extra days at each end keep the strip filled while dragging.
+    const days = Array.from({ length: 11 }, (_, i) => i - 5).map((offset) => {
       const iso = shiftIsoDate(selected, offset);
       const weekday = weekdays[new Date(iso + "T12:00:00Z").getUTCDay()];
       const [, , day] = gregorianToJalali(...iso.split("-").map(Number));
       const label = formatIsoToJalaliWithWeekday(iso);
-      return `<button type="button" data-iso="${iso}" aria-label="${label}" aria-pressed="${iso === selected}"
+      return `<button type="button" data-iso="${iso}" data-offset="${offset}" ${Math.abs(offset) > 2 ? "inert" : ""} aria-label="${label}" aria-pressed="${iso === selected}"
         ${iso === today ? 'aria-current="date"' : ""}>
         <span class="day-short">${iso === today ? "امروز" : weekday}</span>
         <span class="day-long">${iso === today ? "امروز" : label.split(" ")[0]}</span>
@@ -2176,20 +2350,92 @@
       </button>`;
     });
     picker.innerHTML = `
-      <div class="day-heading">
+      <div class="day-heading" aria-live="polite">
         <button type="button" data-calendar aria-label="تقویم شمسی، ${fullDate}">
           <i data-lucide="calendar-days" aria-hidden="true"></i><span>${fullDate}</span>
         </button>
         <button type="button" data-iso="${today}" class="day-return" ${today === selected ? "hidden" : ""}>امروز</button>
       </div>
-      <div class="day-strip">${days.join("")}</div>`;
+      <div class="day-viewport"><div class="day-strip">${days.join("")}</div></div>`;
   }
 
   document.querySelectorAll("[data-day-picker]").forEach((picker) => {
+    const target = picker.dataset.dayPicker;
+    let drag = null;
+    let moved = false;
+    const strip = () => picker.querySelector(".day-strip");
+    const stride = () => {
+      const [first, second] = strip().children;
+      return Math.abs(first.getBoundingClientRect().left - second.getBoundingClientRect().left);
+    };
+
+    function changeDay(delta, offset = 0, focus = false) {
+      if (delta) {
+        applyPersianDate(target, shiftIsoDate(getDatePickerValue(target), delta));
+        if (focus) picker.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        haptic("light");
+      }
+      const row = strip();
+      row.style.removeProperty("--day-drag");
+      if (offset && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        row.animate?.([{ translate: `${offset}px` }, { translate: "0px" }],
+          { duration: 170, easing: "cubic-bezier(.22, 1, .36, 1)" });
+      }
+    }
+
+    picker.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || !event.isPrimary || !strip()) return;
+      moved = false;
+      strip().getAnimations?.().forEach((animation) => animation.cancel());
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, step: stride(), dx: 0 };
+    });
+    picker.addEventListener("pointermove", (event) => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!moved) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+        moved = true;
+        picker.setPointerCapture(event.pointerId);
+      }
+      drag.dx = Math.sign(dx) * Math.min(Math.abs(dx), drag.step * 3);
+      strip().style.setProperty("--day-drag", `${drag.dx}px`);
+      const day = dragDelta(drag.dx, drag.step);
+      for (const button of strip().children) {
+        button.classList.toggle("drag-current", Number(button.dataset.offset) === day);
+      }
+      strip().classList.add("dragging");
+    });
+    function dragDelta(dx, step) {
+      if (!step || Math.abs(dx) < Math.min(step * .42, 36)) return 0;
+      return Math.sign(dx) * Math.max(1, Math.round(Math.abs(dx) / step));
+    }
+    function settle(event) {
+      if (drag?.id !== event.pointerId) return;
+      const { dx, step } = drag;
+      drag = null;
+      if (!moved) return;
+      strip().classList.remove("dragging");
+      const delta = event.type === "pointerup" ? dragDelta(dx, step) : 0;
+      changeDay(delta, dx - delta * step);
+    }
+    picker.addEventListener("pointerup", settle);
+    picker.addEventListener("pointercancel", settle);
+    // Touch starts with implicit capture on the tapped day. Transferring
+    // capture to the picker also emits a bubbling loss from that child.
+    picker.addEventListener("lostpointercapture", (event) => {
+      if (event.target === picker) settle(event);
+    });
+    picker.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      changeDay(event.key === "ArrowLeft" ? 1 : -1, 0, true);
+    });
     picker.addEventListener("click", (event) => {
+      if (moved && event.detail) { event.preventDefault(); return; }
       const button = event.target.closest("button");
       if (!button) return;
-      const target = picker.dataset.dayPicker;
       if (button.hasAttribute("data-calendar")) {
         openPersianDatePicker(target);
       } else if (button.dataset.iso !== getDatePickerValue(target)) {
@@ -2675,14 +2921,14 @@
         if (!item.has_data) return;
 
         let statusClass = "good";
-        let statusText = "به‌موقع و عادی";
+        let statusText = "به‌موقع";
         if (item.badge === "🟡") {
           statusClass = "near";
-          statusText = "نزدیک به موعد";
+          statusText = "نزدیک موعد";
           nearCnt++;
         } else if (item.badge === "🔴") {
           statusClass = "overdue";
-          statusText = "زمانشه / گذشته از موعد";
+          statusText = "موعد رسیده";
           overdueCnt++;
         } else {
           goodCnt++;
@@ -2697,15 +2943,15 @@
 
         card.innerHTML = `
           <div class="radar-top">
-            <span class="radar-name"><span>${item.emoji}</span> <span>${tName}</span></span>
-            <span class="radar-status-pill ${statusClass}">${item.badge} ${statusText}</span>
+            <span class="radar-name"><span>${escapeReportText(item.emoji)}</span> <span>${escapeReportText(tName)}</span></span>
+            <span class="radar-status-pill ${statusClass}">${statusText}</span>
           </div>
           <div class="radar-details">
-            <span class="stealth-blur-target">📅 آخرین بار: <b>${toPersianDigits(item.days_ago)} روز پیش</b> (${toPersianDigits(item.last_date_shamsi)})</span>
-            <span>⏱️ میانگین: <b>${item.avg_interval ? `هر ${toPersianDigits(item.avg_interval)} روز` : "—"}</b></span>
+            <span class="stealth-blur-target">آخرین ثبت <b>${Number(item.days_ago) === 0 ? "امروز" : toPersianDigits(item.days_ago) + " روز پیش"}</b> (${toPersianDigits(item.last_date_shamsi)})</span>
+            <span>میانگین <b>${item.avg_interval ? `هر ${toPersianDigits(item.avg_interval)} روز` : "—"}</b></span>
           </div>
           <div class="radar-dates stealth-blur-target">
-            <span style="font-size:10px; color:var(--hint-color); align-self:center;">دفعات اخیر:</span>
+            <span>ثبت‌های اخیر</span>
             ${datesHtml}
           </div>
         `;
@@ -2724,33 +2970,76 @@
   // ==========================================
   // 🌿 LIFE TRACKER CUSTOM DROPDOWNS & HISTORY
   // ==========================================
-  function getHistoryDropdownMenu(dropdown) {
+  function getDropdownMenu(dropdown) {
     if (!dropdown) return null;
-    if (!dropdown._historyMenu) dropdown._historyMenu = dropdown.querySelector(".custom-dropdown-menu");
-    return dropdown._historyMenu;
+    if (!dropdown._dropdownMenu) dropdown._dropdownMenu = dropdown.querySelector(".custom-dropdown-menu");
+    return dropdown._dropdownMenu;
   }
 
-  function closeHistoryDropdown(dropdown) {
+  function closeDropdown(dropdown) {
     if (!dropdown) return;
     dropdown.classList.remove("open");
     dropdown.querySelector(".custom-dropdown-trigger")?.setAttribute("aria-expanded", "false");
-    const menu = getHistoryDropdownMenu(dropdown);
-    menu?.classList.remove("history-filter-portal-menu");
-    if (menu) menu.style.cssText = "";
+    const menu = getDropdownMenu(dropdown);
+    if (menu?.classList.contains("history-filter-portal-menu")) {
+      menu.classList.remove("history-filter-portal-menu");
+      menu.style.cssText = "";
+      dropdown.appendChild(menu);
+    }
   }
 
-  function openHistoryDropdown(dropdown, trigger) {
-    document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach((other) => {
-      if (other !== dropdown) closeHistoryDropdown(other);
-    });
-    const menu = getHistoryDropdownMenu(dropdown);
+  function closeFilterMenus() {
+    document.querySelectorAll(".custom-dropdown.open").forEach(closeDropdown);
+  }
+
+  function openDropdown(dropdown, trigger) {
+    closeOptions();
+    closeFilterMenus();
+    const menu = getDropdownMenu(dropdown);
     if (!menu) return;
     dropdown.classList.add("open");
-    if (menu.parentElement !== document.body) document.body.appendChild(menu);
+    const host = dropdown.closest(":fullscreen, .spiritual-report-fullscreen") || document.body;
+    host.appendChild(menu);
     menu.classList.add("history-filter-portal-menu");
     placePortalMenu(menu, trigger, { placement: "auto", maxHeight: 280, zIndex: 1000, avoidBottomNav: true });
     trigger.setAttribute("aria-expanded", "true");
+    menu.querySelectorAll(".custom-dropdown-item").forEach((item) => {
+      item.tabIndex = -1;
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(item.classList.contains("active")));
+    });
+    if (menu.id) trigger.setAttribute("aria-controls", menu.id);
+    menu.setAttribute("role", "listbox");
   }
+
+  document.addEventListener("keydown", (event) => {
+    const trigger = event.target.closest(".custom-dropdown-trigger");
+    const item = event.target.closest(".history-filter-portal-menu .custom-dropdown-item");
+    if (!trigger && !item) return;
+    if (event.key === "Tab") {
+      const owner = document.querySelector(".custom-dropdown.open");
+      if (owner) {
+        closeDropdown(owner);
+        owner.querySelector(".custom-dropdown-trigger")?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (item && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      const button = document.querySelector(".custom-dropdown.open .custom-dropdown-trigger");
+      item.click();
+      button?.focus({ preventScroll: true });
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    if (trigger && !trigger.closest(".custom-dropdown").classList.contains("open")) trigger.click();
+    const options = Array.from(document.querySelectorAll(".history-filter-portal-menu .custom-dropdown-item:not([hidden])"));
+    const index = item ? options.indexOf(item) : options.findIndex((entry) => entry.classList.contains("active"));
+    const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 :
+      item ? index + (event.key === "ArrowDown" ? 1 : -1) : Math.max(0, index);
+    options[next]?.focus();
+  });
 
   function initLifeHistoryFilterDropdown() {
     const dropdown = document.getElementById("lifeHistoryFilterDropdown");
@@ -2759,14 +3048,14 @@
 
     trigger.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
+      if (dropdown.classList.contains("open")) closeDropdown(dropdown);
+      else openDropdown(dropdown, trigger);
       haptic("light");
     });
 
     document.addEventListener("click", (e) => {
       if (!dropdown.contains(e.target)) {
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
       }
     });
   }
@@ -2804,7 +3093,7 @@
 
         menu.querySelectorAll(".custom-dropdown-item").forEach((it) => it.classList.remove("active"));
         item.classList.add("active");
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
         const trigger = document.getElementById("lifeHistoryFilterTrigger");
         if (trigger) trigger.setAttribute("aria-expanded", "false");
 
@@ -2842,7 +3131,7 @@
         if (selectedSpan) selectedSpan.textContent = item.querySelector(".item-title")?.textContent || "🎛️ تمام حالت‌ها";
         menu.querySelectorAll(".custom-dropdown-item").forEach((entry) => entry.classList.remove("active"));
         item.classList.add("active");
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
         lifeHistoryPage = 1;
         renderFilteredLifeHistory();
       });
@@ -2856,12 +3145,12 @@
     dropdown.dataset.ready = "1";
     trigger.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
+      if (dropdown.classList.contains("open")) closeDropdown(dropdown);
+      else openDropdown(dropdown, trigger);
     });
     document.addEventListener("click", (event) => {
       if (!dropdown.contains(event.target)) {
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
       }
     });
   }
@@ -2877,8 +3166,8 @@
 
     trigger.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
+      if (dropdown.classList.contains("open")) closeDropdown(dropdown);
+      else openDropdown(dropdown, trigger);
       haptic("light");
     });
     menu.querySelectorAll(".custom-dropdown-item").forEach((item) => {
@@ -2888,13 +3177,13 @@
         selectedSpan.textContent = item.querySelector(".item-title")?.textContent || "🕒 جدیدترین";
         menu.querySelectorAll(".custom-dropdown-item").forEach((entry) => entry.classList.remove("active"));
         item.classList.add("active");
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
         hiddenInput.dispatchEvent(new Event("change", { bubbles: true }));
         haptic("selection");
       });
     });
     document.addEventListener("click", (event) => {
-      if (!dropdown.contains(event.target)) closeHistoryDropdown(dropdown);
+      if (!dropdown.contains(event.target)) closeDropdown(dropdown);
     });
   }
 
@@ -2909,8 +3198,8 @@
 
     trigger.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (dropdown.classList.contains("open")) closeHistoryDropdown(dropdown);
-      else openHistoryDropdown(dropdown, trigger);
+      if (dropdown.classList.contains("open")) closeDropdown(dropdown);
+      else openDropdown(dropdown, trigger);
       haptic("light");
     });
 
@@ -2924,7 +3213,7 @@
 
         menu.querySelectorAll(".custom-dropdown-item").forEach((it) => it.classList.remove("active"));
         item.classList.add("active");
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
 
         haptic("selection");
         if (customRow) {
@@ -2937,7 +3226,7 @@
 
     document.addEventListener("click", (e) => {
       if (!dropdown.contains(e.target)) {
-        closeHistoryDropdown(dropdown);
+        closeDropdown(dropdown);
       }
     });
   }
@@ -2951,7 +3240,7 @@
 
     const closeHistoryMenusOnScroll = (event) => {
       if (event.target instanceof Element && event.target.closest(".history-filter-portal-menu")) return;
-      document.querySelectorAll(".history-filter-grid .custom-dropdown.open").forEach(closeHistoryDropdown);
+      closeFilterMenus();
     };
     window.addEventListener("scroll", closeHistoryMenusOnScroll, { passive: true });
     document.addEventListener("scroll", closeHistoryMenusOnScroll, { passive: true, capture: true });
@@ -2960,11 +3249,9 @@
 
     const filtersPanel = document.getElementById("lifeHistoryFiltersPanel");
     filtersPanel?.addEventListener("toggle", () => {
-      const state = filtersPanel.querySelector(".history-filter-state");
-      if (state) state.textContent = filtersPanel.open ? "فیلترها باز هستند" : "برای نمایش گزینه‌ها باز کنید";
       if (!filtersPanel.open) {
         ["lifeHistoryFilterDropdown", "lifeHistoryPeriodDropdown", "lifeHistoryModeDropdown", "lifeHistorySortDropdown"].forEach((id) => {
-          closeHistoryDropdown(document.getElementById(id));
+          closeDropdown(document.getElementById(id));
         });
       }
     });
@@ -3040,42 +3327,17 @@
 
     const allowedPageSizes = [10, 20, 50, 100];
     if (!allowedPageSizes.includes(lifeHistoryPageSize)) lifeHistoryPageSize = 20;
-    const pageSizeDropdown = document.getElementById("lifeHistoryPageSizeDropdown");
-    const pageSizeTrigger = document.getElementById("lifeHistoryPageSizeTrigger");
-    const pageSizeMenu = document.getElementById("lifeHistoryPageSizeMenu");
+    const pageSize = document.getElementById("lifeHistoryPageSize");
     const setLifePageSize = (value) => {
       const nextSize = Number(value);
       lifeHistoryPageSize = allowedPageSizes.includes(nextSize) ? nextSize : 20;
       localStorage.setItem("notionyar_life_history_page_size", String(lifeHistoryPageSize));
-      const label = document.getElementById("lifeHistoryPageSizeLabel");
-      if (label) label.textContent = `${toPersianDigits(lifeHistoryPageSize)} مورد`;
-      pageSizeMenu?.querySelectorAll("[data-life-page-size]").forEach((item) => item.classList.toggle("active", Number(item.dataset.lifePageSize) === lifeHistoryPageSize));
+      pageSize.value = String(lifeHistoryPageSize);
       lifeHistoryPage = 1;
       renderFilteredLifeHistory();
     };
     setLifePageSize(lifeHistoryPageSize);
-    pageSizeTrigger?.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const open = Boolean(pageSizeMenu?.hidden);
-      if (pageSizeMenu) pageSizeMenu.hidden = !open;
-      pageSizeDropdown?.classList.toggle("open", open);
-      pageSizeTrigger.setAttribute("aria-expanded", String(open));
-    });
-    pageSizeMenu?.addEventListener("click", (event) => {
-      const option = event.target.closest("[data-life-page-size]");
-      if (!option) return;
-      setLifePageSize(option.dataset.lifePageSize);
-      pageSizeMenu.hidden = true;
-      pageSizeDropdown?.classList.remove("open");
-      pageSizeTrigger?.setAttribute("aria-expanded", "false");
-    });
-    document.addEventListener("click", (event) => {
-      if (!pageSizeDropdown?.contains(event.target) && pageSizeMenu) {
-        pageSizeMenu.hidden = true;
-        pageSizeDropdown.classList.remove("open");
-        pageSizeTrigger?.setAttribute("aria-expanded", "false");
-      }
-    });
+    pageSize.addEventListener("change", () => setLifePageSize(pageSize.value));
   }
 
   // ==========================================
@@ -3526,7 +3788,9 @@
     if (dateIso !== currentHabitDateIso) return;
     const requestId = ++habitRequestId;
     const container = document.getElementById("habitsGroupedContainer");
-    document.querySelector("#journalDate span").textContent = formatIsoToJalaliWithWeekday(dateIso);
+    const dayLabel = formatIsoToJalaliWithWeekday(dateIso);
+    document.querySelector("#journalDate span").textContent = dayLabel;
+    document.getElementById("habitManagementDate").textContent = dayLabel;
     const journal = document.getElementById("journalStatus");
     if (dataCache.habits.has(dateIso)) {
       habitDayData = dataCache.habits.get(dateIso);
@@ -3697,7 +3961,7 @@
           detailBox.className = "habit-inline-detail-box";
           const currentVal = habitDayData?.quran_detail || "";
           detailBox.innerHTML = `
-            <input type="text" class="habit-inline-input" placeholder="📖 صفحه، سوره یا آیات خوانده‌شده..." value="${escapeReportText(currentVal)}">
+            <input type="text" class="habit-inline-input" placeholder="نام سوره، صفحه یا آیات" value="${escapeReportText(currentVal)}">
             <button type="button" class="btn-inline-save">ذخیره</button>
           `;
 
@@ -3751,7 +4015,7 @@
           detailBox.className = "habit-inline-detail-box";
           const currentVal = habitDayData?.book_detail || "";
           detailBox.innerHTML = `
-            <input type="text" class="habit-inline-input" placeholder="📚 نام کتاب، فصل یا صفحات مطالعه‌شده..." value="${escapeReportText(currentVal)}">
+            <input type="text" class="habit-inline-input" placeholder="نام کتاب، فصل یا صفحه‌ها" value="${escapeReportText(currentVal)}">
             <button type="button" class="btn-inline-save">ذخیره</button>
           `;
 
@@ -3805,8 +4069,13 @@
           toggle.type = "button";
           toggle.className = "habit-detail-toggle";
           toggle.setAttribute("aria-expanded", "false");
-          toggle.innerHTML = '<span>جزئیات</span><i data-lucide="chevron-down"></i>';
+          toggle.setAttribute("aria-label", `جزئیات ${h.name}`);
+          toggle.title = "جزئیات";
+          toggle.innerHTML = '<i data-lucide="notebook-pen"></i><span>جزئیات</span><i data-lucide="chevron-down"></i>';
           const detailBox = card.querySelector(".habit-inline-detail-box");
+          detailBox.id = `habit-detail-${h.key}`;
+          toggle.setAttribute("aria-controls", detailBox.id);
+          detailBox.querySelector("input").setAttribute("aria-label", `جزئیات ${h.name}`);
           const actions = card.querySelector(".habit-actions-inline");
           if (actions) actions.appendChild(toggle);
           else card.insertBefore(toggle, detailBox);
@@ -4272,8 +4541,8 @@
       const periodLabel = matrix.period_label || "بازه انتخابی";
       const rankingTitle = document.getElementById("habitRankingTitle");
       const matrixTitle = document.getElementById("habitMatrixTitle");
-      if (rankingTitle) rankingTitle.textContent = `رتبه‌بندی کامل عادت‌ها در ${periodLabel}`;
-      if (matrixTitle) matrixTitle.textContent = `ماتریس کامل مداومت در ${periodLabel}`;
+      if (rankingTitle) rankingTitle.textContent = `درصد انجام عادت‌ها در ${periodLabel}`;
+      if (matrixTitle) matrixTitle.textContent = `جدول مداومت در ${periodLabel}`;
 
       document.getElementById("overallCurrentStreak").textContent = `${toPersianDigits(streaks.overall?.current || 0)} روز`;
       document.getElementById("overallBestStreak").textContent = `${toPersianDigits(streaks.overall?.best || 0)} روز`;
@@ -4294,7 +4563,7 @@
               <div class="ranking-bar-fill" style="width:${Math.round(item.pct)}%;"></div>
             </div>
           </div>
-          <span style="font-weight:800; color:var(--button-color); font-size:13px;">${toPersianDigits(Math.round(item.pct))}٪</span>
+          <span class="ranking-value">${toPersianDigits(Math.round(item.pct))}٪</span>
         `;
         rankList.appendChild(div);
       });
@@ -4501,8 +4770,8 @@
   const gratitudeSelected = document.getElementById("gratitudeTagSelected");
   gratitudeTrigger?.addEventListener("click", (event) => {
     event.stopPropagation();
-    const open = gratitudeDropdown?.classList.toggle("open");
-    gratitudeTrigger.setAttribute("aria-expanded", String(Boolean(open)));
+    if (gratitudeDropdown.classList.contains("open")) closeDropdown(gratitudeDropdown);
+    else openDropdown(gratitudeDropdown, gratitudeTrigger);
   });
   gratitudeMenu?.querySelectorAll(".custom-dropdown-item").forEach((item) => {
     item.addEventListener("click", (event) => {
@@ -4511,14 +4780,14 @@
       if (gratitudeHidden) gratitudeHidden.value = currentGratitudeTag;
       if (gratitudeSelected) gratitudeSelected.textContent = item.querySelector(".item-title")?.textContent || currentGratitudeTag;
       gratitudeMenu.querySelectorAll(".custom-dropdown-item").forEach((entry) => entry.classList.toggle("active", entry === item));
-      gratitudeDropdown?.classList.remove("open");
+      closeDropdown(gratitudeDropdown);
       gratitudeTrigger?.setAttribute("aria-expanded", "false");
       haptic("light");
     });
   });
   document.addEventListener("click", (event) => {
     if (gratitudeDropdown && !gratitudeDropdown.contains(event.target)) {
-      gratitudeDropdown.classList.remove("open");
+      closeDropdown(gratitudeDropdown);
       gratitudeTrigger?.setAttribute("aria-expanded", "false");
     }
   });
@@ -5193,7 +5462,7 @@
     else if (customIso) text = customIso === getDateFromOffset(0) ? `امروز (${formatIsoToJalaliWithWeekday(customIso)})` : formatIsoToJalaliWithWeekday(customIso);
 
     const badge = document.getElementById("quranSelectedDateBadge");
-    if (badge) badge.textContent = `📅 تاریخ: ${text}`;
+    if (badge) badge.textContent = text;
   }
 
   async function loadSpiritualDay(dateIso, { preserveNotes = false } = {}) {
@@ -5861,14 +6130,14 @@
       container.innerHTML = "";
       entries.forEach((item) => {
         const div = document.createElement("div");
-        div.className = "timeline-item stealth-blur-target";
+        div.className = "reading-entry stealth-blur-target";
         div.innerHTML = `
           <div>
-            <div style="font-weight:700; font-size:13px;">📖 ${item.name}</div>
-            <div style="font-size:12px; color:var(--button-color); margin-top:2px;">صفحات: <b>${toPersianDigits(item.pages)}</b></div>
-            <div style="font-size:11px; color:var(--hint-color); margin-top:2px;">📅 ${toPersianDigits(item.shamsi_date || item.date_iso)}</div>
+            <strong>${escapeReportText(item.name || "تلاوت قرآن")}</strong>
+            <span>${escapeReportText(toPersianDigits(item.pages))}</span>
+            <time>${escapeReportText(toPersianDigits(item.shamsi_date || item.date_iso))}</time>
           </div>
-          <button type="button" class="btn-text-action btn-del-quran" style="color:var(--danger-color);" data-id="${item.id}" aria-label="حذف رکورد تلاوت" title="حذف این رکورد"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+          <button type="button" class="btn-text-action btn-del-quran" aria-label="حذف تلاوت" title="حذف تلاوت"><i data-lucide="trash-2" aria-hidden="true"></i></button>
         `;
 
         div.querySelector(".btn-del-quran")?.addEventListener("click", async (e) => {
@@ -6161,15 +6430,15 @@
       </div>
       <div class="sp-stat-card">
         <span class="sp-stat-value">${toPersianDigits(perfectDays)} روز</span>
-        <span class="sp-stat-label">روزهای کامل در انتخاب فعلی</span>
+        <span class="sp-stat-label">روزهای کامل</span>
       </div>
       <div class="sp-stat-card">
         <span class="sp-stat-value sp-stat-success">${toPersianDigits(totalAda)}</span>
-        <span class="sp-stat-label">مجموع نمازهای اداء</span>
+        <span class="sp-stat-label">نمازهای به‌موقع</span>
       </div>
       <div class="sp-stat-card">
         <span class="sp-stat-value sp-stat-warning">${toPersianDigits(totalQaza)}</span>
-        <span class="sp-stat-label">مجموع نمازهای قضاء</span>
+        <span class="sp-stat-label">نمازهای قضا</span>
       </div>
     `;
     renderQazaDays(document.getElementById("spiritualQazaDays"), report.daily_salah, prayerKeys);
@@ -6181,7 +6450,7 @@
       return `
         <div class="sp-bar-item">
           <div class="sp-bar-header">
-            <span>${meta.emoji} ${meta.name} (اداء: ${toPersianDigits(item.ada || 0)} | قضاء: ${toPersianDigits(item.qaza || 0)})</span>
+            <span><strong>${meta.name}</strong> <small>${toPersianDigits(item.ada || 0)} به‌موقع · ${toPersianDigits(item.qaza || 0)} قضا</small></span>
             <span class="sp-bar-rate">${toPersianDigits(rate)}٪</span>
           </div>
           <div class="sp-bar-track">
@@ -6300,17 +6569,13 @@
     const nextSize = Number(nextValue);
     spiritualReportPageSize = allowedSpiritualPageSizes.includes(nextSize) ? nextSize : 7;
     localStorage.setItem("notionyar_spiritual_report_page_size", String(spiritualReportPageSize));
-    const label = document.getElementById("spiritualReportPageSizeLabel");
-    if (label) label.textContent = `${toPersianDigits(spiritualReportPageSize)} مورد`;
-    document.querySelectorAll("[data-sp-page-size]").forEach((item) => {
-      const active = Number(item.dataset.spPageSize) === spiritualReportPageSize;
-      item.classList.toggle("active", active);
-      item.setAttribute("aria-selected", String(active));
-    });
+    spiritualPageSize.value = String(spiritualReportPageSize);
     spiritualReportPage = 1;
     renderSpiritualPrayerTimeline();
   }
 
+  const spiritualPageSize = document.getElementById("spiritualReportPageSize");
+  spiritualPageSize.addEventListener("change", () => setSpiritualReportPageSize(spiritualPageSize.value));
   setSpiritualReportPageSize(spiritualReportPageSize);
   const spiritualSortInput = document.getElementById("spiritualReportSort");
   const spiritualSortDropdown = document.getElementById("spiritualReportSortDropdown");
@@ -6333,43 +6598,17 @@
   setSpiritualSort(spiritualReportSort);
   spiritualSortTrigger?.addEventListener("click", (event) => {
     event.stopPropagation();
-    const open = !spiritualSortDropdown?.classList.contains("open");
-    spiritualSortDropdown?.classList.toggle("open", open);
-    spiritualSortTrigger.setAttribute("aria-expanded", String(open));
+    if (spiritualSortDropdown.classList.contains("open")) closeDropdown(spiritualSortDropdown);
+    else openDropdown(spiritualSortDropdown, spiritualSortTrigger);
   });
   spiritualSortMenu?.addEventListener("click", (event) => {
     const option = event.target.closest("[data-value]");
     if (!option) return;
     setSpiritualSort(option.dataset.value);
-    closeHistoryDropdown(spiritualSortDropdown);
+    closeDropdown(spiritualSortDropdown);
   });
   document.addEventListener("click", (event) => {
-    if (!spiritualSortDropdown?.contains(event.target)) closeHistoryDropdown(spiritualSortDropdown);
-  });
-  const spiritualPageSizeDropdown = document.getElementById("spiritualPageSizeDropdown");
-  const spiritualPageSizeTrigger = document.getElementById("spiritualReportPageSizeTrigger");
-  const spiritualPageSizeMenu = document.getElementById("spiritualReportPageSizeMenu");
-  spiritualPageSizeTrigger?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const willOpen = Boolean(spiritualPageSizeMenu?.hidden);
-    if (spiritualPageSizeMenu) spiritualPageSizeMenu.hidden = !willOpen;
-    spiritualPageSizeTrigger.setAttribute("aria-expanded", String(willOpen));
-    spiritualPageSizeDropdown?.classList.toggle("open", willOpen);
-  });
-  spiritualPageSizeMenu?.addEventListener("click", (event) => {
-    const option = event.target.closest("[data-sp-page-size]");
-    if (!option) return;
-    setSpiritualReportPageSize(option.dataset.spPageSize);
-    spiritualPageSizeMenu.hidden = true;
-    spiritualPageSizeTrigger?.setAttribute("aria-expanded", "false");
-    spiritualPageSizeDropdown?.classList.remove("open");
-  });
-  document.addEventListener("click", (event) => {
-    if (!spiritualPageSizeDropdown?.contains(event.target) && spiritualPageSizeMenu) {
-      spiritualPageSizeMenu.hidden = true;
-      spiritualPageSizeTrigger?.setAttribute("aria-expanded", "false");
-      spiritualPageSizeDropdown.classList.remove("open");
-    }
+    if (!spiritualSortDropdown?.contains(event.target)) closeDropdown(spiritualSortDropdown);
   });
 
   document.querySelectorAll("[data-sp-report-group]").forEach((button) => {
