@@ -1019,6 +1019,10 @@
     const themeKey = "notionyar_theme_v4";
     const paletteKey = "notionyar_theme_palette";
     const accentKey = "notionyar_custom_accent";
+    const tabAccentKey = "notionyar_tab_accents";
+    const scopeInput = document.getElementById("customAccentScope");
+    const tabScopes = Array.from(scopeInput.options, (option) => option.value).filter(Boolean);
+    let colorScope = "";
     const palettes = new Set(["midnight", "slate", "signal", "citrus", "editorial", "pulse"]);
     const legacyPalettes = { balanced: "signal", ocean: "signal", forest: "citrus", graphite: "editorial" };
     const colorInput = document.getElementById("customAccentColor");
@@ -1031,11 +1035,21 @@
     const savedMode = localStorage.getItem(themeKey);
     const savedPalette = localStorage.getItem(paletteKey);
     const savedAccent = localStorage.getItem(accentKey);
+    let storedTabAccents;
+    try {
+      storedTabAccents = JSON.parse(localStorage.getItem(tabAccentKey));
+    } catch {
+      storedTabAccents = null;
+    }
     const migratedPalette = legacyPalettes[savedPalette] || savedPalette;
     let saved = {
       mode: ["light", "dark", "system"].includes(savedMode) ? savedMode : (savedPalette ? "light" : "dark"),
       palette: palettes.has(migratedPalette) ? migratedPalette : "midnight",
       accent: validAccent(savedAccent) ? savedAccent.toLowerCase() : "",
+      tabAccents: Object.fromEntries(tabScopes.map((tab) => {
+        const color = storedTabAccents?.[tab];
+        return [tab, validAccent(color) ? color.toLowerCase() : ""];
+      })),
     };
     let draft = { ...saved };
 
@@ -1061,14 +1075,25 @@
       });
     }
 
+    function applyWorkspaceAccent() {
+      const section = document.body.dataset.section;
+      const previewTab = section === "appearance" ? colorScope : section;
+      const tabColor = draft.tabAccents[previewTab];
+      document.body.toggleAttribute("data-tab-accent", Boolean(tabColor));
+      applyCustomAccent(tabColor || draft.accent);
+    }
+
     function applyCustomAccent(color) {
       document.body.toggleAttribute("data-custom-accent", Boolean(color));
+      const foreground = color && buttonTextColor(color);
       const tokens = {
         "--button-color": color,
+        "--button-text-color": foreground,
         "--link-color": color && `color-mix(in srgb, var(--text-color) 78%, ${color})`,
         "--active-chip": color,
+        "--section-soft": color && `color-mix(in srgb, var(--card-bg) 85%, ${color})`,
         "--section-accent": color,
-        "--custom-button-text": color && buttonTextColor(color),
+        "--custom-button-text": foreground,
       };
       [document.documentElement, document.body].forEach((element) => {
         Object.entries(tokens).forEach(([name, value]) => {
@@ -1110,7 +1135,8 @@
 
     function updateActions() {
       const invalid = hexInput.value.trim() !== "" && !validAccent(hexInput.value.trim());
-      const changed = Object.keys(saved).some((key) => saved[key] !== draft[key]);
+      const changed = saved.mode !== draft.mode || saved.palette !== draft.palette || saved.accent !== draft.accent
+        || tabScopes.some((tab) => saved.tabAccents[tab] !== draft.tabAccents[tab]);
       hexInput.setAttribute("aria-invalid", String(invalid));
       colorError.hidden = !invalid;
       colorError.textContent = invalid ? "کد رنگ را به شکل #087f8c وارد کنید." : "";
@@ -1121,10 +1147,12 @@
     function renderAppearance({ keepHex = false } = {}) {
       applyPalette(draft.palette);
       applyTheme(draft.mode);
-      applyCustomAccent(draft.accent);
-      colorInput.value = draft.accent || getComputedStyle(document.body).getPropertyValue("--button-color").trim() || "#295de2";
+      applyWorkspaceAccent();
+      const assignedColor = colorScope ? draft.tabAccents[colorScope] : draft.accent;
+      colorInput.value = assignedColor || getComputedStyle(document.body).getPropertyValue("--button-color").trim() || "#295de2";
       hexInput.placeholder = colorInput.value;
-      if (!keepHex) hexInput.value = draft.accent;
+      if (!keepHex) hexInput.value = assignedColor;
+      document.getElementById("btnClearCustomAccent").textContent = colorScope ? "استفاده از رنگ کلی" : "رنگ پیش‌فرض";
       updateActions();
     }
 
@@ -1139,6 +1167,7 @@
       localStorage.setItem(paletteKey, saved.palette);
       if (saved.accent) localStorage.setItem(accentKey, saved.accent);
       else localStorage.removeItem(accentKey);
+      localStorage.setItem(tabAccentKey, JSON.stringify(saved.tabAccents));
       renderAppearance();
     }
 
@@ -1165,21 +1194,30 @@
         renderAppearance({ keepHex: true });
       });
     });
+    function setAccent(value) {
+      if (colorScope) draft.tabAccents = { ...draft.tabAccents, [colorScope]: value };
+      else draft.accent = value;
+    }
+
+    scopeInput.addEventListener("change", () => {
+      colorScope = scopeInput.value;
+      renderAppearance();
+    });
     colorInput.addEventListener("input", () => {
-      draft.accent = colorInput.value;
+      setAccent(colorInput.value);
       renderAppearance();
     });
     hexInput.addEventListener("input", () => {
       const value = hexInput.value.trim().toLowerCase();
       if (!value || validAccent(value)) {
-        draft.accent = value;
+        setAccent(value);
         renderAppearance({ keepHex: true });
       } else {
         updateActions();
       }
     });
     document.getElementById("btnClearCustomAccent").addEventListener("click", () => {
-      draft.accent = "";
+      setAccent("");
       renderAppearance();
     });
     saveButton.addEventListener("click", () => {
@@ -1187,11 +1225,11 @@
       showToast("تم و رنگ ذخیره شدند", "success");
     });
     cancelButton.addEventListener("click", discardPreview);
-    return discardPreview;
+    return { discardPreview, applyWorkspaceAccent };
   }
 
   setupIconography();
-  const discardAppearancePreview = initTheme();
+  const { discardPreview: discardAppearancePreview, applyWorkspaceAccent } = initTheme();
 
   // ==========================================
   // 👑 ROLES PERSIAN DICTIONARY & CUSTOM DROPDOWN
@@ -1744,6 +1782,7 @@
     document.getElementById("workspaceHeading").textContent = WORKSPACE_TITLES[targetTabId];
     document.body.classList.toggle("reports-view", targetTabId === "tab-reports");
     document.body.dataset.section = targetTabId.replace("tab-", "");
+    applyWorkspaceAccent();
   }
 
   const headerTools = document.getElementById("headerTools");

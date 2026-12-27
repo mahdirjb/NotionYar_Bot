@@ -1,4 +1,4 @@
-const APP_VERSION = "6.39.0";
+const APP_VERSION = "6.40.0";
 const SHELL_CACHE = `notionyar-shell-v${APP_VERSION}`;
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";

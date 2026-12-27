@@ -1090,6 +1090,31 @@ body:has(dialog[open]) { overflow: hidden; }
 #app .settings-details { border-block: 1px solid var(--card-border); }
 #app .settings-details[open] { padding-bottom: 12px; }
 #app .accent-sample { width: 18px; height: 18px; border-radius: 50%; background: var(--button-color); }
+#app .appearance-color-scope {
+  display: grid;
+  gap: 6px;
+  margin-block: 10px 12px;
+  color: var(--text-color);
+}
+#app .appearance-color-scope select {
+  width: 100%;
+  min-height: var(--ui-control-size);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text-color);
+}
+body[data-tab-accent] #app .workspace-heading {
+  background: linear-gradient(to left, var(--section-soft), transparent);
+  border-radius: var(--ui-panel-radius);
+  padding-inline: 12px;
+}
+body[data-tab-accent] #app :is(.workspace-subnav, .notes-view-nav, .reports-section-nav, .admin-section-tabs) .seg-btn.active,
+body[data-tab-accent] #app .bottom-nav .nav-item.active {
+  background: var(--section-soft);
+}
+body[data-tab-accent] #app .bottom-nav .nav-item.active .nav-icon {
+  color: color-mix(in srgb, var(--text-color) 57%, var(--button-color));
+}
 #app .section-picker { display: none; }
 #app :is(.section-picker, .spiritual-day-tools) { scroll-margin-block: 90px 16px; }
 @media (max-width: 899px) {
