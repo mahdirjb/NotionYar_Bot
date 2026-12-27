@@ -89,12 +89,19 @@ cookies, Telegram Mini Apps and service workers outside `localhost`.
 ## Offline behavior
 
 After the first successful online visit, the PWA caches its shell and recently read
-API data. Create, update and delete requests made without a connection are stored in
-IndexedDB, including a page-level fallback for the first visit before the Service
-Worker takes control. They are replayed in order when the browser reconnects or when
-the app becomes visible again. Temporary gateway errors are also queued, while
-authentication requests are never stored offline. The header badge shows offline,
-queued and syncing states and can be pressed to retry synchronization.
+API data. Offline changes are confirmed after they are saved to IndexedDB. They
+remain attached to the account across reloads and logout, and are replayed in order
+when that account reconnects. The header badge shows the queue and can be pressed
+to retry synchronization.
+
+The database button in the header opens the JSON backup tools for the current
+tab. Online copies collect server data, and offline copies include the cached
+data and pending changes available on the device. The backup marks sections it
+could not fetch. Imported copies can be viewed and downloaded from the same tab
+after a reload. A restored copy is a local archive, with server records and the
+live sync queue kept separate. Backups include note content and attachment links
+where available. Keep a downloaded copy outside the browser to recover data after
+the browser or device storage is cleared.
 
 Web credentials can be created or changed from Telegram: open `/admin`, choose
 `🔐 تنظیم ورود نسخه وب`, then send the username and password. The password message is
@@ -104,8 +111,8 @@ created in `/app/data/web_session_secret.txt`. A Railway Volume mounted at `/app
 is required for that generated key and the credentials to survive a new deploy.
 Password changes rotate the session version and invalidate older browser sessions.
 
-Use the web logout button on shared devices. Logout clears cached API data and the
-local mutation queue.
+Use the web logout button on shared devices. Logout clears cached API responses
+and ends access to account-specific backups and pending changes until the next login.
 
 ## Markdown notes
 

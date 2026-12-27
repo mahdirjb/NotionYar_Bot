@@ -1,0 +1,7 @@
+.ny {
+  font: 400 calc(1rem * var(--ny-scale, 1))/1.75 var(--ny-font, "Vazirmatn Variable", Tahoma, sans-serif);
+  overflow-wrap: anywhere;
+}
+.ny :is(input, button, select, textarea) { font: inherit; }
+.ny .ny-title { font-size: 1.35em; line-height: 1.5; margin: 0; }
+.ny .ny-muted { color: var(--ny-hint-color); font-size: .88em; }

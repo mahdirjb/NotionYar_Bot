@@ -97,10 +97,18 @@ body[data-palette="midnight"][data-interface-font="default"] {
 body {
   --day-wash: radial-gradient(ellipse at 78% 0%, color-mix(in srgb, var(--button-color) 22%, transparent), transparent 66%),
     radial-gradient(ellipse at 5% 64%, color-mix(in srgb, var(--danger-color) 10%, transparent), transparent 56%);
+}
+html, body {
   --selected-fill: linear-gradient(145deg, color-mix(in srgb, var(--button-color) 82%, #79d5ff), var(--button-color) 66%, color-mix(in srgb, var(--button-color) 85%, #6336ed));
   --selected-text: var(--custom-button-text, var(--button-text-color));
 }
-body[data-custom-accent] { --selected-fill: var(--button-color); }
+html[data-custom-accent], body[data-custom-accent] { --selected-fill: var(--button-color); }
+/* Resolve quick actions at the global palette before body applies a tab accent. */
+html {
+  --quick-color: var(--button-color);
+  --quick-fill: var(--selected-fill);
+  --quick-text: var(--selected-text);
+}
 body.authenticated #app .app-header {
   gap: 10px;
   height: auto;
@@ -230,6 +238,24 @@ body.authenticated #app .app-header {
 .header-tools-list .lucide { display: block; inline-size: 17px; block-size: 17px; flex: none; }
 
 .workspace-heading { margin-block: 2px 12px; }
+#app .backup-body, #app #backupLibrary {
+  display: grid;
+  gap: 12px;
+}
+#app #backupLibrary[hidden], #app #backupStatus:empty { display: none; }
+#app .backup-body p { margin: 0; }
+#app .backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#app .app-sheet .backup-actions .btn-step { width: auto; flex: 1 1 auto; }
+#app #backupPreview {
+  max-block-size: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
 .workspace-heading h1 {
   font-size: calc(20px * var(--ui-font-scale));
   line-height: 1.45;
@@ -680,12 +706,12 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   width: 52px;
   height: 52px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--button-color) 75%, white);
+  border: 1px solid color-mix(in srgb, var(--quick-color) 75%, white);
   border-radius: 50%;
-  color: var(--selected-text);
-  background: var(--selected-fill);
+  color: var(--quick-text);
+  background: var(--quick-fill);
   cursor: pointer;
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--button-color) 30%, transparent);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--quick-color) 30%, transparent);
 }
 .quick-launch .lucide { width: 28px; height: 28px; stroke-width: 2.6; }
 #app .quick-actions {

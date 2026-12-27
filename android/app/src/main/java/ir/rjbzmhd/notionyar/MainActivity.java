@@ -17,12 +17,25 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+
 public class MainActivity extends Activity {
     private static final String APP_HOST = "notionyar.rjbzmhd.ir";
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int BACKUP_SAVE_REQUEST = 1002;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private JavaScriptReplyProxy backupReply;
+    private String backupJson;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -57,7 +70,61 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new AppWebViewClient());
         webView.setWebChromeClient(new AppWebChromeClient());
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        installBackupExporter();
         webView.loadUrl(BuildConfig.WEBAPP_URL);
+    }
+
+    private void installBackupExporter() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        Uri app = Uri.parse(BuildConfig.WEBAPP_URL);
+        String origin = app.getScheme() + "://" + app.getEncodedAuthority();
+        WebViewCompat.addWebMessageListener(webView, "NotionYarAndroidBackup",
+                Collections.singleton(origin), (view, message, sourceOrigin, isMainFrame, reply) -> {
+                    if (!isMainFrame) return;
+                    String payload = message.getData();
+                    int lineBreak = payload == null ? -1 : payload.indexOf('\n');
+                    if (backupReply != null || lineBreak < 0 || lineBreak > 120) {
+                        reply.postMessage("error");
+                        return;
+                    }
+                    String filename = payload.substring(0, lineBreak);
+                    if (!filename.matches("notionyar-[a-z0-9-]+-[0-9TZ-]+\\.json")) {
+                        reply.postMessage("error");
+                        return;
+                    }
+                    backupReply = reply;
+                    backupJson = payload.substring(lineBreak + 1);
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json")
+                            .putExtra(Intent.EXTRA_TITLE, filename);
+                    try {
+                        startActivityForResult(intent, BACKUP_SAVE_REQUEST);
+                    } catch (Exception ignored) {
+                        finishBackupExport("error");
+                    }
+                });
+    }
+
+    private void finishBackupExport(String status) {
+        if (backupReply != null) backupReply.postMessage(status);
+        backupReply = null;
+        backupJson = null;
+    }
+
+    private void writeBackup(Uri destination, String content) {
+        String result;
+        try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
+            if (stream == null) throw new IOException("Backup destination unavailable");
+            try (OutputStreamWriter writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8)) {
+                writer.write(content);
+            }
+            result = "saved";
+        } catch (IOException | SecurityException ignored) {
+            result = "error";
+        }
+        String status = result;
+        runOnUiThread(() -> finishBackupExport(status));
     }
 
     private boolean isInternalUrl(Uri uri) {
@@ -143,6 +210,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == BACKUP_SAVE_REQUEST) {
+            if (backupReply == null) return;
+            Uri destination = data == null ? null : data.getData();
+            if (resultCode == RESULT_OK && destination != null) {
+                String content = backupJson;
+                new Thread(() -> writeBackup(destination, content), "backup-export").start();
+            } else {
+                finishBackupExport("cancelled");
+            }
+            return;
+        }
         if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) return;
         Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
         filePathCallback.onReceiveValue(results);

@@ -19,6 +19,8 @@
   const OFFLINE_CACHE_MAX_AGE = 45 * 24 * 60 * 60 * 1000;
   let offlineMutationQueued = false;
   let pendingQueueCount = 0;
+  let directQueueFlush;
+  let logoutInProgress = false;
   let originReachable = navigator.onLine;
   let networkRefreshUntil = 0;
   let currentReportPeriod = "7d";
@@ -214,7 +216,7 @@
 
   async function getOfflineQueueCount() {
     try {
-      return (await getOfflineQueueItems()).length;
+      return (await getOfflineQueueItems()).filter((item) => item.owner === offlineAccount(currentUser)).length;
     } catch (_) {
       return pendingQueueCount;
     }
@@ -240,6 +242,7 @@
 
   async function cacheOfflineApiResponse(request, response) {
     if (!response?.ok || !request?.url) return;
+    const owner = offlineAccount(currentUser);
     try {
       const body = await response.clone().text();
       const headers = {};
@@ -256,6 +259,7 @@
           statusText: response.statusText,
           headers,
           updatedAt: Date.now(),
+          owner,
         });
         transaction.oncomplete = resolve;
         transaction.onerror = () => reject(transaction.error);
@@ -277,7 +281,7 @@
         request.onerror = () => reject(request.error);
       });
       db.close();
-      if (!item) return null;
+      if (!item || (item.owner && item.owner !== offlineAccount(currentUser))) return null;
       const headers = new Headers(item.headers || { "Content-Type": "application/json" });
       headers.set("X-Offline-Cache", "indexeddb");
       headers.set("X-Offline-Cache-Time", String(item.updatedAt || 0));
@@ -304,8 +308,42 @@
     } catch (_) {}
   }
 
-  async function enqueueOfflineMutation(input, init = {}) {
-    const request = new Request(input, init);
+  function offlineAccount(user) {
+    if (user?.id == null) return null;
+    const source = user._is_dev_mock ? "dev" : user.auth_source || "telegram";
+    return `${source}:${user.id}`;
+  }
+
+  async function claimLegacyQueue(owner) {
+    if (!owner) return;
+    const items = (await getOfflineQueueItems()).filter((item) => !item.owner);
+    if (!items.length) return;
+    await writeOfflineQueue((store) => {
+      for (const item of items) {
+        const request = store.get(item.id);
+        request.onsuccess = () => {
+          if (request.result && !request.result.owner) store.put({ ...request.result, owner });
+        };
+      }
+    });
+  }
+
+  async function writeOfflineQueue(write) {
+    const db = await openOfflineDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction(OFFLINE_QUEUE_STORE, "readwrite", { durability: "strict" });
+        write(transaction.objectStore(OFFLINE_QUEUE_STORE));
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error || new Error("Offline queue write aborted"));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function enqueueOfflineMutation(request, owner, reason = "ارتباط با سرور برقرار نشد") {
+    if (!owner) throw new Error("برای ذخیرهٔ آفلاین ابتدا وارد حساب شوید.");
     const headers = {};
     request.headers.forEach((value, key) => {
       if (!["content-length", "host"].includes(key.toLowerCase())) headers[key] = value;
@@ -316,40 +354,39 @@
       headers,
       body: await request.clone().text(),
       createdAt: Date.now(),
+      owner,
     };
-    const db = await openOfflineDb();
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction(OFFLINE_QUEUE_STORE, "readwrite");
-      transaction.objectStore(OFFLINE_QUEUE_STORE).add(item);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
+    try {
+      await writeOfflineQueue((store) => store.add(item));
+    } catch (error) {
+      console.error("Could not save offline change", error);
+      throw new Error("ذخیره روی دستگاه انجام نشد. فضای ذخیره‌سازی را بررسی و دوباره تلاش کنید.");
+    }
     const count = await getOfflineQueueCount();
-    updateSyncStatus({ online: false, count });
-    return new Response(JSON.stringify({ success: false, queued: true, reason: "ارتباط با سرور برقرار نشد" }), {
+    updateSyncStatus({ count });
+    navigator.serviceWorker?.getRegistration().then((registration) =>
+      registration?.sync?.register("notionyar-sync")).catch(() => {});
+    return new Response(JSON.stringify({ success: false, queued: true, reason }), {
       status: 202,
       headers: { "Content-Type": "application/json", "X-Offline-Queued": "1" },
     });
   }
 
-  async function deleteOfflineQueueItem(id) {
-    const db = await openOfflineDb();
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction(OFFLINE_QUEUE_STORE, "readwrite");
-      transaction.objectStore(OFFLINE_QUEUE_STORE).delete(id);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }
-
   async function flushOfflineQueueDirectly() {
+    if (!navigator.onLine || !offlineAccount(currentUser)) return;
     if (navigator.serviceWorker?.controller) {
-      postToServiceWorker({ type: "FLUSH_QUEUE" });
+      postToServiceWorker({ type: "FLUSH_QUEUE", owner: offlineAccount(currentUser) });
       return;
     }
-    const items = await getOfflineQueueItems().catch(() => []);
+    if (directQueueFlush) return directQueueFlush;
+    const run = () => flushPageQueue(offlineAccount(currentUser));
+    directQueueFlush = (navigator.locks ? navigator.locks.request("notionyar-outbox", run) : run())
+      .finally(() => { directQueueFlush = null; });
+    return directQueueFlush;
+  }
+
+  async function flushPageQueue(owner) {
+    const items = (await getOfflineQueueItems().catch(() => [])).filter((item) => item.owner === owner);
     if (!items.length) {
       updateSyncStatus({ online: true, count: 0 });
       return;
@@ -358,6 +395,12 @@
     let synced = 0;
     for (const item of items) {
       try {
+        if (offlineAccount(currentUser) !== owner) break;
+        const session = await nativeFetch("/api/me", { headers: item.headers, cache: "no-store" });
+        if (!session.ok || offlineAccount((await session.json()).user) !== owner) {
+          showToast("برای همگام‌سازی دوباره وارد حساب وب شوید", "warning");
+          break;
+        }
         const response = await nativeFetch(item.url, {
           method: item.method,
           headers: item.headers,
@@ -374,7 +417,7 @@
           showToast(`همگام‌سازی انجام نشد: ${detail}`, "error", 8000);
           break;
         }
-        await deleteOfflineQueueItem(item.id);
+        await writeOfflineQueue((store) => store.delete(item.id));
         synced += 1;
       } catch (_) {
         break;
@@ -578,6 +621,7 @@
 
   async function fetchWithOfflineSupport(...args) {
     const request = new Request(args[0], args[1]);
+    if (isOfflineEligibleRequest(request)) return fetchMutation(request);
     const cacheEligible = isOfflineCacheEligibleRequest(request);
     const isPrimeRequest = request.headers.get("X-NotionYar-Prime") === "1";
     if (cacheEligible) trackFrequentApiRequest(request);
@@ -600,19 +644,12 @@
       } else {
         response = await nativeFetch(...args);
       }
-      if (response.ok && !response.headers.has("X-Offline-Cache")) originReachable = true;
-      const queued = response.headers.get("X-Offline-Queued") === "1";
-      if (response.ok && isOfflineCacheEligibleRequest(request)) {
+      if (response.ok && !response.headers.has("X-Offline-Cache") && !originReachable) {
+        updateSyncStatus({ online: true });
+        if (pendingQueueCount) flushOfflineQueueDirectly();
+      }
+      if (response.ok && cacheEligible && !response.headers.has("X-Offline-Cache")) {
         await cacheOfflineApiResponse(request, response);
-      }
-      if (response.ok && isOfflineEligibleRequest(request) && !queued) {
-        localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
-        networkRefreshUntil = Date.now() + 10000;
-        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
-      }
-      if (isTransientNetworkStatus(response.status) && isOfflineEligibleRequest(request)) {
-        offlineMutationQueued = true;
-        return await enqueueOfflineMutation(args[0], args[1]);
       }
       if (isTransientNetworkStatus(response.status) && isOfflineCacheEligibleRequest(request)) {
         const cached = await getOfflineApiResponse(request.url);
@@ -621,21 +658,9 @@
           return cached;
         }
       }
-      if (queued) {
-        offlineMutationQueued = true;
-        updateSyncStatus({ online: false, count: await getOfflineQueueCount() });
-      }
       return response;
     } catch (error) {
       originReachable = false;
-      if (isOfflineEligibleRequest(request)) {
-        try {
-          offlineMutationQueued = true;
-          return await enqueueOfflineMutation(args[0], args[1]);
-        } catch (queueError) {
-          console.error("Could not queue offline mutation", queueError);
-        }
-      }
       if (isOfflineCacheEligibleRequest(request)) {
         const cached = await getOfflineApiResponse(request.url);
         if (cached) {
@@ -645,6 +670,51 @@
       }
       throw error;
     }
+  }
+
+  let mutationTurn = Promise.resolve();
+
+  function fetchMutation(request) {
+    if (logoutInProgress) return Promise.reject(new Error("خروج از حساب در حال انجام است."));
+    const owner = offlineAccount(currentUser);
+    const run = async () => {
+      if (owner !== offlineAccount(currentUser)) throw new Error("حساب فعال تغییر کرده است.");
+      const queue = async (reason) => {
+        const response = await enqueueOfflineMutation(request, owner, reason);
+        offlineMutationQueued = true;
+        return response;
+      };
+      if (!navigator.onLine) return queue();
+      if (owner && await getOfflineQueueCount() > 0) {
+        const response = await queue("تغییرات قبلی هنوز در صف هستند");
+        flushOfflineQueueDirectly();
+        return response;
+      }
+      const headers = new Headers(request.headers);
+      headers.set("X-NotionYar-Page-Outbox", "1");
+      let response;
+      try {
+        response = await nativeFetch(new Request(request.clone(), { headers }));
+      } catch (_) {
+        updateSyncStatus({ online: false });
+        return queue();
+      }
+      if (response.headers.has("X-Offline-Queued")) {
+        offlineMutationQueued = true;
+        updateSyncStatus({ count: await getOfflineQueueCount() });
+      } else if (isTransientNetworkStatus(response.status) && owner) {
+        updateSyncStatus({ online: false });
+        return queue(await mutationErrorDetail(response));
+      } else if (response.ok) {
+        localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
+        networkRefreshUntil = Date.now() + 10000;
+        invalidateDataCache("lifeHistory", "lifeRadar", "habits", "spiritual", "spiritualReports", "quranHistory", "habitAnalytics", "reports", "notes", "noteDetails");
+      }
+      return response;
+    };
+    const result = mutationTurn.then(run);
+    mutationTurn = result.catch(() => {});
+    return result;
   }
 
   let mutationStatusPath = "";
@@ -780,16 +850,19 @@
       console.warn("Service worker registration failed", error);
     }
 
-    navigator.serviceWorker.addEventListener("message", (event) => {
+    navigator.serviceWorker.addEventListener("message", async (event) => {
       const data = event.data || {};
       if (data.type === "QUEUE_STATUS") {
-        updateSyncStatus({ count: Number(data.count || 0) });
-        if (!data.count && mutationStatusKind === "pending") clearMutationStatus();
+        const count = await getOfflineQueueCount();
+        updateSyncStatus({ count });
+        if (!count && mutationStatusKind === "pending") clearMutationStatus();
+      } else if (data.owner !== offlineAccount(currentUser) && data.type?.startsWith("SYNC_")) {
+        return;
       } else if (data.type === "SYNC_STARTED") {
         updateSyncStatus({ online: true, count: Number(data.count || pendingQueueCount), syncing: true });
       } else if (data.type === "SYNC_COMPLETE") {
         localStorage.setItem(LAST_DATA_SYNC_KEY, String(Date.now()));
-        updateSyncStatus({ online: true, count: pendingQueueCount });
+        updateSyncStatus({ online: true, count: await getOfflineQueueCount() });
         if (pendingQueueCount === 0) recentLifeEntries.splice(0, recentLifeEntries.length, ...recentLifeEntries.filter((item) => !item.offline_pending));
         showToast(`${data.count} مورد آفلاین با موفقیت همگام شد`, "success");
         networkRefreshUntil = Date.now() + 15000;
@@ -802,12 +875,14 @@
         setMutationStatus("error", data.path || "", `همگام‌سازی انجام نشد: ${detail}`);
         showToast(`همگام‌سازی انجام نشد: ${detail}`, "error", 8000);
       } else if (data.type === "SYNC_AUTH_REQUIRED") {
-        updateSyncStatus({ count: 1 });
+        updateSyncStatus({ count: await getOfflineQueueCount() });
         showToast("برای ادامه همگام‌سازی دوباره وارد حساب وب شوید", "warning");
       } else if (data.type === "NETWORK_UNAVAILABLE") {
         updateSyncStatus({ online: false });
       } else if (data.type === "NETWORK_RESTORED") {
+        const recovered = !originReachable;
         updateSyncStatus({ online: true });
+        if (recovered && pendingQueueCount) flushOfflineQueueDirectly();
       }
     });
   }
@@ -992,7 +1067,6 @@
       if (!response.ok) throw new Error(data.detail || "ورود انجام نشد.");
       document.getElementById("webPassword").value = "";
       await initApp();
-      postToServiceWorker({ type: "FLUSH_QUEUE" });
     } catch (error) {
       if (errorBox) errorBox.textContent = error.message;
     } finally {
@@ -1000,13 +1074,26 @@
     }
   });
 
-  document.getElementById("btnWebLogout")?.addEventListener("click", async () => {
+  document.getElementById("btnWebLogout")?.addEventListener("click", async (event) => {
+    if (logoutInProgress) return;
+    const button = event.currentTarget;
+    logoutInProgress = true;
+    button.disabled = true;
     try {
-      await nativeFetch("/api/auth/logout", { method: "POST", credentials: "include" });
-    } finally {
-      postToServiceWorker({ type: "CLEAR_LOCAL_DATA" });
+      await mutationTurn;
+      const response = await nativeFetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      if (!response.ok) throw new Error();
+      localStorage.removeItem("notionyar_last_auth");
+      currentUser = null;
+      postToServiceWorker({ type: "CLEAR_API_CACHE" });
+      await window.caches?.delete("notionyar-api-persistent-v1").catch(() => {});
       await clearOfflineApiCache();
-      setAuthState("auth-required");
+      location.reload();
+    } catch (_) {
+      showToast("خروج از حساب انجام نشد. اتصال را بررسی و دوباره تلاش کنید.", "error");
+    } finally {
+      logoutInProgress = false;
+      button.disabled = false;
     }
   });
 
@@ -1080,11 +1167,12 @@
       const previewTab = section === "appearance" ? colorScope : section;
       const tabColor = draft.tabAccents[previewTab];
       document.body.toggleAttribute("data-tab-accent", Boolean(tabColor));
-      applyCustomAccent(tabColor || draft.accent);
+      applyCustomAccent(document.documentElement, draft.accent);
+      applyCustomAccent(document.body, tabColor || draft.accent);
     }
 
-    function applyCustomAccent(color) {
-      document.body.toggleAttribute("data-custom-accent", Boolean(color));
+    function applyCustomAccent(element, color) {
+      element.toggleAttribute("data-custom-accent", Boolean(color));
       const foreground = color && buttonTextColor(color);
       const tokens = {
         "--button-color": color,
@@ -1095,11 +1183,9 @@
         "--section-accent": color,
         "--custom-button-text": foreground,
       };
-      [document.documentElement, document.body].forEach((element) => {
-        Object.entries(tokens).forEach(([name, value]) => {
-          if (value) element.style.setProperty(name, value);
-          else element.style.removeProperty(name);
-        });
+      Object.entries(tokens).forEach(([name, value]) => {
+        if (value) element.style.setProperty(name, value);
+        else element.style.removeProperty(name);
       });
     }
 
@@ -1633,6 +1719,8 @@
     const todayIso = data.today_iso || getDateFromOffset(0);
     setAuthState("authenticated");
     currentUser = data.user || {};
+    await claimLegacyQueue(offlineAccount(currentUser)).catch(console.error);
+    updateSyncStatus({ count: await getOfflineQueueCount() });
     window.MarkdownEditor?.setAccount(currentUser.id || currentUser.user_id || currentUser.username || currentUser.first_name || "guest");
     currentDateIso = todayIso;
     selectedLifeDate = todayIso;
@@ -1640,7 +1728,7 @@
     currentSpiritualDateIso = todayIso;
     selectedQuranDateIso = todayIso;
 
-    document.getElementById("currentDate").textContent = toPersianDigits(data.today_jalali || formatIsoToJalaliDisplay(todayIso));
+    document.getElementById("currentDate").textContent = toPersianDigits(formatIsoToJalaliDisplay(todayIso));
     const roleBadge = document.getElementById("userRole");
     if (roleBadge) roleBadge.textContent = ROLE_PERSIAN_MAP[currentUser.role] || "کاربر";
     const logoutButton = document.getElementById("btnWebLogout");
@@ -1687,6 +1775,8 @@
         return;
       }
       const data = await res.json();
+      const previousUser = JSON.parse(localStorage.getItem("notionyar_last_auth") || "null")?.user;
+      await claimLegacyQueue(offlineAccount(previousUser || data.user)).catch(console.error);
       localStorage.setItem("notionyar_last_auth", JSON.stringify(data));
       setAuthState("authenticated");
       currentUser = data.user;
@@ -1739,6 +1829,7 @@
       const activeSubtab = activePanel?.querySelector(".subtab-content.active")?.id;
       if (activeSubtab !== "spiritual-sub-salah") loadWorkspaceSubtab(activeSubtab);
       applyRequestedInitialTab();
+      if (await getOfflineQueueCount()) flushOfflineQueueDirectly();
 
     } catch (err) {
       console.error(err);
@@ -8993,6 +9084,37 @@
   // ==========================================
   // START APPLICATION
   // ==========================================
+  window.NotionYarBackup?.bind({
+    owner: () => offlineAccount(currentUser),
+    read: async (url) => {
+      const response = await nativeFetch(url, {
+        headers: { ...getHeaders(), "X-NotionYar-Network-Only": "1" },
+        cache: "no-store",
+        signal: AbortSignal.timeout?.(30000),
+      });
+      if (!response.ok) throw await loadResponseError(response, "دریافت دادهٔ پشتیبان انجام نشد");
+      return response.json();
+    },
+    local: async (owner) => {
+      const db = await openOfflineCacheDb();
+      try {
+        const [cached, pending] = await Promise.all([
+          new Promise((resolve, reject) => {
+            const request = db.transaction(OFFLINE_CACHE_STORE).objectStore(OFFLINE_CACHE_STORE).getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+          }),
+          getOfflineQueueItems(),
+        ]);
+        return {
+          cached: cached.filter((item) => !item.owner || item.owner === owner),
+          pending: pending.filter((item) => item.owner === owner),
+        };
+      } finally {
+        db.close();
+      }
+    },
+  });
   initAdvancedReportExplorer();
   setupOfflineSupport();
   checkForAppUpdate({ automatic: true });

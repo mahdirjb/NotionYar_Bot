@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نمونهٔ طراحی نوشن‌یار</title>
+<link rel="stylesheet" href="notionyar.css">
+<body class="ny" style="margin:0">
+<main class="ny-shell ny-stack">
+  <header class="ny-row">
+    <h1 class="ny-title ny-grow">کتابخانهٔ من</h1>
+    <button class="ny-button" id="settings"><i data-lucide="settings"></i> تنظیم رنگ</button>
+  </header>
+  <nav class="ny-nav" aria-label="کتابخانه">
+    <button class="ny-button" data-page="films"><i data-lucide="film"></i>فیلم‌ها</button>
+    <button class="ny-button" data-page="series"><i data-lucide="tv"></i>سریال‌ها</button>
+    <button class="ny-button" data-page="saved"><i data-lucide="bookmark"></i>ذخیره‌ها</button>
+  </nav>
+  <div class="ny-grid">
+    <section class="ny-card ny-hero ny-stack">
+      <h2 id="heading" class="ny-title" aria-live="polite"></h2>
+      <label>جست‌وجو<input class="ny-field" type="search" id="search" placeholder="نام اثر"></label>
+      <div id="items"></div>
+    </section>
+    <section class="ny-card ny-stack">
+      <h2 class="ny-title">ظاهر برنامه</h2>
+      <div class="ny-row" id="modes">
+        <button class="ny-button ny-grow" data-mode="dark">تاریک</button>
+        <button class="ny-button ny-grow" data-mode="light">روشن</button>
+        <button class="ny-button ny-grow" data-mode="system">دستگاه</button>
+      </div>
+      <details class="ny-picker">
+        <summary class="ny-button"><span id="palette"></span><i data-lucide="chevron-down"></i></summary>
+        <div class="ny-menu"></div>
+      </details>
+      <label>اندازهٔ نوشته‌ها<input class="ny-field" id="scale" type="range" min=".85" max="1.5" step=".05"></label>
+    </section>
+  </div>
+  <output id="message"></output>
+  <dialog class="ny-sheet" aria-labelledby="dialogTitle">
+    <form method="dialog" class="ny-stack">
+      <h2 id="dialogTitle" class="ny-title">رنگ اصلی</h2>
+      <label>اعمال روی<select class="ny-field" id="scope"><option value="">کل برنامه</option></select></label>
+      <label>رنگ دلخواه<input class="ny-field" id="color" type="color"></label>
+      <div class="ny-row">
+        <button class="ny-button ny-primary" value="save">ذخیره</button>
+        <button class="ny-button" value="reset">پیش‌فرض</button>
+        <button class="ny-button" value="cancel">انصراف</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script src="icons/lucide.min.js"></script>
+<script src="theme-manager.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

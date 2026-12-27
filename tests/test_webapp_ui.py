@@ -63,6 +63,6 @@ class WebAppUiTests(unittest.TestCase):
         version = self.page.version
         self.assertTrue(version)
         self.assertRegex(worker, rf"""const APP_VERSION\s*=\s*["']{re.escape(version)}["']""")
-        for filename in ("app.js", "app.css", "ui.css"):
+        for filename in ("app.js", "backup.js", "app.css", "ui.css"):
             self.assertIn(f"/static/{filename}?v={version}", self.page.assets)
             self.assertIn(f"/static/{filename}?v=${{APP_VERSION}}", worker)

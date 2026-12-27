@@ -1,0 +1,4 @@
+interface:
+  display_name: "NotionYar UI"
+  short_description: "Apply NotionYar themes and responsive RTL components"
+  default_prompt: "Use $notionyar-ui to adapt this project to the NotionYar design system."

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0c0f15">
-  <meta name="app-version" content="6.40.0">
+  <meta name="app-version" content="6.41.0">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.40.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.41.0">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
-  <link rel="stylesheet" href="/static/ui.css?v=6.40.0">
+  <link rel="stylesheet" href="/static/ui.css?v=6.41.0">
 </head>
 
 <body class="auth-pending">
@@ -63,6 +63,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" class="header-tool" id="btnTabBackup" aria-controls="tabBackupDialog" aria-label="پشتیبان JSON این تب" title="پشتیبان JSON این تب"><i data-lucide="database" aria-hidden="true"></i></button>
         <button type="button" class="header-tool" data-tab="tab-reports" aria-label="گزارش‌ها" title="گزارش‌ها"><i data-lucide="chart-pie"></i></button>
         <button type="button" class="header-tool" id="btnAppearance" aria-controls="tab-appearance" aria-expanded="false" aria-label="ظاهر و خوانایی" title="ظاهر و خوانایی"><i data-lucide="settings"></i></button>
         <details class="header-tools" id="headerTools">
@@ -1445,6 +1446,35 @@
       <i data-lucide="arrow-up"></i>
     </button>
 
+    <dialog class="app-sheet modal-backdrop" id="tabBackupDialog" aria-labelledby="tabBackupTitle">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 class="modal-title" id="tabBackupTitle">پشتیبان JSON</h2>
+          <button type="button" class="btn-modal-close" aria-label="بستن"><i data-lucide="x" aria-hidden="true"></i></button>
+        </header>
+        <div class="modal-body backup-body">
+          <p>فایل‌های واردشده به‌عنوان نسخهٔ محلی قابل مشاهده‌اند. اطلاعات اصلی تب و نوشن با ورود فایل تغییر نمی‌کنند.</p>
+          <div class="backup-actions">
+            <button type="button" class="btn-step" id="backupSave">ذخیره روی دستگاه</button>
+            <button type="button" class="btn-step" id="backupExport">خروجی JSON</button>
+            <button type="button" class="btn-step" id="backupImport">ورود JSON</button>
+            <input type="file" id="backupFile" accept=".json,application/json" aria-label="فایل پشتیبان JSON" hidden>
+          </div>
+          <p id="backupStatus" role="status" aria-live="polite"></p>
+          <section id="backupLibrary" hidden>
+            <label for="backupCopy">نسخه‌های ذخیره‌شده روی این دستگاه</label>
+            <select id="backupCopy"></select>
+            <div class="backup-actions">
+              <button type="button" class="btn-step" id="backupDownload">دانلود نسخهٔ انتخابی</button>
+            </div>
+            <label for="backupPart">بخش داده</label>
+            <select id="backupPart"></select>
+            <pre id="backupPreview" tabindex="0" dir="auto" aria-label="محتوای پشتیبان"></pre>
+          </section>
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="note-editor-dialog" id="noteEditorDialog" aria-labelledby="noteEditorHeading">
       <form method="dialog" class="note-editor-shell" id="noteEditorForm">
         <header class="note-editor-header">
@@ -1909,6 +1939,7 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/app.js?v=6.40.0"></script>
+  <script src="/static/backup.js?v=6.41.0"></script>
+  <script src="/static/app.js?v=6.41.0"></script>
 </body>
 </html>

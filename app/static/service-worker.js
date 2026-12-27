@@ -1,4 +1,4 @@
-const APP_VERSION = "6.40.0";
+const APP_VERSION = "6.41.0";
 const SHELL_CACHE = `notionyar-shell-v${APP_VERSION}`;
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
@@ -14,6 +14,7 @@ const SHELL_ASSETS = [
   "/static/vendor/lucide.min.js?v=1.72.0",
   "/static/markdown-editor.js?v=1.3.3",
   `/static/app.js?v=${APP_VERSION}`,
+  `/static/backup.js?v=${APP_VERSION}`,
   "/static/fonts/vazir.ttf",
   "/static/fonts/vazir-bold.ttf",
   "/static/fonts/yekan.ttf",
@@ -80,7 +81,7 @@ function openQueueDb() {
 async function withQueueStore(mode, callback) {
   const db = await openQueueDb();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(QUEUE_STORE, mode);
+    const transaction = db.transaction(QUEUE_STORE, mode, { durability: "strict" });
     const store = transaction.objectStore(QUEUE_STORE);
     const result = callback(store);
     transaction.oncomplete = () => {
@@ -149,16 +150,7 @@ async function deleteQueuedItem(id) {
 }
 
 async function clearLocalData() {
-  const db = await openQueueDb();
-  await new Promise((resolve, reject) => {
-    const transaction = db.transaction(QUEUE_STORE, "readwrite");
-    transaction.objectStore(QUEUE_STORE).clear();
-    transaction.oncomplete = resolve;
-    transaction.onerror = () => reject(transaction.error);
-  });
-  db.close();
   await caches.delete(API_CACHE);
-  await broadcastQueueCount();
 }
 
 async function notifyClients(message) {
@@ -171,17 +163,42 @@ async function broadcastQueueCount() {
   await notifyClients({ type: "QUEUE_STATUS", count: items.length });
 }
 
-async function flushQueue() {
-  const items = await getQueuedItems();
+let activeFlush;
+
+function flushQueue(owner) {
+  if (self.navigator.locks) return self.navigator.locks.request("notionyar-outbox", () => replayQueue(owner));
+  if (activeFlush) return activeFlush;
+  activeFlush = replayQueue(owner).finally(() => { activeFlush = null; });
+  return activeFlush;
+}
+
+async function replayQueue(owner) {
+  const queued = await getQueuedItems();
+  const owners = owner ? [owner] : [...new Set(queued.map((item) => item.owner).filter(Boolean))];
+  for (const account of owners) {
+    await replayAccountQueue(queued.filter((item) => item.owner === account), account);
+  }
+  await broadcastQueueCount();
+}
+
+async function replayAccountQueue(items, owner) {
   let synced = 0;
   let failedStatus = null;
   let failedDetail = "";
   let failedPath = "";
 
-  if (items.length) await notifyClients({ type: "SYNC_STARTED", count: items.length });
+  if (items.length) await notifyClients({ type: "SYNC_STARTED", owner, count: items.length });
 
   for (const item of items) {
     try {
+      const session = await fetch("/api/me", { headers: item.headers, credentials: "include", cache: "no-store" });
+      if (!session.ok && ![401, 403].includes(session.status)) break;
+      const user = session.ok ? (await session.json()).user : null;
+      const source = user?._is_dev_mock ? "dev" : user?.auth_source || "telegram";
+      if (user?.id == null || `${source}:${user.id}` !== owner) {
+        await notifyClients({ type: "SYNC_AUTH_REQUIRED", owner });
+        break;
+      }
       const response = await fetch(item.url, {
         method: item.method,
         headers: item.headers,
@@ -190,7 +207,7 @@ async function flushQueue() {
       });
 
       if (response.status === 401 || response.status === 403) {
-        await notifyClients({ type: "SYNC_AUTH_REQUIRED" });
+        await notifyClients({ type: "SYNC_AUTH_REQUIRED", owner });
         break;
       }
       if (!response.ok) {
@@ -209,8 +226,8 @@ async function flushQueue() {
   }
 
   await broadcastQueueCount();
-  if (synced > 0) await notifyClients({ type: "SYNC_COMPLETE", count: synced });
-  if (failedStatus) await notifyClients({ type: "SYNC_FAILED", status: failedStatus, detail: failedDetail, path: failedPath });
+  if (synced > 0) await notifyClients({ type: "SYNC_COMPLETE", owner, count: synced });
+  if (failedStatus) await notifyClients({ type: "SYNC_FAILED", owner, status: failedStatus, detail: failedDetail, path: failedPath });
 }
 
 async function handleMutation(request) {
@@ -304,7 +321,9 @@ self.addEventListener("fetch", (event) => {
   const isAuth = url.pathname.startsWith("/api/auth/");
   const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method);
 
-  if (url.pathname === "/api/app-version" ||
+  if (isAuth || url.pathname === "/api/me" || url.pathname === "/api/app-version" ||
+      request.headers.has("X-NotionYar-Network-Only") ||
+      request.headers.has("X-NotionYar-Page-Outbox") ||
       (url.pathname === "/" && url.searchParams.has("app-update") && request.mode !== "navigate")) return;
   if (url.pathname === "/api/spiritual/apply-template" && isMutation) return;
   if (isApi && isMutation && !isAuth) {
@@ -329,8 +348,8 @@ self.addEventListener("sync", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "FLUSH_QUEUE") event.waitUntil(flushQueue());
+  if (event.data?.type === "FLUSH_QUEUE") event.waitUntil(flushQueue(event.data.owner));
   if (event.data?.type === "GET_QUEUE_STATUS") event.waitUntil(broadcastQueueCount());
-  if (event.data?.type === "CLEAR_LOCAL_DATA") event.waitUntil(clearLocalData());
+  if (event.data?.type === "CLEAR_API_CACHE" || event.data?.type === "CLEAR_LOCAL_DATA") event.waitUntil(clearLocalData());
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });

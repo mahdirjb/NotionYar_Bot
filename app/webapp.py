@@ -86,6 +86,7 @@ from app.services.notion_service import (
     update_salah_notes,
     add_quran_reading_entry,
     query_quran_entries,
+    query_salah_entries,
     get_spiritual_report,
 )
 from app.services.date_helper import format_jalali_full_display, get_preset_date_range
@@ -2003,6 +2004,16 @@ if not os.path.exists(STATIC_DIR):
     os.makedirs(STATIC_DIR, exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/api/backup/habit-days")
+async def backup_habit_days(user: Dict[str, Any] = Depends(get_current_user)):
+    return {"days": await asyncio.to_thread(query_habit_history, None)}
+
+
+@app.get("/api/backup/prayer-days")
+async def backup_prayer_days(user: Dict[str, Any] = Depends(get_current_user)):
+    return {"days": await asyncio.to_thread(query_salah_entries)}
 
 
 @app.get("/health", include_in_schema=False)
