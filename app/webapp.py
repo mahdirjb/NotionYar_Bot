@@ -94,6 +94,7 @@ from app.services.insights_service import calculate_habit_insights
 from app.services.habit_analytics_service import calculate_habit_streaks, calculate_consistency_matrix
 from app.services.reminder_settings_service import delete_reminder, list_reminders, save_reminder
 from app.services.scheduler_service import refresh_reminder_jobs
+from app.services import state_store
 from app.services.notes_service import (
     archive_note,
     create_note,
@@ -201,7 +202,11 @@ def _hash_web_password(password: str) -> str:
     ])
 
 
-def _load_web_credentials() -> Optional[Dict[str, Any]]:
+WEB_CREDENTIALS_STATE_KEY = "web_credentials"
+WEB_SESSION_SECRET_STATE_KEY = "web_session_secret"
+
+
+def _load_web_credentials_from_file() -> Optional[Dict[str, Any]]:
     if WEB_CREDENTIALS_FILE and os.path.exists(WEB_CREDENTIALS_FILE):
         try:
             with open(WEB_CREDENTIALS_FILE, "r", encoding="utf-8") as credentials_file:
@@ -214,21 +219,59 @@ def _load_web_credentials() -> Optional[Dict[str, Any]]:
                 }
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
             logger.error("Could not read web credentials file: %s", error)
-    return _seed_web_credentials()
+    return None
+
+
+def _load_web_credentials() -> Optional[Dict[str, Any]]:
+    if state_store.is_db_configured():
+        try:
+            stored = state_store.get_json(WEB_CREDENTIALS_STATE_KEY)
+            if isinstance(stored, dict) and stored.get("username") and stored.get("password_hash"):
+                return {
+                    "username": str(stored["username"]),
+                    "password_hash": str(stored["password_hash"]),
+                    "session_version": int(stored.get("session_version", 1)),
+                }
+            # First run on DB: seed from existing legacy volume file if present.
+            legacy = _load_web_credentials_from_file()
+            if legacy:
+                state_store.set_json(
+                    WEB_CREDENTIALS_STATE_KEY,
+                    {
+                        **legacy,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+                return legacy
+        except Exception as error:
+            logger.error("Could not load web credentials from PostgreSQL: %s", error)
+            legacy = _load_web_credentials_from_file()
+            if legacy:
+                return legacy
+        return _seed_web_credentials()
+
+    return _load_web_credentials_from_file() or _seed_web_credentials()
 
 
 def _save_web_credentials(username: str, password_hash: str, session_version: int) -> None:
-    if not WEB_CREDENTIALS_FILE:
-        raise OSError("WEB_CREDENTIALS_FILE is not configured")
-    directory = os.path.dirname(os.path.abspath(WEB_CREDENTIALS_FILE))
-    os.makedirs(directory, exist_ok=True)
-    temporary_path = f"{WEB_CREDENTIALS_FILE}.tmp"
     payload = {
         "username": username,
         "password_hash": password_hash,
         "session_version": session_version,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if state_store.is_db_configured():
+        try:
+            state_store.set_json(WEB_CREDENTIALS_STATE_KEY, payload)
+        except Exception as error:
+            raise OSError(f"Could not save web credentials to PostgreSQL: {error}") from error
+        return
+
+    if not WEB_CREDENTIALS_FILE:
+        raise OSError("WEB_CREDENTIALS_FILE is not configured")
+    directory = os.path.dirname(os.path.abspath(WEB_CREDENTIALS_FILE))
+    os.makedirs(directory, exist_ok=True)
+    temporary_path = f"{WEB_CREDENTIALS_FILE}.tmp"
     with open(temporary_path, "w", encoding="utf-8") as credentials_file:
         json.dump(payload, credentials_file, ensure_ascii=False, indent=2)
     os.replace(temporary_path, WEB_CREDENTIALS_FILE)
@@ -236,6 +279,18 @@ def _save_web_credentials(username: str, password_hash: str, session_version: in
         os.chmod(WEB_CREDENTIALS_FILE, 0o600)
     except OSError:
         pass
+
+
+def _read_web_session_secret_from_file() -> Optional[str]:
+    if WEB_SESSION_SECRET_FILE and os.path.exists(WEB_SESSION_SECRET_FILE):
+        try:
+            with open(WEB_SESSION_SECRET_FILE, "r", encoding="utf-8") as secret_file:
+                stored = secret_file.read().strip()
+            if len(stored) >= 32:
+                return stored
+        except OSError as error:
+            logger.warning("Could not read web session secret file: %s", error)
+    return None
 
 
 def _get_web_session_secret() -> str:
@@ -247,15 +302,27 @@ def _get_web_session_secret() -> str:
     if _runtime_web_session_secret:
         return _runtime_web_session_secret
 
-    if WEB_SESSION_SECRET_FILE and os.path.exists(WEB_SESSION_SECRET_FILE):
+    if state_store.is_db_configured():
         try:
-            with open(WEB_SESSION_SECRET_FILE, "r", encoding="utf-8") as secret_file:
-                stored = secret_file.read().strip()
-            if len(stored) >= 32:
-                _runtime_web_session_secret = stored
-                return stored
-        except OSError as error:
-            logger.warning("Could not read web session secret file: %s", error)
+            stored = state_store.get_json(WEB_SESSION_SECRET_STATE_KEY)
+            if isinstance(stored, dict):
+                secret_val = str(stored.get("secret") or "").strip()
+                if len(secret_val) >= 32:
+                    _runtime_web_session_secret = secret_val
+                    return secret_val
+
+            legacy = _read_web_session_secret_from_file()
+            secret_to_save = legacy or secrets.token_urlsafe(48)
+            _runtime_web_session_secret = secret_to_save
+            state_store.set_json(WEB_SESSION_SECRET_STATE_KEY, {"secret": secret_to_save})
+            return secret_to_save
+        except Exception as error:
+            logger.warning("Could not load or persist web session secret in PostgreSQL: %s", error)
+
+    legacy = _read_web_session_secret_from_file()
+    if legacy:
+        _runtime_web_session_secret = legacy
+        return legacy
 
     generated = secrets.token_urlsafe(48)
     _runtime_web_session_secret = generated
@@ -743,11 +810,11 @@ async def update_web_auth_credentials(
     next_version = int((current_credentials or {}).get("session_version", 0)) + 1
     try:
         _save_web_credentials(username, _hash_web_password(payload.new_password), next_version)
-    except OSError as error:
+    except (OSError, RuntimeError) as error:
         logger.error("Could not save web credentials: %s", error)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="ذخیره اطلاعات ورود ممکن نشد؛ تنظیمات Volume سرور را بررسی کنید.",
+            detail="ذخیره اطلاعات ورود ممکن نشد؛ تنظیمات دیتابیس یا Volume سرور را بررسی کنید.",
         ) from error
 
     response.set_cookie(

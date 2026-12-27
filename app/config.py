@@ -10,6 +10,11 @@ NOTION_TOKEN = os.getenv("NOTION_TOKEN")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 PORT = int(os.getenv("PORT", "8000"))
 
+# Optional PostgreSQL URL (e.g. Supabase Session/Transaction Pooler) for stateless
+# persistence of reminders, web login credentials, and web session secret.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
+
 # Standalone web access. Prefer WEB_LOGIN_PASSWORD_HASH in production.
 WEB_LOGIN_USERNAME = os.getenv("WEB_LOGIN_USERNAME", "").strip()
 WEB_LOGIN_PASSWORD = os.getenv("WEB_LOGIN_PASSWORD", "")

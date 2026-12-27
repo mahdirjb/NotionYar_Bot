@@ -21,6 +21,7 @@ from app.services.notion_service import (
 from app.services.habit_analytics_service import is_day_frozen
 from app.keyboards.inline import build_nightly_checkin_keyboard
 from app.services.reminder_settings_service import DEFAULT_REMINDER, get_reminder, list_reminders
+from app.services import state_store
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -188,6 +189,8 @@ async def auto_initialize_daily_spiritual() -> None:
         g_iso, full_jalali = _get_tehran_date_info()
         await asyncio.to_thread(get_or_create_salah_day, g_iso, f"Salah - {g_iso}")
         await asyncio.to_thread(get_or_create_habit_day, g_iso, full_jalali)
+        if state_store.is_db_configured():
+            await asyncio.to_thread(state_store.ping)
         logger.info(f"Daily spiritual & habit records auto-initialized for {g_iso}")
     except Exception as e:
         logger.error(f"Error auto-initializing daily spiritual records: {e}", exc_info=True)

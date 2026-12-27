@@ -58,8 +58,11 @@ nightly scheduler, so multiple workers would duplicate bot updates and reminders
    # WEB_SESSION_SECRET is optional; the app generates and persists it automatically.
    ```
 
-5. Add a Railway Volume mounted at `/app/data`. This keeps the generated session key
-   and username/password changes made in the Admin panel across deploys and restarts.
+5. Set `DATABASE_URL` to a PostgreSQL connection string (for example, Supabase Free Tier
+   Session or Transaction Pooler). NotionYar automatically creates the `notionyar_app_state`
+   table and stores reminder settings, web login credentials, and the web session key there
+   so no Railway Volume is needed across deployments or account migrations. (If `DATABASE_URL`
+   is not set, it falls back to local files in `/app/data`.)
 6. Redeploy or restart the service. On startup, NotionYar updates Telegram's chat
    menu button to `WEBAPP_URL`, so the Mini App and browser use the same deployment.
 

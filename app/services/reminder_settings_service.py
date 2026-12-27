@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import tempfile
@@ -7,6 +8,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.config import REMINDER_SETTINGS_FILE
+from app.services import state_store
+
+logger = logging.getLogger(__name__)
+STATE_KEY = "reminder_settings"
 
 
 REMINDER_MODELS = {"full", "compact", "questions"}
@@ -54,19 +59,48 @@ def _normalize_reminder(payload: Dict[str, Any], reminder_id: Optional[str] = No
     }
 
 
-def list_reminders() -> List[Dict[str, Any]]:
-    path = _settings_path()
+def _read_reminders_from_file() -> Optional[List[Dict[str, Any]]]:
+    path = Path(REMINDER_SETTINGS_FILE)
     if not path.exists():
-        reminders = [dict(DEFAULT_REMINDER)]
-        _write_reminders(reminders)
-        return reminders
+        return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         raw_items = data.get("reminders", []) if isinstance(data, dict) else []
         reminders = [_normalize_reminder(item, str(item.get("id") or "")) for item in raw_items]
         return sorted(reminders, key=lambda item: (item["time"], item["name"]))
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
-        return [dict(DEFAULT_REMINDER)]
+        return None
+
+
+def list_reminders() -> List[Dict[str, Any]]:
+    if state_store.is_db_configured():
+        try:
+            stored = state_store.get_json(STATE_KEY)
+            if isinstance(stored, dict) and isinstance(stored.get("reminders"), list):
+                reminders = [
+                    _normalize_reminder(item, str(item.get("id") or ""))
+                    for item in stored["reminders"]
+                ]
+                return sorted(reminders, key=lambda item: (item["time"], item["name"]))
+
+            # First run on DB: seed from existing legacy volume file if present,
+            # otherwise initialize with DEFAULT_REMINDER.
+            seeded = _read_reminders_from_file()
+            reminders = seeded if seeded is not None else [dict(DEFAULT_REMINDER)]
+            state_store.set_json(STATE_KEY, {"reminders": reminders})
+            return reminders
+        except Exception as error:
+            logger.error("Could not load reminders from PostgreSQL: %s", error)
+            fallback = _read_reminders_from_file()
+            return fallback if fallback is not None else [dict(DEFAULT_REMINDER)]
+
+    path = _settings_path()
+    if not path.exists():
+        reminders = [dict(DEFAULT_REMINDER)]
+        _write_reminders(reminders)
+        return reminders
+    loaded = _read_reminders_from_file()
+    return loaded if loaded is not None else [dict(DEFAULT_REMINDER)]
 
 
 def get_reminder(reminder_id: str) -> Optional[Dict[str, Any]]:
@@ -98,6 +132,9 @@ def delete_reminder(reminder_id: str) -> bool:
 
 
 def _write_reminders(reminders: List[Dict[str, Any]]) -> None:
+    if state_store.is_db_configured():
+        state_store.set_json(STATE_KEY, {"reminders": reminders})
+        return
     path = _settings_path()
     content = json.dumps({"reminders": reminders}, ensure_ascii=False, indent=2)
     fd, temp_name = tempfile.mkstemp(prefix="reminders-", suffix=".json", dir=str(path.parent))
