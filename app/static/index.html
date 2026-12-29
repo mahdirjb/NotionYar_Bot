@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0c0f15">
-  <meta name="app-version" content="6.41.0">
+  <meta name="app-version" content="6.42.0">
   <title>نوشن‌یار | مرکز روزانه</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -20,9 +20,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.10.0/styles/github-dark.min.css">
-  <link rel="stylesheet" href="/static/app.css?v=6.41.0">
+  <link rel="stylesheet" href="/static/app.css?v=6.42.0">
   <link rel="stylesheet" href="/static/markdown-editor.css?v=1.3.4">
-  <link rel="stylesheet" href="/static/ui.css?v=6.41.0">
+  <link rel="stylesheet" href="/static/ui.css?v=6.42.0">
 </head>
 
 <body class="auth-pending">
@@ -178,6 +178,7 @@
               <span>تاریخچهٔ روزمرگی</span>
             </div>
 
+            <details class="history-stats"><summary>خلاصهٔ آمار</summary>
             <div class="history-summary-grid" id="lifeHistorySummary">
               <div class="history-summary-item"><strong>۰</strong><span>رکورد</span></div>
               <div class="history-summary-item"><strong>۰</strong><span>روز فعال</span></div>
@@ -185,6 +186,7 @@
               <div class="history-summary-item"><strong>—</strong><span>پرتکرارترین</span></div>
             </div>
 
+            </details>
             <details class="history-filter-panel" id="lifeHistoryFiltersPanel">
               <summary>
                 <span><i data-lucide="sliders-horizontal"></i> فیلتر و جست‌وجو</span>
@@ -864,7 +866,6 @@
 
         <div class="report-mobile-filters">
           <label id="reportMobilePeriod">بازهٔ گزارش</label>
-          <label id="reportMobileSection">بخش گزارش</label>
         </div>
         <div class="reports-range">
           <h2 id="reportsRangeLabel">بازهٔ گزارش</h2>
@@ -876,13 +877,13 @@
           <button type="button" class="btn-pill" data-report-period="90d">۹۰ روز اخیر</button>
         </div>
         </div>
-        <nav class="reports-section-nav" aria-label="بخش‌های گزارش">
-          <button type="button" class="seg-btn active" data-report-section-target="overview">نمای کلی</button>
+        <nav class="reports-section-nav spiritual-analysis-nav" aria-label="بخش‌های گزارش">
+          <button type="button" class="seg-btn active" data-report-section-target="overview"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>نمای کلی</span></button>
           <button type="button" class="seg-btn" data-report-section-target="metrics"><i data-lucide="percent" class="reports-percent-icon"></i><span>آمار کلیدی</span></button>
-          <button type="button" class="seg-btn" data-report-section-target="habits">عادت‌ها</button>
-          <button type="button" class="seg-btn" data-report-section-target="life">روزمرگی</button>
-          <button type="button" class="seg-btn" data-report-section-target="spiritual">معنوی</button>
-          <button type="button" class="seg-btn" data-report-section-target="advanced">کاوش پیشرفته</button>
+          <button type="button" class="seg-btn" data-report-section-target="habits"><i data-lucide="list-checks" aria-hidden="true"></i><span>عادت‌ها</span></button>
+          <button type="button" class="seg-btn" data-report-section-target="life"><i data-lucide="sprout" aria-hidden="true"></i><span>روزمرگی</span></button>
+          <button type="button" class="seg-btn" data-report-section-target="spiritual"><i data-lucide="moon" aria-hidden="true"></i><span>معنوی</span></button>
+          <button type="button" class="seg-btn" data-report-section-target="advanced"><i data-lucide="search" aria-hidden="true"></i><span>کاوش پیشرفته</span></button>
         </nav>
         <div id="reportsLoading" class="loading-state" hidden>در حال دریافت گزارش…</div>
         <div id="reportsWarnings" class="reports-warnings" hidden></div>
@@ -1217,11 +1218,11 @@
 
       <!-- ================= TAB 5: ADMIN PANEL ================= -->
       <section id="tab-admin" class="tab-panel">
-        <div class="segmented-control admin-section-tabs" aria-label="بخش‌های مدیریت">
-          <button type="button" class="seg-btn active" data-admin-section="admin-overview">داده‌ها</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-security">ورود و امنیت</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-reminders">یادآورها</button>
-          <button type="button" class="seg-btn" data-admin-section="admin-users" data-feature="admin-users" hidden>کاربران</button>
+        <div class="admin-section-tabs spiritual-analysis-nav" aria-label="بخش‌های مدیریت">
+          <button type="button" class="seg-btn active" data-admin-section="admin-overview"><i data-lucide="database" aria-hidden="true"></i><span>داده‌ها</span></button>
+          <button type="button" class="seg-btn" data-admin-section="admin-security"><i data-lucide="shield-check" aria-hidden="true"></i><span>ورود و امنیت</span></button>
+          <button type="button" class="seg-btn" data-admin-section="admin-reminders"><i data-lucide="bell" aria-hidden="true"></i><span>یادآورها</span></button>
+          <button type="button" class="seg-btn" data-admin-section="admin-users" data-feature="admin-users" hidden><i data-lucide="users" aria-hidden="true"></i><span>کاربران</span></button>
         </div>
 
         <div class="card admin-section-card" id="admin-overview">
@@ -1681,24 +1682,31 @@
 
     <dialog id="persianDateModal" class="modal-backdrop" aria-label="انتخاب تاریخ شمسی">
       <div class="persian-calendar">
+          <div class="persian-calendar-selection">
+            <output id="shamsiDatePreview" aria-live="polite"></output>
+            <button type="button" class="persian-calendar-link" id="shamsiToday">امروز</button>
+          </div>
         <header class="persian-calendar-header">
           <button type="button" class="persian-calendar-arrow" id="shamsiPreviousMonth" aria-label="ماه قبل">
             <i data-lucide="chevron-right" aria-hidden="true"></i>
           </button>
           <div class="persian-calendar-month-controls" id="shamsiMonthControls">
-            <label>
-              <select id="shamsiMonthSelect" aria-label="ماه شمسی"></select>
-              <i data-lucide="chevron-down" aria-hidden="true"></i>
-            </label>
-            <label>
-              <select id="shamsiYearSelect" aria-label="سال شمسی"></select>
-              <i data-lucide="chevron-down" aria-hidden="true"></i>
-            </label>
+            <details class="calendar-choice" name="calendar-choice">
+              <summary><span></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <select hidden id="shamsiMonthSelect" aria-label="ماه شمسی"></select>
+              <div class="calendar-options"></div>
+            </details>
+            <details class="calendar-choice" name="calendar-choice">
+              <summary><span></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <select hidden id="shamsiYearSelect" aria-label="سال شمسی"></select>
+              <div class="calendar-options"></div>
+            </details>
           </div>
           <button type="button" class="persian-calendar-arrow" id="shamsiNextMonth" aria-label="ماه بعد">
             <i data-lucide="chevron-left" aria-hidden="true"></i>
           </button>
         </header>
+        <div class="calendar-weeks">
         <table class="persian-calendar-table" aria-label="روزهای ماه شمسی">
           <thead>
             <tr>
@@ -1713,11 +1721,8 @@
           </thead>
           <tbody id="shamsiCalendarDays"></tbody>
         </table>
+        </div>
         <footer class="persian-calendar-footer">
-          <div class="persian-calendar-selection">
-            <output id="shamsiDatePreview" aria-live="polite"></output>
-            <button type="button" class="persian-calendar-link" id="shamsiToday">امروز</button>
-          </div>
           <div class="persian-calendar-actions">
             <button type="button" class="persian-calendar-confirm" id="btnConfirmShamsiDate">تأیید تاریخ</button>
             <button type="button" class="persian-calendar-dismiss" id="btnDateModalClose">انصراف</button>
@@ -1863,7 +1868,7 @@
         <div class="modal-body">
           <label class="template-enable-row"><input type="checkbox" id="prayerTemplateEnabled"><span>اجرای خودکار روزانه</span></label>
           <div id="prayerTemplateRows" class="prayer-template-rows"></div>
-          <p class="settings-help">قالب روزی یک‌بار برای همان روز اجرا می‌شود، به شرطی که روز قفل نباشد و وضعیت همهٔ نمازها «نخوانده» باشد.</p>
+          <p class="settings-help">قالب در سرور برای پایگاه مشترک نمازها، حتی وقتی برنامه بسته است، روزی یک‌بار برای همان روز اجرا می‌شود، به شرطی که روز قفل نباشد و وضعیت همهٔ نمازها «نخوانده» باشد.</p>
           <button type="button" class="btn-primary" id="btnSavePrayerTemplate">ذخیره قالب</button>
         </div>
       </div>
@@ -1939,7 +1944,7 @@
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.10.0/build/highlight.min.js"></script>
   <script src="/static/vendor/lucide.min.js?v=1.72.0"></script>
   <script src="/static/markdown-editor.js?v=1.3.3"></script>
-  <script src="/static/backup.js?v=6.41.0"></script>
-  <script src="/static/app.js?v=6.41.0"></script>
+  <script src="/static/backup.js?v=6.42.0"></script>
+  <script src="/static/app.js?v=6.42.0"></script>
 </body>
 </html>

@@ -94,7 +94,7 @@ from app.services.insights_service import calculate_habit_insights
 from app.services.habit_analytics_service import calculate_habit_streaks, calculate_consistency_matrix
 from app.services.reminder_settings_service import delete_reminder, list_reminders, save_reminder
 from app.services.scheduler_service import refresh_reminder_jobs
-from app.services import state_store
+from app.services import state_store, prayer_template
 from app.services.notes_service import (
     archive_note,
     create_note,
@@ -1709,6 +1709,33 @@ async def api_bulk_spiritual_status(
         "days": updated_days,
         "skipped_locked_dates": skipped_locked_dates,
     }
+
+
+class PrayerSchedule(BaseModel):
+    enabled: bool
+    statuses: Dict[str, str]
+    migrate: bool = False
+
+
+@app.get("/api/spiritual/template")
+def get_schedule(user: Dict[str, Any] = Depends(get_current_user)):
+    return prayer_template.read()
+
+
+@app.put("/api/spiritual/template")
+def save_schedule(payload: PrayerSchedule, user: Dict[str, Any] = Depends(get_current_user)):
+    statuses = payload.statuses
+    if (set(statuses) != set(PRAYER_KEYS)
+            or not set(statuses.values()) <= {"ada", "qaza", "none", "unlogged"}
+            or (payload.enabled and set(statuses.values()) == {"none"})):
+        raise HTTPException(400, "برای اجرای خودکار دست‌کم یک وضعیت انتخاب کنید.")
+    settings = prayer_template.save(payload.enabled, statuses, payload.migrate)
+    try:
+        day = prayer_template.run_today()
+    except Exception:
+        logger.exception("Prayer template saved, scheduled retry pending")
+        return {"settings": settings, "pending": True}
+    return {"settings": settings, "day": day}
 
 
 @app.post("/api/spiritual/apply-template")

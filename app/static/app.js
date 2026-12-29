@@ -1022,7 +1022,7 @@
       flushOfflineQueueDirectly();
     } else {
       updateSyncStatus({ online: true, count: 0 });
-      if (document.body.classList.contains("authenticated")) maybeApplyPrayerTemplate(getDateFromOffset(0));
+      if (document.body.classList.contains("authenticated")) syncPrayerTemplate();
     }
   });
   window.addEventListener("offline", () => updateSyncStatus({ online: false }));
@@ -1582,12 +1582,14 @@
   // Haptic Helper
   function haptic(type = "light") {
     try {
-      if (tg?.HapticFeedback) {
+      if (tg?.HapticFeedback && tg.isVersionAtLeast?.("6.1")) {
         if (type === "success" || type === "error" || type === "warning") {
           tg.HapticFeedback.notificationOccurred(type);
         } else {
           tg.HapticFeedback.impactOccurred(type);
         }
+      } else if (type === "light" || type === "medium") {
+        navigator.vibrate?.(type === "light" ? 9 : 16);
       }
     } catch (e) {}
   }
@@ -1780,6 +1782,7 @@
       localStorage.setItem("notionyar_last_auth", JSON.stringify(data));
       setAuthState("authenticated");
       currentUser = data.user;
+      syncPrayerTemplate();
       window.MarkdownEditor?.setAccount(currentUser.id || currentUser.user_id || currentUser.username || currentUser.first_name || "guest");
       currentDateIso = data.today_iso;
       selectedLifeDate = data.today_iso;
@@ -2073,9 +2076,7 @@
     return select;
   }
   const periodPicker = sectionPicker(".reports-periods", "reportPeriod", "بازهٔ گزارش");
-  const reportPicker = sectionPicker(".reports-section-nav", "reportSectionTarget", "بخش گزارش");
   document.getElementById("reportMobilePeriod").append(periodPicker);
-  document.getElementById("reportMobileSection").append(reportPicker);
   const presetFilter = sectionPicker(".advanced-report-presets", "advancedPreset", "فیلترهای آماده");
   const customFilter = new Option("فیلترهای آماده", "");
   customFilter.disabled = true;
@@ -2083,7 +2084,6 @@
   presetFilter.value = "";
   const notesPicker = sectionPicker(".notes-view-nav", "notesView", "نمای یادداشت‌ها");
   document.getElementById("notesSearchRow").prepend(notesPicker);
-  const adminPicker = sectionPicker(".admin-section-tabs", "adminSection", "بخش مدیریت");
   const appearancePicker = sectionPicker(".appearance-section-tabs", "appearanceSection", "بخش تنظیمات ظاهر");
   const adminSectionButtons = document.querySelectorAll("[data-admin-section]");
   adminSectionButtons.forEach((button) => {
@@ -2091,7 +2091,6 @@
     button.addEventListener("click", () => {
       if (button.hidden) return;
       const target = button.dataset.adminSection;
-      adminPicker.value = target;
       setSegmentSelection(adminSectionButtons, button);
       document.querySelectorAll(".admin-section-card").forEach((section) => {
         section.hidden = section.id !== target;
@@ -2665,6 +2664,47 @@
 
     PERSIAN_MONTH_NAMES.forEach((name, index) => monthSelect.add(new Option(name, index + 1)));
 
+    const choices = [...monthControls.querySelectorAll(".calendar-choice")];
+    function closeChoices() {
+      choices.forEach(choice => { choice.open = false; });
+    }
+    modal.addEventListener("close", closeChoices);
+    modal.addEventListener("click", event => {
+      if (!monthControls.contains(event.target)) closeChoices();
+    });
+    modal.addEventListener("keydown", event => {
+      const current = choices.find(choice => choice.open);
+      if (event.key === "Escape" && current) {
+        event.preventDefault();
+        closeChoices();
+        current.querySelector("summary").focus();
+      }
+    });
+    choices.forEach(choice => {
+      const select = choice.querySelector("select");
+      const list = choice.querySelector(".calendar-options");
+      choice.addEventListener("toggle", () => {
+        if (!choice.open) return;
+        choices.filter(other => other !== choice).forEach(other => { other.open = false; });
+        list.replaceChildren(...Array.from(select.options, option => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = option.text;
+          button.setAttribute("aria-pressed", String(option.selected));
+          button.onclick = () => {
+            choice.open = false;
+            select.value = option.value;
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+            choice.querySelector("summary").focus();
+          };
+          return button;
+        }));
+        const active = list.querySelector('[aria-pressed="true"]');
+        list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2;
+        active.focus({ preventScroll: true });
+      });
+    });
+
     function renderMonth() {
       const [firstYear, firstMonth, firstDate] = jalaliToGregorian(year, month, 1);
       const firstDay = new Date(Date.UTC(firstYear, firstMonth - 1, firstDate));
@@ -2675,7 +2715,7 @@
       const selectedDay = new Date(firstDay);
       selectedDay.setUTCDate(selectedDay.getUTCDate() + Math.min(preferredDay, monthLength) - 1);
       selectedIso = selectedDay.toISOString().slice(0, 10);
-      preview.textContent = formatIsoToJalaliWithWeekday(selectedIso);
+      preview.textContent = (selectedIso === todayIso ? "امروز، " : "") + formatIsoToJalaliWithWeekday(selectedIso);
 
       const leadingDays = (firstDay.getUTCDay() + 1) % 7;
       const cursor = new Date(firstDay);
@@ -2689,10 +2729,14 @@
         }
       }
       yearSelect.value = year;
+      choices.forEach(choice => {
+        const select = choice.querySelector("select");
+        choice.querySelector("summary span").textContent = select.selectedOptions[0].text;
+      });
       days.replaceChildren();
 
       let selectedButton;
-      for (let week = 0; week < 6; week++) {
+      for (let week = 0; week < Math.ceil((monthLength + leadingDays) / 7); week++) {
         const row = days.insertRow();
         for (let column = 0; column < 7; column++) {
           const iso = cursor.toISOString().slice(0, 10);
@@ -2714,10 +2758,20 @@
           cursor.setUTCDate(cursor.getUTCDate() + 1);
         }
       }
+      if (modal.open) revealWeek(selectedButton);
       return selectedButton;
     }
 
+    function revealWeek(button) {
+      const viewport = days.closest(".calendar-weeks");
+      const row = button.closest("tr").sectionRowIndex;
+      const height = button.offsetHeight;
+      const first = Math.round(viewport.scrollTop / height);
+      viewport.scrollTop = Math.max(row - 3, Math.min(row, first)) * height;
+    }
+
     function selectDate(isoDate) {
+      if (modal.open && isoDate !== selectedIso) haptic("light");
       [year, month, preferredDay] = gregorianToJalali(...isoDate.split("-").map(Number));
       return renderMonth();
     }
@@ -2773,7 +2827,9 @@
       const valid = Number.isFinite(initialDate.getTime()) && initialDate.toISOString().slice(0, 10) === initialIso;
       const dayButton = selectDate(valid ? initialIso : todayIso);
       modal.showModal();
-      dayButton.focus();
+      days.closest(".calendar-weeks").scrollTop = 0;
+      revealWeek(dayButton);
+      dayButton.focus({ preventScroll: true });
       haptic("light");
     };
   }
@@ -3808,7 +3864,7 @@
     list.innerHTML = "";
     if (filtered.length === 0) {
       if (resultCount) resultCount.textContent = "۰ نتیجه";
-      ["lifeHistoryPaginationTop", "lifeHistoryPagination"].forEach((id) => renderPagedNavigation({ container: document.getElementById(id), page: 1, totalPages: 1, totalItems: 0, pageSize: lifeHistoryPageSize, unitLabel: "مورد", onPage: () => {}, scrollTarget: "lifeHistorySummary" }));
+      ["lifeHistoryPaginationTop", "lifeHistoryPagination"].forEach((id) => renderPagedNavigation({ container: document.getElementById(id), page: 1, totalPages: 1, totalItems: 0, pageSize: lifeHistoryPageSize, unitLabel: "مورد", onPage: () => {}, scrollTarget: "lifeHistoryList" }));
       list.innerHTML = '<div class="loading-state">موردی متناسب با فیلتر یافت نشد</div>';
       return;
     }
@@ -3821,7 +3877,7 @@
       const pagination = {
         container: document.getElementById("lifeHistoryPagination"), page: lifeHistoryPage, totalPages,
         totalItems: filtered.length, pageSize: lifeHistoryPageSize, unitLabel: "رکورد",
-        onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistorySummary",
+        onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistoryList",
       };
       renderPagedNavigation(pagination);
       renderPagedNavigation({ ...pagination, container: document.getElementById("lifeHistoryPaginationTop") });
@@ -3839,7 +3895,7 @@
       const pagination = {
         container: document.getElementById("lifeHistoryPagination"), page: lifeHistoryPage, totalPages,
         totalItems: groups.length, pageSize: lifeHistoryPageSize, unitLabel,
-        onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistorySummary",
+        onPage: (nextPage) => { lifeHistoryPage = nextPage; renderFilteredLifeHistory(); }, scrollTarget: "lifeHistoryList",
       };
       renderPagedNavigation(pagination);
       renderPagedNavigation({ ...pagination, container: document.getElementById("lifeHistoryPaginationTop") });
@@ -5561,7 +5617,7 @@
   };
   const PRAYER_KEYS = ["sobh", "zohr", "asr", "maghreb", "eshsa"];
   const PRAYER_TEMPLATE_KEY = "notionyar_prayer_auto_template_v1";
-  const prayerTemplateInFlight = new Set();
+
 
   function getPrayerTemplate() {
     try {
@@ -5648,9 +5704,6 @@
 
       // Render 5 prayers cards
       renderPrayersList(data);
-      if (!data.locked && PRAYER_KEYS.every((key) => data.prayers?.[key]?.status === "none")) {
-        maybeApplyPrayerTemplate(dateIso);
-      }
     } catch (err) {
       console.error(err);
       if (dateIso !== currentSpiritualDateIso) return;
@@ -5841,44 +5894,44 @@
     return [start.toISOString().slice(0, 10), end.toISOString().slice(0, 10)];
   }
 
-  async function maybeApplyPrayerTemplate(dateIso, { justSaved = false } = {}) {
-    const template = getPrayerTemplate();
-    const appliedKey = `notionyar_prayer_template_applied_${dateIso}`;
-    const appliedState = localStorage.getItem(appliedKey);
-    if (!template.enabled || dateIso !== getDateFromOffset(0) || prayerTemplateInFlight.has(dateIso)
-      || appliedState === "confirmed" || (!justSaved && appliedState === "done")) return;
-    const statuses = Object.fromEntries(PRAYER_KEYS.map((key) => [key, template.statuses?.[key] || "none"]));
-    if (Object.values(statuses).every((status) => status === "none")) return;
-    if (!navigator.onLine) {
-      if (justSaved) showToast("قالب ذخیره شد. پس از اتصال دوباره برای امروز اعمال می‌شود.", "info");
-      return;
-    }
-
-    prayerTemplateInFlight.add(dateIso);
+  async function syncPrayerTemplate(settings) {
+    const endpoint = "/api/spiritual/template";
+    const saving = Boolean(settings);
     try {
-      const response = await nativeFetch("/api/spiritual/apply-template", {
-        method: "POST", headers: getHeaders(), body: JSON.stringify({ date_iso: dateIso, statuses }),
-      });
-      if (!response.ok) throw await loadResponseError(response, "اعمال قالب خودکار انجام نشد");
-      const result = await response.json();
-      if (!result.day?.id) throw new Error("اعمال قالب خودکار تأیید نشد.");
-
-      if (result.applied) {
-        localStorage.setItem(appliedKey, "confirmed");
-        invalidateSpiritualDependentCaches();
-        applySpiritualReportChanges([], null, [result.day]);
-        showToast("قالب خودکار نمازهای امروز اعمال شد", "success");
-      } else if (justSaved) {
-        showToast(result.day.locked ? "قالب ذخیره شد. امروز قفل است." : "قالب ذخیره شد. امروز از قبل وضعیت نماز دارد.", "info");
+      if (!saving) {
+        const response = await nativeFetch(endpoint, { headers: getHeaders(), cache: "no-store" });
+        if (!response.ok) return;
+        const remote = await response.json();
+        if ("enabled" in remote) {
+          localStorage.setItem(PRAYER_TEMPLATE_KEY, JSON.stringify(remote));
+          updateTemplateState();
+          return;
+        }
+        const legacy = getPrayerTemplate();
+        if (!legacy.enabled) return;
+        settings = { ...legacy, migrate: true };
       }
-      cacheSpiritualDayFromReport(result.day);
-      if (currentSpiritualDateIso === dateIso) {
-        await loadSpiritualDay(dateIso, { preserveNotes: spiritualDayData?.page_id === result.day.id });
+      const response = await nativeFetch(endpoint, {
+        method: "PUT", headers: getHeaders(), body: JSON.stringify(settings),
+      });
+      if (!response.ok) throw await loadResponseError(response, "ذخیرهٔ قالب انجام نشد");
+      const { settings: saved, day, pending } = await response.json();
+      localStorage.setItem(PRAYER_TEMPLATE_KEY, JSON.stringify(saved));
+      updateTemplateState();
+      if (saving) prayerTemplateDialog.close();
+      if (pending) showToast("قالب ذخیره شد. سرور دوباره برای ثبت امروز تلاش می‌کند.", "info");
+      else if (saving || day?.template_applied) showToast(day?.template_applied
+        ? "قالب ذخیره و برای امروز اجرا شد" : "قالب ذخیره شد. ثبت امروز تغییر نکرد.", "success");
+      if (day?.id) {
+        invalidateSpiritualDependentCaches();
+        applySpiritualReportChanges([], null, [day]);
+        cacheSpiritualDayFromReport(day);
+        if (currentSpiritualDateIso === getDateFromOffset(0)) {
+          await loadSpiritualDay(currentSpiritualDateIso, { preserveNotes: spiritualDayData?.page_id === day.id });
+        }
       }
     } catch (error) {
-      showToast(loadRequestError(error, "اعمال قالب خودکار انجام نشد"), "error");
-    } finally {
-      prayerTemplateInFlight.delete(dateIso);
+      showToast(loadRequestError(error, "ارتباط با سرور برای تنظیم قالب برقرار نشد"), "error");
     }
   }
 
@@ -5944,14 +5997,12 @@
     document.querySelectorAll("[data-prayer-template-status]").forEach((select) => {
       statuses[select.dataset.prayerTemplateStatus] = select.value;
     });
-    localStorage.setItem(PRAYER_TEMPLATE_KEY, JSON.stringify({
+    const saveButton = document.getElementById("btnSavePrayerTemplate");
+    saveButton.disabled = true;
+    syncPrayerTemplate({
       enabled: document.getElementById("prayerTemplateEnabled")?.checked === true,
       statuses,
-    }));
-    updateTemplateState();
-    prayerTemplateDialog.close();
-    showToast("قالب ثبت خودکار ذخیره شد", "success");
-    maybeApplyPrayerTemplate(getDateFromOffset(0), { justSaved: true });
+    }).finally(() => { saveButton.disabled = false; });
   });
 
   function updateSpBulkRangeBadge() {
@@ -7007,7 +7058,7 @@
 
   function setAdvancedDropdownOptions(id, options, preferredValue = "") {
     const select = document.getElementById(id);
-    select.replaceChildren(...options.map(({ value, label }) => new Option(label, value)));
+    select.replaceChildren(...options.map(({ value, label }) => new Option(toPersianDigits(label), value)));
     if (options.some(({ value }) => value === preferredValue)) select.value = preferredValue;
   }
 
@@ -7094,7 +7145,7 @@
       if (target) {
         target.innerHTML = options.map((option) => `
           <button type="button" class="advanced-choice${advancedLifeSelections.includes(option.value) ? " active" : ""}" data-advanced-life-value="${escapeReportText(option.value)}" aria-pressed="${advancedLifeSelections.includes(option.value)}">
-            ${escapeReportText(option.label)}
+            ${escapeReportText(toPersianDigits(option.label))}
           </button>`).join("");
       }
       document.querySelectorAll("[data-advanced-life-match]").forEach((button) => {
@@ -7205,7 +7256,7 @@
       const visibleKeys = item ? keys : missingKeys.slice(0, 4);
       const badges = visibleKeys.map((key) => {
         const status = day.habit_statuses?.[key];
-        return `<span class="advanced-day-badge ${status ? "is-success" : "is-alert"}">${escapeReportText(labels.get(key) || key)}: ${escapeReportText(status || "ثبت نشده")}</span>`;
+        return `<span class="advanced-day-badge ${status ? "is-success" : "is-alert"}">${escapeReportText(toPersianDigits(labels.get(key) || key))}: ${escapeReportText(status || "ثبت نشده")}</span>`;
       });
       if (!item && missingKeys.length > visibleKeys.length) badges.push(`<span class="advanced-day-badge is-alert">+${toPersianDigits(missingKeys.length - visibleKeys.length)} مورد دیگر</span>`);
       return badges.join("") || '<span class="advanced-day-badge is-success">همه عادت‌ها ثبت شده‌اند</span>';
@@ -7216,7 +7267,7 @@
     const types = day.life_types || [];
     if (!types.length) return '<span class="advanced-day-badge is-alert">بدون ثبت روزمرگی</span>';
     const visibleTypes = advancedLifeSelections.length ? types.filter((type) => advancedLifeSelections.includes(type)) : types;
-    return (visibleTypes.length ? visibleTypes : types).map((type) => `<span class="advanced-day-badge is-success">🌱 ${escapeReportText(type)}</span>`).join("");
+    return (visibleTypes.length ? visibleTypes : types).map((type) => `<span class="advanced-day-badge is-success">🌱 ${escapeReportText(toPersianDigits(type))}</span>`).join("");
   }
 
   function renderAdvancedReportResults() {
@@ -7251,7 +7302,7 @@
     const count = document.getElementById("advancedResultCount");
     const summary = document.getElementById("advancedResultSummary");
     if (count) count.textContent = `${toPersianDigits(rows.length)} روز`;
-    if (summary) summary.textContent = ` با شرط «${itemLabel}، ${conditionLabel}»`;
+    if (summary) summary.textContent = toPersianDigits(` با شرط «${itemLabel}، ${conditionLabel}»`);
     if (!timeline.length) {
       target.innerHTML = '<div class="report-empty">داده‌ای برای این بازه دریافت نشده است.</div>';
       return;
@@ -7269,8 +7320,8 @@
     target.innerHTML = rows.map((day) => `
       <article class="advanced-day-card" style="--advanced-status-color:${statusColor}">
         <div class="advanced-day-card-header">
-          <strong>${escapeReportText(day.date_label || formatIsoToJalaliDisplay(day.date_iso))}</strong>
-          <time datetime="${escapeReportText(day.date_iso)}">${toPersianDigits(day.date_iso)}</time>
+          <strong>${escapeReportText(formatIsoToPersianWeekday(day.date_iso))}</strong>
+          <time datetime="${escapeReportText(day.date_iso)}">${escapeReportText(formatIsoToJalaliDisplay(day.date_iso))}</time>
         </div>
         <div class="advanced-day-badges">${advancedDayBadges(day, domain, item)}</div>
       </article>`).join("");
@@ -7374,11 +7425,11 @@
       const rows = [
         ["date", "habit_percent", "life_types", "sobh", "zohr", "asr", "maghreb", "eshsa", "quran_sessions"],
         ...advancedFilteredDays.map((day) => [
-          day.date_iso,
-          day.habit_pct,
+          formatIsoToJalaliDisplay(day.date_iso),
+          toPersianDigits(day.habit_pct),
           (day.life_types || []).join(" | "),
           ...["sobh", "zohr", "asr", "maghreb", "eshsa"].map((key) => day.prayer_statuses?.[key] || "none"),
-          day.quran_count || 0,
+          toPersianDigits(day.quran_count || 0),
         ]),
       ];
       const csv = "\uFEFF" + rows.map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -7608,7 +7659,6 @@
     button.setAttribute("aria-pressed", String(button.classList.contains("active")));
     button.addEventListener("click", () => {
       const target = button.dataset.reportSectionTarget || "overview";
-      reportPicker.value = target;
       setSegmentSelection(reportSectionButtons, button);
       document.querySelectorAll("[data-report-section]").forEach((panel) => {
         panel.hidden = panel.dataset.reportSection !== target;

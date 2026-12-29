@@ -5,6 +5,8 @@ __pycache__/
 .vscode/
 data/web_credentials.json
 data/reminder_settings.json
+data/prayer_template.json
+data/prayer_template.tmp
 android/.gradle/
 android/build/
 android/app/build/

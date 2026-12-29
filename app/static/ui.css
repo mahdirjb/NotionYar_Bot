@@ -497,7 +497,7 @@ body:is([data-section="notes"], [data-section="reports"], [data-section="appeara
   #tab-notes .notes-toolbar { align-items: flex-start; }
   #tab-notes .notes-toolbar-actions { inline-size: 100%; }
   #tab-notes .notes-view-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #app .admin-section-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
 }
 
 /* Day selection, progress and task lists */
@@ -1157,7 +1157,7 @@ body[data-theme="light"] :is(.app-sheet, .section-picker, .personal-appearance, 
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 @media (max-width: 700px) {
-  #app :is(.appearance-section-tabs, .admin-section-tabs) { display: none !important; }
+  #app .appearance-section-tabs { display: none !important; }
   #app .section-picker {
     display: block;
     min-height: 48px;
@@ -1336,7 +1336,7 @@ body[data-theme="light"] :is(.app-sheet, .section-picker, .personal-appearance, 
 /* Mobile filters use the same choices and state as the desktop buttons. */
 .report-mobile-filters { display: none; }
 @media (max-width: 700px) {
-  #app #tab-reports :is(.reports-range, .reports-section-nav),
+  #app #tab-reports .reports-range,
   #app #tab-notes .notes-view-nav,
   #app #tab-reports .advanced-report-presets { display: none !important; }
   #app .advanced-filters-body .section-picker { margin: 12px 0 0; }
@@ -1964,4 +1964,124 @@ body[data-theme="dark"] #app :is(.notes-filter-grid, .advanced-filter-grid, .pra
   #app .spiritual-report-viewbar .seg-btn { font-size: calc(11px * var(--report-font-scale)); }
   #app .spiritual-report-options .spiritual-prayer-filter { display: flex; flex-wrap: wrap; }
   #app .spiritual-prayer-filter button { min-width: 44px; flex: 1; }
+}
+
+/* Daily activity and history */
+#app #lifeGroupsContainer .life-tiles-grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));
+  padding:10px; gap:7px;
+}
+#app #lifeGroupsContainer .life-tile {
+  display:flex; flex-direction:row; align-items:center; justify-content:flex-start;
+  gap:8px; min-height:48px; padding:8px; text-align:start;
+  background:var(--subtle-surface); border:1px solid var(--card-border);
+  border-radius:var(--control-radius); box-shadow:none; transform:none;
+}
+#app #lifeGroupsContainer .tile-name { font-size:calc(12px * var(--ui-font-scale,1)); white-space:normal; line-height:1.6; }
+#app #lifeGroupsContainer .tile-emoji { font-size:18px; }
+#app #lifeGroupsContainer .life-tile.active, #app #life-sub-log .modes-container {
+  background:color-mix(in srgb,var(--link-color) 9%,var(--card-bg));
+  border:1px solid color-mix(in srgb,var(--link-color) 45%,var(--card-border));
+}
+#app #life-sub-log :is(.empty-state,.loading-state) { border:none; background:none; }
+#app #life-sub-history > .card { padding:10px; }
+#app #life-sub-history .card-title { margin:0 0 6px; padding:0; }
+#app #life-sub-history .history-stats > summary {
+  display:flex; min-height:40px; align-items:center; justify-content:space-between;
+  color:var(--link-color); font-weight:700; cursor:pointer;
+}
+.history-stats > summary::after { content:"＋"; }
+.history-stats[open] > summary::after { content:"−"; }
+#app #life-sub-history .history-filter-panel { margin:0; padding-block:0; }
+#app #life-sub-history .history-view-row { margin:8px 0; gap:5px; }
+#app #life-sub-history .history-view-switch { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#app #life-sub-history .history-view-switch button { padding:4px 1px; }
+#app #lifeHistoryList { gap:8px; scroll-margin-block-start:110px; }
+#app #lifeHistoryList :is(.history-entry-row, .history-group > header) { padding:8px 10px; margin:0; }
+#app #lifeHistoryPaginationTop { display:none; }
+#app #life-sub-radar #lifeRadarGrid { padding:0; background:none; border:none; box-shadow:none; }
+#app #lifeRadarGrid > :is(.loading-state,.empty-state,.retry-state) { border:none; background:none; box-shadow:none; }
+#app #lifeRadarGrid .radar-card { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:16px 2px; }
+#app #lifeRadarGrid .radar-card + .radar-card { border-top:1px solid color-mix(in srgb,var(--text-color) 20%,transparent); }
+#app #lifeRadarGrid .radar-top { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; }
+#app #lifeRadarGrid .radar-name { display:flex; gap:7px; align-items:center; font-weight:800; }
+#app #lifeRadarGrid .radar-dates { flex-wrap:wrap; }
+
+/* Shared analysis navigation and device data */
+#app #tab-admin .admin-section-tabs { grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr)); }
+#app :is(.admin-section-tabs,.reports-section-nav) > button { display:flex; align-items:center; justify-content:center; gap:6px; }
+#app .admin-section-tabs > button[hidden] { display:none; }
+#app #adminStatsGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:0 24px; }
+#app #adminStatsGrid .admin-stat-card {
+  display:flex; flex-direction:row-reverse; justify-content:space-between; text-align:start;
+  align-items:center; gap:12px; min-height:52px; padding:9px 0;
+  background:none; border:none; border-bottom:1px solid var(--card-border); box-shadow:none; border-radius:0;
+}
+#app #adminStatsGrid .admin-stat-lbl { font-size:13px; color:var(--text-color); }
+#app #adminStatsGrid .admin-stat-val { font-size:14px; text-align:end; overflow-wrap:anywhere; color:var(--link-color); }
+#app #adminStatsGrid .is-warning .admin-stat-val { color:var(--warning-color); }
+#app #adminStatsGrid .is-success .admin-stat-val { color:var(--success-color); }
+@media(max-width:600px) {
+  #app #tab-admin .admin-section-tabs:has([data-admin-section="admin-users"]:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #app #tab-admin .admin-section-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* Four weeks stay visible, with the weekdays pinned while scrolling. */
+#app #persianDateModal .calendar-weeks {
+  height:212px; overflow-y:auto; overscroll-behavior:contain;
+  scroll-padding-top:36px; scroll-snap-type:y mandatory; scrollbar-width:thin;
+}
+#app #persianDateModal .persian-calendar-table th {
+  position:sticky; top:0; z-index:1; padding:0; height:36px;
+  color:var(--calendar-focus); background:color-mix(in srgb,var(--calendar-focus) 10%,var(--calendar-surface));
+}
+#app #shamsiCalendarDays tr { scroll-snap-align:start; }
+#app #shamsiCalendarDays .persian-calendar-day { height:44px; min-height:44px; }
+#app #shamsiCalendarDays .is-adjacent { opacity:.48; }
+#app #persianDateModal .calendar-choice { position:relative; min-width:0; }
+#app #persianDateModal .calendar-choice :is(summary,button) {
+  position:relative; display:grid; place-items:center; width:100%; min-height:44px;
+  padding:0; text-align:center; font-size:15px; font-weight:800; cursor:pointer;
+}
+#app #persianDateModal .calendar-choice summary,
+#app #persianDateModal .calendar-choice button[aria-pressed=true],
+#app #persianDateModal #shamsiToday {
+  color:var(--calendar-focus); background:color-mix(in srgb,var(--calendar-focus) 11%,var(--calendar-surface));
+  border-radius:var(--control-radius);
+}
+#app #persianDateModal .calendar-options {
+  position:absolute; inset-inline:0; top:calc(100% + 4px); z-index:3; max-height:220px;
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; background:var(--dropdown-bg);
+  border:1px solid var(--card-border); border-radius:var(--control-radius); box-shadow:0 10px 24px #0002;
+}
+#app #persianDateModal .persian-calendar-selection { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:12px; }
+#app #shamsiDatePreview { text-align:start; color:var(--text-color); font-weight:700; }
+#app #shamsiToday { min-height:44px; padding-inline:16px; }
+#app .day-heading .day-return { background:var(--subtle-surface); padding-inline:12px; border-radius:var(--control-radius); }
+@media(max-width:375px) { #app .calendar-choice summary svg { display:none; } }
+
+@keyframes menu-in { from { opacity:0; scale:.96; } to { opacity:1; scale:1; } }
+@media(prefers-reduced-motion:no-preference) {
+  .history-filter-portal-menu, #app .calendar-choice[open] .calendar-options,
+  #app .custom-dropdown.open .custom-dropdown-menu, #app .header-tools[open] .header-tools-list {
+    transform-origin:top center; animation:menu-in 160ms cubic-bezier(.23,1,.32,1) !important;
+  }
+  .history-filter-portal-menu[data-placement="above"] { transform-origin:bottom center; }
+  #app :is(.tab-panel,.subtab-content).active { animation:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #app *, #app *::before, #app *::after, .history-filter-portal-menu {
+    animation:none !important; scroll-behavior:auto !important;
+    transition-property:opacity,color,background-color !important; transition-duration:80ms !important;
+  }
+}
+#app #lifeHistoryPageSizeDropdown { flex:0 0 auto; padding:0; border:none; background:none; }
+#app #lifeHistoryPageSize { width:100px; min-height:40px; }
+#app #lifeHistoryList .loading-state { border:none; }
+#app #tab-reports .advanced-day-card-header time { direction:rtl; font-weight:700; color:var(--text-color); }
+#app #tab-reports .reports-section-nav { margin-block:12px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+#app :is(#tab-admin,#tab-reports) .spiritual-analysis-nav { display:grid !important; }
+#app :is(#tab-admin,#tab-reports) .spiritual-analysis-nav > button { min-width:0; white-space:normal; }
+@media(min-width:900px) {
+  #app #tab-reports .reports-section-nav { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }

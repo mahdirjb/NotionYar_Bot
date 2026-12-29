@@ -3,6 +3,8 @@
    Dark & Light Theme, Stealth Mode, Custom Dropdowns & Persian UI
    ========================================================== */
 
+:root { --control-transition: transform 160ms cubic-bezier(.23,1,.32,1), opacity 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
+
 :root,
 html[data-theme="dark"],
 body[data-theme="dark"] {
@@ -190,7 +192,7 @@ body {
   justify-content: center;
   cursor: pointer;
   font-size: 16px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: var(--control-transition);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
@@ -276,7 +278,7 @@ body {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
   white-space: nowrap;
   text-align: center;
 }
@@ -409,7 +411,7 @@ select:-webkit-autofill:focus {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   text-align: center;
   white-space: nowrap;
 }
@@ -456,7 +458,7 @@ select:-webkit-autofill:focus {
   font-size: 12px;
   white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .btn-chip.active,
@@ -488,7 +490,7 @@ select:-webkit-autofill:focus {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   flex-shrink: 0;
 }
 
@@ -526,7 +528,7 @@ select:-webkit-autofill:focus {
   padding: 6px 0;
   border-radius: 12px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   opacity: 0.6;
 }
 
@@ -597,7 +599,7 @@ select:-webkit-autofill:focus {
   justify-content: center;
   gap: 3px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: var(--control-transition);
   min-height: 56px;
 }
 
@@ -659,7 +661,7 @@ select:-webkit-autofill:focus {
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .mode-chip.active {
@@ -714,7 +716,7 @@ select:-webkit-autofill:focus {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .radar-card.overdue {
@@ -883,7 +885,7 @@ select:-webkit-autofill:focus {
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .btn-stealth-toggle.active {
@@ -982,7 +984,7 @@ select:-webkit-autofill:focus {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   white-space: nowrap;
 }
 
@@ -1001,7 +1003,7 @@ select:-webkit-autofill:focus {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   white-space: nowrap;
 }
 
@@ -1035,7 +1037,7 @@ select:-webkit-autofill:focus {
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 8px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: var(--control-transition);
 }
 
 .habit-card.done {
@@ -1054,7 +1056,7 @@ select:-webkit-autofill:focus {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   font-size: 14px;
   color: transparent;
 }
@@ -1404,7 +1406,7 @@ select:-webkit-autofill:focus {
   border-radius: 8px;
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .btn-tag-chip.active {
@@ -1858,7 +1860,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   justify-content: center;
   gap: 4px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: var(--control-transition);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -1895,7 +1897,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-weight: 600;
   opacity: 0;
   pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: var(--control-transition);
   z-index: 300;
   display: flex;
   align-items: center;
@@ -2008,7 +2010,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-weight: 600;
   cursor: pointer;
   text-align: right;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: var(--control-transition);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
@@ -2079,7 +2081,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   padding: 10px 12px;
   border-radius: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: var(--control-transition);
   user-select: none;
   margin-bottom: 3px;
   border: 1px solid transparent;
@@ -2134,7 +2136,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  transition: all 0.2s;
+  transition: var(--control-transition);
 }
 
 .preset-card:active {
@@ -2292,7 +2294,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-weight: 600;
   text-align: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: var(--control-transition);
 }
 
 .time-chip:hover {
@@ -2347,7 +2349,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   padding: 4px 6px;
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: var(--control-transition);
 }
 
 .preset-status-chip.active {
@@ -2472,7 +2474,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
@@ -2527,7 +2529,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: var(--control-transition);
   white-space: nowrap;
   min-width: 0;
   flex: 1 1 0;
@@ -2668,7 +2670,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2757,7 +2759,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
   text-align: center;
 }
 
@@ -2789,7 +2791,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
 }
 
 .btn-range-date-select:hover {
@@ -2912,7 +2914,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
 }
 
 .btn-inline-save:active {
@@ -2932,7 +2934,7 @@ dialog.modal-backdrop::backdrop { background: transparent; }
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: var(--control-transition);
   white-space: nowrap;
 }
 

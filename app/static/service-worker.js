@@ -1,4 +1,4 @@
-const APP_VERSION = "6.41.0";
+const APP_VERSION = "6.42.0";
 const SHELL_CACHE = `notionyar-shell-v${APP_VERSION}`;
 const API_CACHE = "notionyar-api-persistent-v1";
 const DB_NAME = "notionyar-offline";
@@ -325,6 +325,7 @@ self.addEventListener("fetch", (event) => {
       request.headers.has("X-NotionYar-Network-Only") ||
       request.headers.has("X-NotionYar-Page-Outbox") ||
       (url.pathname === "/" && url.searchParams.has("app-update") && request.mode !== "navigate")) return;
+  if (url.pathname === "/api/spiritual/template") return;
   if (url.pathname === "/api/spiritual/apply-template" && isMutation) return;
   if (isApi && isMutation && !isAuth) {
     event.respondWith(handleMutation(request));

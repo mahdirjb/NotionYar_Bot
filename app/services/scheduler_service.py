@@ -21,7 +21,7 @@ from app.services.notion_service import (
 from app.services.habit_analytics_service import is_day_frozen
 from app.keyboards.inline import build_nightly_checkin_keyboard
 from app.services.reminder_settings_service import DEFAULT_REMINDER, get_reminder, list_reminders
-from app.services import state_store
+from app.services import state_store, prayer_template
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -208,6 +208,12 @@ def start_scheduler(bot: Bot) -> None:
         trigger=trigger_daily_init,
         id="daily_spiritual_init",
         replace_existing=True,
+    )
+    # Run at startup and retry failed writes throughout the Tehran day.
+    scheduler.add_job(
+        prayer_template.run_today, CronTrigger(minute="1/15", timezone=tehran_tz),
+        next_run_time=datetime.now(tehran_tz), id="prayer_template",
+        replace_existing=True, coalesce=True, max_instances=1,
     )
     refresh_reminder_jobs(bot)
     if not scheduler.running:
